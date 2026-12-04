@@ -159,7 +159,7 @@ body::before{content:"";position:fixed;inset:0;z-index:47;pointer-events:none;ba
 .pbar{height:9px;border-radius:5px;background:rgba(120,100,70,.2);overflow:hidden;margin-top:3px}.pbar i{display:block;height:100%;border-radius:5px;transition:width .6s}
 .pchips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.pcard .pchips{padding:10px 12px;margin:0}
 .pprev{width:58%;max-width:210px;margin:4px auto}
-.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:300px;overflow:auto}
 .pch{text-align:center;border:1px solid var(--line);border-radius:6px;padding:3px 2px;cursor:pointer;font-size:11px}.pch.on{outline:2px solid var(--acc)}.pch svg{width:100%;display:block}
 .pcols{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pcol{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:inline-block;cursor:pointer}.pcol.on{outline:2px solid var(--acc);outline-offset:2px}
 #petfloat{position:fixed;z-index:40;width:74px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;display:none}
@@ -443,12 +443,12 @@ try{petFloatUpdate()}catch(e){}
 markNew();
 }
 /* ===== 电子宠物 ===== */
-const PET_SP=[['cat','小猫'],['dog','小狗'],['bunny','小兔'],['bear','小熊'],['duck','小鸭'],['hamster','仓鼠'],['custom','自定义']];
+const PET_SP=[['cat','橘猫'],['shiba','柴犬'],['bunny','小兔'],['bear','小熊'],['panda','熊猫'],['fox','狐狸'],['penguin','企鹅'],['chick','小鸡'],['hamster','仓鼠'],['frog','青蛙'],['dino','恐龙'],['sheep','绵羊'],['pig','小猪'],['owl','猫头鹰'],['axolotl','六角龙'],['slime','史莱姆'],['custom','自定义']];
 const PET_ACC=[['none','无'],['bow','蝴蝶结'],['hat','派对帽'],['glass','眼镜'],['crown','皇冠'],['scarf','围巾'],['flower','小花']];
 const PET_SC=[['meadow','🌿 草地'],['beach','🏖️ 海滩'],['forest','🌲 森林'],['snow','❄️ 雪地'],['night','🌙 星空'],['sakura','🌸 樱花'],['room','🏠 小屋']];
 const PET_COL=['#F4B183','#C9A27A','#F4F1EA','#FFD966','#9DC3E6','#F8A5B8','#A9D18E','#C9A8F5','#8E8E93','#FF8A65'];
 const PET_RATE={food:2.8,mood:2.2,clean:1.6},PET_STAGE=['幼崽','少年','成年','大王'];
-function mixc(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),f=(s)=>Math.round((A>>s&255)*(1-t)+(B>>s&255)*t).toString(16).padStart(2,'0');return '#'+f(16)+f(8)+f(0)}
+function mixc(a,b,t){const X=h=>{h=h.slice(1);return h.length===3?h.split('').map(c=>c+c).join(''):h};const A=parseInt(X(a),16),B=parseInt(X(b),16),f=(s)=>Math.round((A>>s&255)*(1-t)+(B>>s&255)*t).toString(16).padStart(2,'0');return '#'+f(16)+f(8)+f(0)}
 const lite=(h,a)=>mixc(h,'#ffffff',a),dark=(h,a)=>mixc(h,'#000000',a);
 const petSleep=()=>{const h=new Date().getHours();return h>=23||h<6},petNight=()=>{const h=new Date().getHours();return h>=19||h<6};
 function petStat(p,k){const s=(p.s&&p.s[k])||{v:70,at:p.born||Date.now()};return Math.max(0,Math.min(100,s.v-(Date.now()-s.at)/36e5*PET_RATE[k]))}
@@ -458,49 +458,137 @@ function petRec(){const c=t=>rec(t).length,done=rec('plan').filter(v=>v.done).le
   snacks:c('diary')+c('photo')+c('event')+c('letter')+c('food')+c('fight')+Math.floor(c('mood')/2)+Math.floor(nb/2)+done,n:c('diary')+c('photo')+c('event')+c('letter')+c('food')+c('fight')+c('mood')+done+nb}}
 function petLv(p){const r=petRec(),t=(p.xp||0)+r.xp,lv=Math.floor(Math.sqrt(t/18))+1,lo=(lv-1)*(lv-1)*18,hi=lv*lv*18;
  return{t,lv,pr:Math.max(0,Math.min(1,(t-lo)/(hi-lo))),need:Math.ceil(hi-t),st:lv<3?0:lv<6?1:lv<10?2:3,snacks:Math.max(0,r.snacks-(p.used||0)),rec:r}}
+const PET_DEF={cat:'#F4A65E',shiba:'#E3A15F',bunny:'#F6F1EC',bear:'#B88A64',panda:'#F7F7F7',fox:'#F2863A',penguin:'#46567A',chick:'#FFD84D',hamster:'#EAB676',frog:'#79CB6A',dino:'#7CC8A5',sheep:'#FAF7F0',pig:'#F9AEBB',owl:'#B58B66',axolotl:'#FFB6CA',slime:'#7FD6FF',custom:'#F4B183'};
 function petSVG(p,o){
- o=o||{};const u=o.uid||'pa',c=p.color||'#F4B183',L=lite(c,.55),M=lite(c,.2),D=dark(c,.3),DD=dark(c,.5),sp=p.species||'cat',mood=o.mood||'ok',acc=p.acc||'none',sc=[.8,.9,.98,1.06][o.stage||0];
- const g=(id,a,b,d)=>`<radialGradient id="${u}${id}" cx="35%" cy="28%" r="85%"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${d}"/></radialGradient>`;
- const defs=`<defs>${g('b',L,c,D)}${g('d',M,D,DD)}${g('l',lite(c,.85),lite(c,.6),lite(c,.25))}<radialGradient id="${u}s"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><radialGradient id="${u}r" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#ffd0dc"/><stop offset="1" stop-color="#f4859e"/></radialGradient><radialGradient id="${u}o" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#ffd37a"/><stop offset="1" stop-color="#f29a1f"/></radialGradient><clipPath id="${u}c"><circle cx="100" cy="90" r="38"/></clipPath></defs>`;
- const B=`url(#${u}b)`,Dk=`url(#${u}d)`,Lt=`url(#${u}l)`,ink='#2a1c14';
- let back='',ears='',body='',face='',top='';
- if(sp==='cat'){back=`<path d="M146 156 Q190 150 180 108 Q176 96 166 102" stroke="${D}" stroke-width="13" fill="none" stroke-linecap="round"/>`;ears=`<path d="M56 74 L58 30 L90 54 Z" fill="${B}" stroke="${D}" stroke-width="2" stroke-linejoin="round"/><path d="M144 74 L142 30 L110 54 Z" fill="${B}" stroke="${D}" stroke-width="2" stroke-linejoin="round"/><path d="M63 64 L64 42 L80 54 Z" fill="url(#${u}r)"/><path d="M137 64 L136 42 L120 54 Z" fill="url(#${u}r)"/>`}
- else if(sp==='dog'){back=`<ellipse cx="158" cy="146" rx="9" ry="16" transform="rotate(-25 158 146)" fill="${Dk}"/>`;ears=`<ellipse cx="50" cy="84" rx="16" ry="32" transform="rotate(14 50 84)" fill="${Dk}"/><ellipse cx="150" cy="84" rx="16" ry="32" transform="rotate(-14 150 84)" fill="${Dk}"/>`}
- else if(sp==='bunny'){back=`<circle cx="150" cy="164" r="12" fill="${Lt}"/>`;ears=`<ellipse cx="76" cy="30" rx="14" ry="36" transform="rotate(-8 76 30)" fill="${B}"/><ellipse cx="124" cy="30" rx="14" ry="36" transform="rotate(8 124 30)" fill="${B}"/><ellipse cx="76" cy="32" rx="7" ry="26" transform="rotate(-8 76 32)" fill="url(#${u}r)"/><ellipse cx="124" cy="32" rx="7" ry="26" transform="rotate(8 124 32)" fill="url(#${u}r)"/>`}
- else if(sp==='bear'){ears=`<circle cx="58" cy="54" r="18" fill="${B}"/><circle cx="142" cy="54" r="18" fill="${B}"/><circle cx="58" cy="56" r="9" fill="${Lt}"/><circle cx="142" cy="56" r="9" fill="${Lt}"/>`}
- else if(sp==='hamster'){ears=`<circle cx="62" cy="52" r="13" fill="${B}"/><circle cx="138" cy="52" r="13" fill="${B}"/><circle cx="62" cy="54" r="6" fill="url(#${u}r)"/><circle cx="138" cy="54" r="6" fill="url(#${u}r)"/>`}
- else if(sp==='duck'){back=`<path d="M146 150 Q172 140 176 122 Q160 128 146 134 Z" fill="${Dk}"/>`;top=`<path d="M92 48 Q100 28 112 44 Q102 40 98 52 Z" fill="${B}"/>`}
- const big=sp==='custom';
- body=`<ellipse cx="100" cy="186" rx="58" ry="9" fill="url(#${u}s)"/><ellipse cx="100" cy="142" rx="${big?58:52}" ry="${big?50:45}" fill="${B}"/><ellipse cx="100" cy="152" rx="30" ry="28" fill="${Lt}" opacity=".7"/><ellipse cx="72" cy="180" rx="19" ry="10" fill="${Dk}"/><ellipse cx="128" cy="180" rx="19" ry="10" fill="${Dk}"/><ellipse cx="48" cy="146" rx="10" ry="17" transform="rotate(20 48 146)" fill="${B}"/><ellipse cx="152" cy="146" rx="10" ry="17" transform="rotate(-20 152 146)" fill="${B}"/>`;
- if(sp==='duck')body+=`<ellipse cx="62" cy="146" rx="12" ry="22" transform="rotate(18 62 146)" fill="${Dk}" opacity=".85"/><ellipse cx="138" cy="146" rx="12" ry="22" transform="rotate(-18 138 146)" fill="${Dk}" opacity=".85"/>`;
- const head=`<ellipse cx="100" cy="92" rx="${big?54:52}" ry="${big?50:47}" fill="${B}"/>`;
- if(big){
-  face=p.photo?`<circle cx="100" cy="90" r="40" fill="#fff"/><image href="${p.photo}" x="62" y="52" width="76" height="76" clip-path="url(#${u}c)" preserveAspectRatio="xMidYMid slice"/>`:`<text x="100" y="108" font-size="62" text-anchor="middle">${esc(p.face||'🐱')}</text>`;
-  face+={happy:'<text x="146" y="62" font-size="20">✨</text>',hungry:'<text x="146" y="62" font-size="20">💧</text>',sad:'<text x="146" y="62" font-size="20">💧</text>',sleep:'',ok:''}[mood];
- }else{
-  const eyes=mood==='sleep'?`<path d="M66 94 q10 8 20 0 M114 94 q10 8 20 0" stroke="${ink}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`
-   :mood==='happy'?`<path d="M66 97 q10 -12 20 0 M114 97 q10 -12 20 0" stroke="${ink}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`
-   :`<g class="blink"><ellipse cx="76" cy="92" rx="7.5" ry="9.5" fill="${ink}"/><circle cx="73.5" cy="88" r="3" fill="#fff"/><circle cx="79" cy="96" r="1.4" fill="#fff" opacity=".8"/><ellipse cx="124" cy="92" rx="7.5" ry="9.5" fill="${ink}"/><circle cx="121.5" cy="88" r="3" fill="#fff"/><circle cx="127" cy="96" r="1.4" fill="#fff" opacity=".8"/></g>`;
-  const brows=(mood==='hungry'||mood==='sad')?`<path d="M64 80 L87 84 M136 80 L113 84" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>`:'';
-  const cheeks=`<ellipse cx="62" cy="106" rx="9" ry="6" fill="#ff8fa3" opacity="${mood==='happy'?.6:.3}"/><ellipse cx="138" cy="106" rx="9" ry="6" fill="#ff8fa3" opacity="${mood==='happy'?.6:.3}"/>`;
-  const mouth={happy:`<path d="M88 110 Q100 126 112 110 Z" fill="#8a2f3a"/><ellipse cx="100" cy="118" rx="6" ry="4" fill="#ff8aa0"/>`,hungry:`<ellipse cx="100" cy="113" rx="5" ry="6" fill="#8a2f3a"/><path d="M148 66 q7 11 0 15 q-7 -4 0 -15z" fill="#8fd3ff"/>`,sad:`<path d="M92 115 Q100 107 108 115" stroke="#4a2f2a" fill="none" stroke-width="2.6" stroke-linecap="round"/>`,sleep:`<path d="M94 110 Q100 114 106 110" stroke="#4a2f2a" fill="none" stroke-width="2.4" stroke-linecap="round"/>`,ok:`<path d="M92 109 Q100 116 108 109" stroke="#4a2f2a" fill="none" stroke-width="2.6" stroke-linecap="round"/>`}[mood];
-  if(sp==='duck'){face=eyes+brows+cheeks+`<ellipse cx="100" cy="106" rx="24" ry="12" fill="url(#${u}o)"/><path d="M78 106 Q100 112 122 106" stroke="#c9741a" stroke-width="2" fill="none"/>`}
-  else{
-   const muz=sp==='hamster'?`<ellipse cx="62" cy="108" rx="15" ry="12" fill="${Lt}"/><ellipse cx="138" cy="108" rx="15" ry="12" fill="${Lt}"/>`:'';
-   const nose=sp==='bunny'?'#f4859e':'#4a2f2a';
-   face=muz+`<ellipse cx="100" cy="106" rx="21" ry="14" fill="${Lt}" opacity=".95"/>`+eyes+brows+cheeks+`<ellipse cx="100" cy="100" rx="6" ry="4.4" fill="${nose}"/><ellipse cx="98.5" cy="98.6" rx="2" ry="1.2" fill="#fff" opacity=".7"/>`+mouth+(sp==='cat'?`<path d="M62 104 L34 100 M62 110 L34 113 M138 104 L166 100 M138 110 L166 113" stroke="#fff" stroke-opacity=".85" stroke-width="1.8" stroke-linecap="round"/>`:'');
-  }
+ o=o||{};const u=o.uid||'pa';let sp=p.species||'cat';sp={dog:'shiba',duck:'chick'}[sp]||sp;if(!PET_DEF[sp])sp='cat';
+ const c=p.color||PET_DEF[sp],mood=o.mood||'ok',acc=p.acc||'none',sc=[.8,.9,.98,1.06][o.stage||0],cL=lite(c,.72),cD=dark(c,.28);
+ let gi=0,defs='';
+ const G=(col,a)=>{const id=u+'g'+(gi++);defs+=`<radialGradient id="${id}" cx="34%" cy="26%" r="90%"><stop offset="0" stop-color="${lite(col,.55)}" stop-opacity="${a||1}"/><stop offset=".55" stop-color="${col}" stop-opacity="${a||1}"/><stop offset="1" stop-color="${dark(col,.26)}" stop-opacity="${a||1}"/></radialGradient>`;return `url(#${id})`};
+ const O=col=>`stroke="${dark(col,.5)}" stroke-opacity=".5" stroke-width="2.2" stroke-linejoin="round"`;
+ const ORG=G('#FFA43A'),PNK=G('#F7A1B6'),INK='#2b1d18',HL='#fff';
+ const ell=(x,y,rx,ry,col,ex)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${G(col)}" ${O(col)} ${ex||''}/>`;
+ const circ=(x,y,r,col)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${G(col)}" ${O(col)}/>`;
+ let T={back:'',ears:'',head:null,mid:'',front:'',ey:104,dx:26,erx:9.5,ery:12,by:118,bdx:38,my:124,mc:'#4a2f2a',noMouth:false,body:{b:c,l:cL,f:cL,a:c},ring:false,eyeAt:null,hr:62,hv:54,hy:98};
+ if(sp==='cat'){
+  T.back=`<path d="M138 172 Q186 172 180 128 Q178 112 164 118" stroke="${dark(c,.4)}" stroke-width="17" fill="none" stroke-linecap="round"/><path d="M138 172 Q186 172 180 128 Q178 112 164 118" stroke="${c}" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+  T.ears=`<path d="M46 78 L52 24 L92 54Z" fill="${G(c)}" ${O(c)}/><path d="M154 78 L148 24 L108 54Z" fill="${G(c)}" ${O(c)}/><path d="M56 68 L58 40 L80 55Z" fill="#f7a8b8"/><path d="M144 68 L142 40 L120 55Z" fill="#f7a8b8"/>`;
+  T.mid=`<path d="M100 50 v13 M88 53 l2 12 M112 53 l-2 12" stroke="${dark(c,.32)}" stroke-width="3.4" stroke-linecap="round" opacity=".75"/><ellipse cx="88" cy="124" rx="15" ry="11" fill="#fff"/><ellipse cx="112" cy="124" rx="15" ry="11" fill="#fff"/>`;
+  T.front=`<path d="M94 112 h12 q-6 9 -12 0z" fill="#ee8aa0"/><path d="M62 114 l-28 -5 M62 122 l-29 4 M138 114 l28 -5 M138 122 l29 4" stroke="#7a4a2a" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>`;T.body.l='#fff';T.body.f='#fff';
+ }else if(sp==='shiba'){
+  const cr='#FFF1DC';
+  T.back=`<path d="M138 172 Q178 170 172 134 Q168 118 152 128" stroke="${dark(c,.4)}" stroke-width="18" fill="none" stroke-linecap="round"/><path d="M138 172 Q178 170 172 134 Q168 118 152 128" stroke="${c}" stroke-width="13" fill="none" stroke-linecap="round"/><circle cx="153" cy="128" r="8" fill="${cr}"/>`;
+  T.ears=`<path d="M44 84 Q38 32 56 26 Q78 34 94 58Z" fill="${G(c)}" ${O(c)}/><path d="M156 84 Q162 32 144 26 Q122 34 106 58Z" fill="${G(c)}" ${O(c)}/><path d="M54 72 Q52 44 62 40 Q74 46 82 60Z" fill="#f4cba4"/><path d="M146 72 Q148 44 138 40 Q126 46 118 60Z" fill="#f4cba4"/>`;
+  T.mid=`<path d="M42 114 Q58 98 78 112 Q100 100 122 112 Q142 98 158 114 Q154 154 100 156 Q46 154 42 114Z" fill="${G(cr)}"/><circle cx="70" cy="84" r="5" fill="${lite(c,.5)}"/><circle cx="130" cy="84" r="5" fill="${lite(c,.5)}"/>`;
+  T.front=`<ellipse cx="100" cy="114" rx="8.5" ry="6" fill="${INK}"/><ellipse cx="97.5" cy="112" rx="3" ry="1.6" fill="${HL}" opacity=".8"/><path d="M100 120 v4" stroke="#4a2f2a" stroke-width="2"/>`;T.body.l=cr;T.body.f=cr;T.my=126;
+ }else if(sp==='bunny'){
+  T.back=`<circle cx="148" cy="176" r="13" fill="${G('#fff')}"/>`;
+  T.ears=`<ellipse cx="70" cy="28" rx="16" ry="42" transform="rotate(-9 70 28)" fill="${G(c)}" ${O(c)}/><ellipse cx="70" cy="32" rx="8" ry="31" transform="rotate(-9 70 32)" fill="${PNK}"/><ellipse cx="148" cy="66" rx="15" ry="38" transform="rotate(58 148 66)" fill="${G(c)}" ${O(c)}/><ellipse cx="148" cy="66" rx="7.5" ry="28" transform="rotate(58 148 66)" fill="${PNK}"/>`;
+  T.front=`<ellipse cx="100" cy="113" rx="5.5" ry="4" fill="#f08aa0"/><path d="M100 117 v4 M100 121 q-6 5 -10 1 M100 121 q6 5 10 1" stroke="#4a2f2a" stroke-width="2.2" fill="none" stroke-linecap="round"/><rect x="95" y="124" width="4.8" height="8" rx="1.6" fill="#fff" stroke="#e5d9d0"/><rect x="100.4" y="124" width="4.8" height="8" rx="1.6" fill="#fff" stroke="#e5d9d0"/>`;T.noMouth=true;T.bdx=40;
+ }else if(sp==='bear'){
+  const cr='#F4DDBF';
+  T.ears=`${circ(52,60,19,c)}${circ(148,60,19,c)}<circle cx="52" cy="62" r="10" fill="${cr}"/><circle cx="148" cy="62" r="10" fill="${cr}"/>`;
+  T.mid=`<ellipse cx="100" cy="124" rx="28" ry="21" fill="${G(cr)}"/>`;
+  T.front=`<ellipse cx="100" cy="116" rx="9.5" ry="6.8" fill="#3a2a24"/><ellipse cx="97" cy="113.5" rx="3.2" ry="1.8" fill="${HL}" opacity=".75"/>`;T.body.l=cr;T.my=129;
+ }else if(sp==='panda'){
+  const bk='#2c2c34';
+  T.ears=`${circ(50,56,20,bk)}${circ(150,56,20,bk)}`;
+  T.mid=`<ellipse cx="72" cy="105" rx="16" ry="21" transform="rotate(24 72 105)" fill="${G(bk)}"/><ellipse cx="128" cy="105" rx="16" ry="21" transform="rotate(-24 128 105)" fill="${G(bk)}"/><ellipse cx="100" cy="124" rx="24" ry="17" fill="#fff" opacity=".9"/>`;
+  T.front=`<ellipse cx="100" cy="115" rx="8.5" ry="6" fill="${bk}"/><ellipse cx="97.5" cy="113" rx="3" ry="1.6" fill="${HL}" opacity=".7"/>`;T.body={b:c,l:'#fff',f:bk,a:bk};T.my=128;T.dx=27;T.ey=106;
+ }else if(sp==='fox'){
+  T.back=`<path d="M136 178 Q198 178 190 120 Q186 96 166 110 Q162 152 136 162Z" fill="${G(c)}" ${O(c)}/><path d="M188 128 Q192 106 172 110 Q164 120 168 134 Q182 140 188 128Z" fill="#fff"/>`;
+  T.ears=`<path d="M42 82 L47 20 L94 54Z" fill="${G(c)}" ${O(c)}/><path d="M158 82 L153 20 L106 54Z" fill="${G(c)}" ${O(c)}/><path d="M47 20 L45 46 L68 37Z" fill="#3a2a24"/><path d="M153 20 L155 46 L132 37Z" fill="#3a2a24"/><path d="M55 70 L55 46 L78 56Z" fill="#fde6cf"/><path d="M145 70 L145 46 L122 56Z" fill="#fde6cf"/>`;
+  T.mid=`<path d="M36 118 Q52 104 74 112 Q88 132 100 136 Q112 132 126 112 Q148 104 164 118 Q152 142 120 152 Q100 156 80 152 Q48 142 36 118Z" fill="${G('#fff')}"/>`;
+  T.front=`<ellipse cx="100" cy="114" rx="6.5" ry="4.6" fill="${INK}"/><ellipse cx="98" cy="112.5" rx="2.2" ry="1.2" fill="${HL}" opacity=".8"/>`;T.body.l='#fff';T.body.f='#4a2f26';T.my=126;
+ }else if(sp==='penguin'){
+  T.mid=`<path d="M50 104 Q58 80 100 100 Q142 80 150 104 Q152 144 100 152 Q48 144 50 104Z" fill="${G('#fff')}"/>`;
+  T.front=`<path d="M89 112 Q100 105 111 112 Q107 125 100 127 Q93 125 89 112Z" fill="${ORG}"/>`;T.noMouth=true;T.body={b:c,l:'#fff',f:'#FF9F43',a:c};T.dx=27;
+ }else if(sp==='chick'){
+  T.ears=`<path d="M90 50 Q82 26 96 34 Q100 18 108 34 Q124 28 110 52Z" fill="${G(c)}" ${O(c)}/>`;
+  T.front=`<path d="M90 111 Q100 104 110 111 Q106 122 100 124 Q94 122 90 111Z" fill="${ORG}"/>`;T.noMouth=true;T.body={b:c,l:lite(c,.55),f:'#FF9F43',a:dark(c,.08)};
+ }else if(sp==='hamster'){
+  const cr='#FFF3E0';
+  T.hr=66;T.hv=52;T.hy=100;
+  T.ears=`${circ(54,58,15,c)}${circ(146,58,15,c)}<circle cx="54" cy="60" r="7" fill="url(#${u}pk)"/><circle cx="146" cy="60" r="7" fill="url(#${u}pk)"/>`;
+  T.mid=`<ellipse cx="100" cy="64" rx="34" ry="16" fill="${dark(c,.14)}" opacity=".75"/><ellipse cx="52" cy="124" rx="25" ry="19" fill="${G(cr)}"/><ellipse cx="148" cy="124" rx="25" ry="19" fill="${G(cr)}"/><ellipse cx="100" cy="125" rx="21" ry="15" fill="${G(cr)}"/>`;
+  T.front=`<ellipse cx="100" cy="114" rx="5" ry="3.8" fill="#f08aa0"/><rect x="95.5" y="123" width="4.4" height="7" rx="1.5" fill="#fff" stroke="#e5d9d0"/><rect x="100.2" y="123" width="4.4" height="7" rx="1.5" fill="#fff" stroke="#e5d9d0"/>`;T.noMouth=true;T.body.l=cr;
+  defs+=`<radialGradient id="${u}pk"><stop offset="0" stop-color="#ffd0dc"/><stop offset="1" stop-color="#f4859e"/></radialGradient>`;
+ }else if(sp==='frog'){
+  T.hr=66;T.hv=46;T.hy=108;
+  T.ears=`${circ(66,62,25,c)}${circ(134,62,25,c)}<circle cx="66" cy="64" r="17" fill="#fff"/><circle cx="134" cy="64" r="17" fill="#fff"/>`;
+  T.eyeAt=[66,66,134,66];T.erx=8.5;T.ery=11;T.by=122;T.bdx=48;
+  T.front=`<path d="M52 118 Q100 150 148 118" stroke="#3a6b34" stroke-width="3.2" fill="none" stroke-linecap="round"/>${mood==='happy'?`<path d="M64 124 Q100 152 136 124 Q100 138 64 124Z" fill="#8a2f3a"/>`:''}`;T.noMouth=true;T.body.l=lite(c,.7);
+ }else if(sp==='dino'){
+  const sk='#F3A64B';
+  T.back=`<path d="M138 172 Q194 176 188 138 Q186 124 172 126" stroke="${dark(c,.4)}" stroke-width="19" fill="none" stroke-linecap="round"/><path d="M138 172 Q194 176 188 138 Q186 124 172 126" stroke="${c}" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M150 166 l4 -12 l7 8z M170 164 l8 -10 l4 11z M184 150 l10 -6 l-1 12z" fill="${sk}"/>`;
+  T.ears=`<path d="M78 50 L86 26 L96 46Z M94 46 L103 20 L114 46Z M112 48 L122 28 L128 54Z" fill="${sk}" ${O(sk)}/>`;
+  T.front=`<circle cx="93" cy="113" r="2" fill="${dark(c,.5)}"/><circle cx="107" cy="113" r="2" fill="${dark(c,.5)}"/>`;T.body.l='#FFE9B8';T.body.f=dark(c,.1);
+ }else if(sp==='sheep'){
+  const fc='#8a6e62';T.hr=0;
+  let w='';for(let i=0;i<10;i++){const a=i/10*Math.PI*2;w+=circ((100+58*Math.cos(a)).toFixed(1),(96+50*Math.sin(a)).toFixed(1),21,c)}
+  T.ears=`<ellipse cx="42" cy="98" rx="19" ry="10" transform="rotate(-24 42 98)" fill="${G(fc)}" ${O(fc)}/><ellipse cx="158" cy="98" rx="19" ry="10" transform="rotate(24 158 98)" fill="${G(fc)}" ${O(fc)}/>${w}`;
+  T.head=`<ellipse cx="100" cy="108" rx="41" ry="38" fill="${G(fc)}" ${O(fc)}/><circle cx="100" cy="64" r="19" fill="${G(c)}"/><circle cx="82" cy="68" r="14" fill="${G(c)}"/><circle cx="118" cy="68" r="14" fill="${G(c)}"/>`;
+  T.ey=108;T.dx=21;T.ring=true;T.by=124;T.bdx=30;T.my=128;T.mc='#f6e3d6';
+  T.front=`<ellipse cx="100" cy="118" rx="6" ry="4.3" fill="#e9a79d"/>`;T.body={b:c,l:lite(c,.2),f:fc,a:fc};
+ }else if(sp==='pig'){
+  const dk='#F58BA0';
+  T.ears=`<path d="M48 78 Q38 34 72 46 Q84 54 86 64Z" fill="${G(dk)}" ${O(dk)}/><path d="M152 78 Q162 34 128 46 Q116 54 114 64Z" fill="${G(dk)}" ${O(dk)}/>`;
+  T.back=`<path d="M138 172 q20 -4 14 -18 q-9 -9 -15 3" stroke="${dk}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  T.mid=`<ellipse cx="100" cy="124" rx="25" ry="18" fill="${G(dk)}"/><ellipse cx="90" cy="124" rx="3.8" ry="5.6" fill="#b24a62"/><ellipse cx="110" cy="124" rx="3.8" ry="5.6" fill="#b24a62"/>`;T.noMouth=true;T.body.f=dk;T.dx=27;T.ey=100;
+ }else if(sp==='owl'){
+  const cr='#F6E7CF';T.hr=64;
+  T.ears=`<path d="M46 72 L42 26 L84 52Z" fill="${G(c)}" ${O(c)}/><path d="M154 72 L158 26 L116 52Z" fill="${G(c)}" ${O(c)}/>`;
+  T.mid=`<circle cx="72" cy="102" r="26" fill="${G(cr)}" ${O(cr)}/><circle cx="128" cy="102" r="26" fill="${G(cr)}" ${O(cr)}/>`;
+  T.dx=28;T.ey=102;T.erx=10.5;T.ery=13;T.by=122;T.bdx=48;
+  T.front=`<path d="M91 112 L109 112 L100 130Z" fill="${ORG}" ${O('#FFA43A')}/>`;T.noMouth=true;T.body={b:c,l:cr,f:'#FF9F43',a:dark(c,.12)};
+  T.bodyx=`<path d="M86 162 q14 10 28 0 M88 174 q12 8 24 0" stroke="${dark(cr,.3)}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+ }else if(sp==='axolotl'){
+  const gl='#FF7FA0';let g='';
+  for(let i=0;i<3;i++){const y=84+i*16,ty=60+i*22;g+=`<path d="M48 ${y} Q26 ${ty} 8 ${ty-4}" stroke="${gl}" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="8" cy="${ty-4}" rx="6" ry="4" fill="${gl}"/><path d="M152 ${y} Q174 ${ty} 192 ${ty-4}" stroke="${gl}" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="192" cy="${ty-4}" rx="6" ry="4" fill="${gl}"/>`}
+  T.back=`<path d="M140 176 Q190 176 192 150 Q170 150 140 160Z" fill="${G(c)}" ${O(c)}/>`;
+  T.ears=g;T.hr=64;T.hv=50;T.hy=102;T.ey=102;T.dx=34;T.erx=7.5;T.ery=9.5;T.by=116;T.bdx=48;T.my=122;
+  T.front=`<path d="M70 118 Q100 134 130 118" stroke="#a8566c" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;T.noMouth=true;T.body.l=lite(c,.8);
+ }else if(sp==='slime'){
+  T.hr=0;T.head=`<path d="M30 152 Q26 78 100 58 Q174 78 170 152 Q172 188 100 189 Q28 188 30 152Z" fill="${G(c,.88)}" ${O(c)}/><ellipse cx="68" cy="94" rx="24" ry="12" transform="rotate(-32 68 94)" fill="#fff" opacity=".6"/><circle cx="52" cy="120" r="5" fill="#fff" opacity=".5"/><path d="M40 168 Q100 190 160 168" stroke="#fff" stroke-opacity=".35" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M168 150 q10 6 6 18 q-10 -2 -6 -18z" fill="${G(c,.85)}"/>`;
+  T.noBody=true;T.ey=124;T.dx=24;T.by=138;T.bdx=36;T.my=144;
+ }else{ // custom
+  T.hr=56;T.hv=52;T.hy=100;T.custom=true;
  }
- const A={bow:`<g transform="translate(130 54) rotate(18)"><path d="M0 0 L-22 -11 L-22 11 Z" fill="#ff5c7a"/><path d="M0 0 L22 -11 L22 11 Z" fill="#ff5c7a"/><circle r="5.5" fill="#d93c5a"/></g>`,
-  hat:`<path d="M76 58 L100 4 L124 58 Z" fill="#5b9bd5"/><path d="M80 46 L120 46" stroke="#ffd966" stroke-width="6"/><circle cx="100" cy="5" r="7" fill="#ffd966"/><ellipse cx="100" cy="58" rx="26" ry="5" fill="#3f7fb5"/>`,
-  glass:`<circle cx="76" cy="92" r="16" fill="#fff" fill-opacity=".14" stroke="${ink}" stroke-width="3"/><circle cx="124" cy="92" r="16" fill="#fff" fill-opacity=".14" stroke="${ink}" stroke-width="3"/><path d="M92 92 h16" stroke="${ink}" stroke-width="3"/>`,
-  crown:`<path d="M72 56 L77 28 L90 46 L100 22 L110 46 L123 28 L128 56 Z" fill="#ffd34d" stroke="#e0a800" stroke-width="2.5" stroke-linejoin="round"/><circle cx="100" cy="32" r="4" fill="#ff5c7a"/>`,
-  scarf:`<path d="M54 128 Q100 146 146 128 L148 142 Q100 160 52 142 Z" fill="#e5534b"/><path d="M126 142 L136 172 L118 170 Z" fill="#cf3f38"/>`,
-  flower:`<g transform="translate(142 54)">${[0,72,144,216,288].map(a=>`<circle cx="${(Math.cos(a*Math.PI/180)*8).toFixed(1)}" cy="${(Math.sin(a*Math.PI/180)*8).toFixed(1)}" r="6.5" fill="#ff9fc0"/>`).join('')}<circle r="5" fill="#ffd966"/></g>`}[acc]||'';
- const gloss=`<ellipse cx="78" cy="66" rx="18" ry="9" transform="rotate(-28 78 66)" fill="#fff" opacity=".4"/><ellipse cx="80" cy="124" rx="12" ry="6" transform="rotate(-20 80 124)" fill="#fff" opacity=".2"/>`;
- const zz=mood==='sleep'?`<text class="zz" x="150" y="50" font-size="22" fill="#6f7dd1">z</text><text class="zz z2" x="162" y="34" font-size="16" fill="#6f7dd1">Z</text>`:'';
- return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="psvg">${defs}<g transform="translate(100 186) scale(${sc}) translate(-100 -186)"><g class="pbody">${back}${ears}${body}${head}${top}${face}${acc==='scarf'?'':''}${A}${gloss}</g></g>${zz}</svg>`;
+ // —— 开始拼装 ——
+ const B=T.body,shadow=`<ellipse cx="100" cy="190" rx="54" ry="7" fill="url(#${u}s)"/>`;
+ defs+=`<radialGradient id="${u}s"><stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><clipPath id="${u}c"><circle cx="100" cy="98" r="38"/></clipPath>`;
+ const arm=(x,r)=>`<ellipse cx="${x}" cy="160" rx="9" ry="14" transform="rotate(${r} ${x} 160)" fill="${G(B.a)}" ${O(B.a)}/>`;
+ const bodyKit=T.noBody?'':`<ellipse cx="100" cy="162" rx="${sp==='owl'?44:40}" ry="${sp==='owl'?32:30}" fill="${G(B.b)}" ${O(B.b)}/><ellipse cx="100" cy="168" rx="${sp==='penguin'?26:23}" ry="${sp==='penguin'?22:18}" fill="${G(B.l)}" opacity=".9"/>${T.bodyx||''}<ellipse cx="76" cy="187" rx="15" ry="8.5" fill="${G(B.f)}" ${O(B.f)}/><ellipse cx="124" cy="187" rx="15" ry="8.5" fill="${G(B.f)}" ${O(B.f)}/>${arm(58,20)}${arm(142,-20)}`;
+ const headSvg=T.head!==null?T.head:`<ellipse cx="100" cy="${T.hy}" rx="${T.hr}" ry="${T.hv}" fill="${G(c)}" ${O(c)}/>`;
+ let face='';
+ if(T.custom){
+  face=p.photo?`<circle cx="100" cy="98" r="40" fill="#fff"/><image href="${p.photo}" x="60" y="58" width="80" height="80" clip-path="url(#${u}c)" preserveAspectRatio="xMidYMid slice"/>`:`<text x="100" y="118" font-size="64" text-anchor="middle">${esc(p.face||'🐱')}</text>`;
+  face+={happy:'<text x="148" y="60" font-size="20">✨</text>',hungry:'<text x="148" y="60" font-size="20">💧</text>',sad:'<text x="148" y="60" font-size="20">💧</text>',sleep:'',ok:''}[mood];
+ }else{
+  const ex=T.eyeAt?[T.eyeAt[0],T.eyeAt[1],T.eyeAt[2],T.eyeAt[3]]:[100-T.dx,T.ey,100+T.dx,T.ey];
+  const eye=(x,y)=>{
+   if(mood==='sleep')return `<path d="M${x-9} ${y} q9 8 18 0" stroke="${INK}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+   if(mood==='happy')return `<path d="M${x-9} ${y+3} q9 -13 18 0" stroke="${INK}" stroke-width="3.8" fill="none" stroke-linecap="round"/>`;
+   return (T.ring?`<ellipse cx="${x}" cy="${y}" rx="${T.erx+3.2}" ry="${T.ery+3.2}" fill="#fff"/>`:'')+`<ellipse cx="${x}" cy="${y}" rx="${T.erx}" ry="${T.ery}" fill="${INK}"/><ellipse cx="${x}" cy="${y+T.ery*.35}" rx="${T.erx*.72}" ry="${T.ery*.5}" fill="#7a5441" opacity=".55"/><circle cx="${x-T.erx*.34}" cy="${y-T.ery*.34}" r="${T.erx*.44}" fill="${HL}"/><circle cx="${x+T.erx*.38}" cy="${y+T.ery*.42}" r="${T.erx*.2}" fill="${HL}" opacity=".9"/>`;
+  };
+  let eyes=`<g class="blink">${eye(ex[0],ex[1])}${eye(ex[2],ex[3])}</g>`;
+  if(mood==='hungry'||mood==='sad')eyes+=`<path d="M${ex[0]-10} ${ex[1]-11} L${ex[0]+10} ${ex[1]-17} M${ex[2]+10} ${ex[3]-11} L${ex[2]-10} ${ex[3]-17}" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>`;
+  if(mood==='sad')eyes+=`<path d="M${ex[0]-5} ${ex[1]+13} q4 8 0 12 q-5 -4 0 -12z" fill="#8fd3ff"/>`;
+  const bl=`<ellipse cx="${100-T.bdx}" cy="${T.by}" rx="10" ry="6.5" fill="#ff8fa3" opacity="${mood==='happy'?.7:.42}"/><ellipse cx="${100+T.bdx}" cy="${T.by}" rx="10" ry="6.5" fill="#ff8fa3" opacity="${mood==='happy'?.7:.42}"/>`;
+  const my=T.my,mc=T.mc,mouth=T.noMouth?'':{happy:`<path d="M${91} ${my} Q100 ${my+17} ${109} ${my} Z" fill="#8a2f3a"/><ellipse cx="100" cy="${my+9}" rx="5.5" ry="3.4" fill="#ff8aa0"/>`,hungry:`<ellipse cx="100" cy="${my+3}" rx="4.6" ry="5.6" fill="#8a2f3a"/>`,sad:`<path d="M92 ${my+6} Q100 ${my-2} 108 ${my+6}" stroke="${mc}" fill="none" stroke-width="2.6" stroke-linecap="round"/>`,sleep:`<path d="M94 ${my} Q100 ${my+4} 106 ${my}" stroke="${mc}" fill="none" stroke-width="2.4" stroke-linecap="round"/>`,ok:`<path d="M93 ${my} q3.5 5 7 0 q3.5 5 7 0" stroke="${mc}" fill="none" stroke-width="2.5" stroke-linecap="round"/>`}[mood];
+  const extra=mood==='hungry'?`<path d="M152 66 q7 11 0 15 q-7 -4 0 -15z" fill="#8fd3ff"/>`:mood==='happy'?`<path d="M152 52 l3 9 l9 3 l-9 3 l-3 9 l-3 -9 l-9 -3 l9 -3z" fill="#ffc83d"/><path d="M44 66 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2z" fill="#ffc83d"/>`:'';
+  face=T.mid+eyes+bl+T.front+mouth+extra;
+ }
+ const A={bow:`<g transform="translate(138 58) rotate(18)"><path d="M0 0 L-24 -12 L-24 12 Z" fill="#ff5c7a" stroke="#d93c5a" stroke-width="1.5"/><path d="M0 0 L24 -12 L24 12 Z" fill="#ff5c7a" stroke="#d93c5a" stroke-width="1.5"/><circle r="6" fill="#d93c5a"/></g>`,
+  hat:`<path d="M76 58 L100 2 L124 58 Z" fill="#5b9bd5" stroke="#3f7fb5" stroke-width="1.5"/><path d="M80 44 L120 44" stroke="#ffd966" stroke-width="6"/><circle cx="100" cy="4" r="7" fill="#ffd966"/><ellipse cx="100" cy="58" rx="27" ry="5.5" fill="#3f7fb5"/>`,
+  glass:`<circle cx="${100-T.dx}" cy="${T.ey}" r="17" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="3"/><circle cx="${100+T.dx}" cy="${T.ey}" r="17" fill="#fff" fill-opacity=".16" stroke="${INK}" stroke-width="3"/><path d="M${100-T.dx+17} ${T.ey} h${2*T.dx-34}" stroke="${INK}" stroke-width="3"/>`,
+  crown:`<path d="M70 56 L75 26 L89 46 L100 18 L111 46 L125 26 L130 56 Z" fill="#ffd34d" stroke="#e0a800" stroke-width="2.5" stroke-linejoin="round"/><circle cx="100" cy="30" r="4.2" fill="#ff5c7a"/><circle cx="76" cy="36" r="3" fill="#5bb8ff"/><circle cx="124" cy="36" r="3" fill="#5bb8ff"/>`,
+  scarf:`<path d="M58 142 Q100 160 142 142 L146 156 Q100 176 54 156 Z" fill="#e5534b" stroke="#b83a33" stroke-width="1.5"/><path d="M124 156 L134 184 L116 182 Z" fill="#cf3f38"/>`,
+  flower:`<g transform="translate(142 58)">${[0,72,144,216,288].map(a=>`<circle cx="${(Math.cos(a*Math.PI/180)*9).toFixed(1)}" cy="${(Math.sin(a*Math.PI/180)*9).toFixed(1)}" r="7" fill="#ff9fc0" stroke="#e86f9b" stroke-width="1"/>`).join('')}<circle r="5.5" fill="#ffd966"/></g>`}[acc]||'';
+ const gloss=`<ellipse cx="72" cy="64" rx="20" ry="9" transform="rotate(-30 72 64)" fill="#fff" opacity=".42"/><path d="M42 92 Q46 62 78 50" stroke="#fff" stroke-opacity=".32" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+ const zz=mood==='sleep'?`<text class="zz" x="150" y="50" font-size="22" fill="#6f7dd1">z</text><text class="zz z2" x="164" y="34" font-size="16" fill="#6f7dd1">Z</text>`:'';
+ return `<svg viewBox="0 -16 200 216" xmlns="http://www.w3.org/2000/svg" class="psvg"><defs>${defs}</defs><g transform="translate(100 188) scale(${sc}) translate(-100 -188)"><g class="pbody">${shadow}${T.back}${bodyKit}${T.ears}${headSvg}${face}${A}${(T.hr===0&&sp!=='slime')?'':gloss}</g></g>${zz}</svg>`;
 }
+
 function petScene(k){
  const R=(n,s,e)=>Array.from({length:n},(_,i)=>s(i)).join('');
  const sky=(id,a,b)=>`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${id})"/>`;
@@ -549,11 +637,11 @@ function petView(){
 }
 async function petScn(k){const p=items.pet;if(!p)return;await save('pet',{...p,scene:k})}
 let ps=null;
-function openPetSet(){const p=items.pet;ps=p?{name:p.name,species:p.species,color:p.color,acc:p.acc,scene:p.scene,face:p.face||'🐱',photo:p.photo||''}:{name:'',species:'cat',color:'#F4B183',acc:'none',scene:'meadow',face:'🐱',photo:''};drawPetSet()}
+function openPetSet(){const p=items.pet;ps=p?{name:p.name,species:p.species,color:p.color,acc:p.acc,scene:p.scene,face:p.face||'🐱',photo:p.photo||''}:{name:'',species:'cat',color:'',acc:'none',scene:'meadow',face:'🐱',photo:''};drawPetSet()}
 function redrawPp(){const e=$('#ppv');if(e)e.innerHTML=petSVG(ps,{uid:'pp',mood:'happy',stage:2})}
 function drawPetSet(){
  let fl='1';try{fl=localStorage.getItem('petfloat')}catch(e){}
- showDlg(`<h3>🐾 ${items.pet?'宠物设置':'领养宠物'}</h3><div class="pprev" id="ppv">${petSVG(ps,{uid:'pp',mood:'happy',stage:2})}</div><label>名字</label><input value="${esc(ps.name)}" placeholder="给它起个名字" oninput="ps.name=this.value"><label>种类</label><div class="pgrid">${PET_SP.map(([k,n])=>`<div class="pch ${ps.species===k?'on':''}" onclick="ps.species='${k}';drawPetSet()">${petSVG({...ps,species:k},{uid:'pv'+k,mood:'ok',stage:1})}<span>${n}</span></div>`).join('')}</div>${ps.species==='custom'?`<label>自定义脸：输入一个表情，或用一张照片</label><div style="display:flex;gap:8px;align-items:center"><input value="${esc(ps.face)}" maxlength="2" style="width:84px;font-size:26px;text-align:center" oninput="ps.face=this.value;ps.photo='';redrawPp()"><button class="btn o" onclick="this.nextElementSibling.click()">📷 用照片</button><input type="file" accept="image/*" style="display:none" onchange="petPhoto(this)"></div>`:''}<label>颜色</label><div class="pcols">${PET_COL.map(c=>`<i class="pcol ${ps.color===c?'on':''}" style="background:${c}" onclick="ps.color='${c}';drawPetSet()"></i>`).join('')}<input type="color" value="${ps.color}" oninput="ps.color=this.value;redrawPp()" style="width:44px;height:30px;padding:0"></div><label>饰品</label><div class="pchips">${PET_ACC.map(([k,n])=>`<button class="btn ${ps.acc===k?'':'o'}" style="padding:4px 11px;font-size:12px" onclick="ps.acc='${k}';drawPetSet()">${n}</button>`).join('')}</div><label>它的家</label><div class="pchips">${PET_SC.map(([k,n])=>`<button class="btn ${ps.scene===k?'':'o'}" style="padding:4px 11px;font-size:12px" onclick="ps.scene='${k}';drawPetSet()">${n}</button>`).join('')}</div><label style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span>在页面侧边显示小宠物（仅这台手机）</span><input type="checkbox" ${fl!=='0'?'checked':''} onchange="petFloatSet(this.checked)"></label><p style="text-align:right"><button class="btn o" onclick="$('#dlg').close()">取消</button> <button class="btn" onclick="petSave()">${items.pet?'保存':'领养'}</button></p>`);
+ showDlg(`<h3>🐾 ${items.pet?'宠物设置':'领养宠物'}</h3><div class="pprev" id="ppv">${petSVG(ps,{uid:'pp',mood:'happy',stage:2})}</div><label>名字</label><input value="${esc(ps.name)}" placeholder="给它起个名字" oninput="ps.name=this.value"><label>种类</label><div class="pgrid">${PET_SP.map(([k,n])=>`<div class="pch ${ps.species===k?'on':''}" onclick="ps.species='${k}';drawPetSet()">${petSVG({...ps,species:k,color:''},{uid:'pv'+k,mood:'ok',stage:1})}<span>${n}</span></div>`).join('')}</div>${ps.species==='custom'?`<label>自定义脸：输入一个表情，或用一张照片</label><div style="display:flex;gap:8px;align-items:center"><input value="${esc(ps.face)}" maxlength="2" style="width:84px;font-size:26px;text-align:center" oninput="ps.face=this.value;ps.photo='';redrawPp()"><button class="btn o" onclick="this.nextElementSibling.click()">📷 用照片</button><input type="file" accept="image/*" style="display:none" onchange="petPhoto(this)"></div>`:''}<label>颜色</label><div class="pcols"><i class="pcol ${!ps.color?'on':''}" style="background:conic-gradient(#f4a65e,#79cb6a,#7fd6ff,#f8a5b8,#f4a65e)" onclick="ps.color='';drawPetSet()" title="默认配色"></i>${PET_COL.map(c=>`<i class="pcol ${ps.color===c?'on':''}" style="background:${c}" onclick="ps.color='${c}';drawPetSet()"></i>`).join('')}<input type="color" value="${ps.color||PET_DEF[ps.species]||'#F4B183'}" oninput="ps.color=this.value;redrawPp()" style="width:44px;height:30px;padding:0"></div><label>饰品</label><div class="pchips">${PET_ACC.map(([k,n])=>`<button class="btn ${ps.acc===k?'':'o'}" style="padding:4px 11px;font-size:12px" onclick="ps.acc='${k}';drawPetSet()">${n}</button>`).join('')}</div><label>它的家</label><div class="pchips">${PET_SC.map(([k,n])=>`<button class="btn ${ps.scene===k?'':'o'}" style="padding:4px 11px;font-size:12px" onclick="ps.scene='${k}';drawPetSet()">${n}</button>`).join('')}</div><label style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><span>在页面侧边显示小宠物（仅这台手机）</span><input type="checkbox" ${fl!=='0'?'checked':''} onchange="petFloatSet(this.checked)"></label><p style="text-align:right"><button class="btn o" onclick="$('#dlg').close()">取消</button> <button class="btn" onclick="petSave()">${items.pet?'保存':'领养'}</button></p>`);
 }
 function petPhoto(el){const f=el.files&&el.files[0];el.value='';if(!f)return;shrink(f,'photo').then(u=>{if(u){ps.photo=u;redrawPp()}})}
 async function petSave(){
