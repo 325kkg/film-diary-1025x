@@ -1409,7 +1409,7 @@ function petFullHTML(p){
  const day=Math.max(1,Math.floor((Date.now()-(p.born||Date.now()))/864e5)+1);
  const mini=(ic,v,col)=>`<div class="pfm"><span>${ic}</span><div class="pbar"><i style="width:${v}%;background:${col}"></i></div><b>${Math.round(v)}</b></div>`;
  return `<div class="pstage pfs${td?' sydst':''}">${petScene(sc)}${td?sydUI(sc):''}<div class="pet3d" id="pet3d">${petSVG(p,{uid:'pm',mood,stage:L.st})}</div><div class="pbub" id="pbub">${esc(petSayOne(p))}</div></div>
-<div class="pf-top"><button class="pfb" onclick="go('home')" aria-label="返回">←</button><div class="pf-t"><b>${esc(p.name)}</b><span>Lv.${L.lv} ${PET_STAGE[L.st]} · 第 ${day} 天</span></div><button class="pfb" onclick="pfInfo()" aria-label="成长记录">ⓘ</button><button class="pfb" onclick="openPetSet()" aria-label="设置">⚙︎</button></div>
+<div class="pf-top"><button class="pfb" onclick="go('home')" aria-label="返回">←</button><div class="pf-t"><b>${esc(p.name)}</b><span>Lv.${L.lv} ${PET_STAGE[L.st]} · 第 ${day} 天</span></div>${sc==='beach'?'<button class="pfb" onclick="openIsland()" aria-label="出海探险">🚢</button>':''}<button class="pfb" onclick="pfInfo()" aria-label="成长记录">ⓘ</button><button class="pfb" onclick="openPetSet()" aria-label="设置">⚙︎</button></div>
 <div class="pf-info" id="pfinfo" style="display:${window._pfi?'block':'none'}"><div class="row"><b>${esc(p.name)} 的成长</b><button class="btn o" style="padding:2px 10px" onclick="pfInfo()">关闭</button></div>
 <div class="row mut" style="margin-top:8px"><span>经验 ${L.t}</span><span>再 ${L.need} 升到 Lv.${L.lv+1}</span></div><div class="pbar"><i style="width:${L.pr*100}%;background:var(--acc)"></i></div>
 <p class="mut" style="margin:10px 0 4px">你们一共记录了 ${L.rec.n} 条生活（日记、照片、大事记、信、美食、心情、记账…），换来 ${L.rec.xp} 点经验和 ${L.rec.snacks} 个零食。再加上喂食和陪玩的 ${p.xp||0} 点经验。</p>${log}</div>
@@ -1432,6 +1432,19 @@ function petFullSync(){
 }
 function pfInfo(){window._pfi=!window._pfi;const x=document.getElementById('pfinfo');if(x)x.style.display=window._pfi?'block':'none'}
 function pfFold(){PFC=!PFC;try{localStorage.setItem('pfc',PFC?'1':'0')}catch(e){}const b=document.getElementById('pfbot');if(b)b.classList.toggle('fold',PFC);pfSetB();requestAnimationFrame(sydSize)}
+
+/* ===== 海滩 → 出海：海盗惊鱼（island.html，全屏嵌入） ===== */
+function openIsland(){
+ if(document.getElementById('islwrap'))return;
+ const w=document.createElement('div');w.id='islwrap';w.style.cssText='position:fixed;inset:0;z-index:300;background:#064663';
+ w.innerHTML='<iframe src="island.html" style="border:0;width:100%;height:100%;display:block" allow="fullscreen"></iframe>';
+ document.body.appendChild(w);
+ const f=w.querySelector('iframe');
+ f.addEventListener('load',()=>{let ok=false;try{ok=/海盗惊鱼/.test(f.contentDocument.title)}catch(e){ok=true}
+  if(!ok)w.innerHTML='<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;text-align:center;padding:24px;line-height:1.7">没找到 island.html<br><span style="opacity:.8;font-size:13px">请把它和 index.html 放在同一个文件夹里再试</span><button class="btn" onclick="closeIsland()">返回</button></div>'});
+}
+function closeIsland(){const w=document.getElementById('islwrap');if(w)w.remove()}
+window.addEventListener('message',e=>{if(e.data&&e.data.island==='exit')closeIsland()});
 
 async function petScn(k){const p=items.pet;if(!p)return;await save('pet',{...p,scene:k})}
 let ps=null;
