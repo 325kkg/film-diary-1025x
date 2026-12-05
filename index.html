@@ -67,7 +67,7 @@ label{display:block;margin:8px 0 2px;font-size:12px;color:var(--mut)}
 input,select,textarea{width:100%;padding:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:3px;font:inherit}
 input[type=checkbox]{width:auto}
 textarea{min-height:80px}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:4px;font-size:13px;z-index:20}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:4px;font-size:13px;z-index:200}
 .tag{font-size:11px;border:1px solid var(--line);padding:0 5px;border-radius:2px;color:var(--mut);margin-right:4px}
 .map{position:relative;aspect-ratio:4/3;border:2px solid var(--ink);border-radius:4px;background-color:var(--card);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;overflow:hidden}
 .map[style*="url("]{background-size:cover;background-position:center}
@@ -133,18 +133,41 @@ body::before{content:"";position:fixed;inset:0;z-index:47;pointer-events:none;ba
 .pcard{padding:0;overflow:hidden}
 .pstage{position:relative;aspect-ratio:4/3;overflow:hidden;user-select:none;-webkit-user-select:none}
 .pscene{position:absolute;inset:0;width:100%;height:100%}
-.pstage.sydst{aspect-ratio:1/1.06;background:#f5f1ea}
+.pstage.sydst{background:#f5f1ea}
 .sydhost{touch-action:none;transition:background .6s}
 .sydcv{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
-.sydtag{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(255,255,255,.82);color:#6b5e52;border-radius:999px;padding:4px 12px;font-size:12px;z-index:4;white-space:nowrap;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.sydui{position:absolute;left:8px;top:8px;display:flex;gap:4px;z-index:3;flex-wrap:wrap;max-width:calc(100% - 16px)}
-.sydui button{border:1px solid rgba(90,70,120,.25);background:rgba(255,255,255,.72);color:#4a3d66;border-radius:999px;padding:4px 10px;font-size:12px;font-family:inherit;line-height:1.3;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sydtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.82);color:#6b5e52;border-radius:999px;padding:5px 14px;font-size:12px;z-index:4;white-space:nowrap;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sydui{position:absolute;display:flex;gap:6px;z-index:5;flex-direction:column;right:10px;top:calc(64px + env(safe-area-inset-top,0px))}
+.sydui button{border:1px solid rgba(90,70,120,.25);background:rgba(255,255,255,.78);color:#4a3d66;border-radius:14px;padding:6px 10px;font-size:12px;font-family:inherit;line-height:1.2;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .sydui button.on{background:#6d57c2;color:#fff;border-color:#6d57c2}
-.sydhint{position:absolute;right:10px;top:12px;font-size:11px;color:rgba(80,64,110,.6);pointer-events:none;animation:sydh 5s forwards;z-index:3}
+.sydhint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--pfb,170px) + 10px);font-size:11px;color:rgba(80,64,110,.65);pointer-events:none;animation:sydh 5s forwards;z-index:3;white-space:nowrap}
 @keyframes sydh{0%,70%{opacity:1}100%{opacity:0}}
-.pstage.sydst .pet3d{width:25%;left:21%;bottom:3%;z-index:2}
 .pstage.sydst.sdn .pet3d{filter:brightness(.66) saturate(.9) drop-shadow(0 8px 6px rgba(0,0,0,.3))}
 .pstage.sydst.sdn .sydhint{color:rgba(220,220,255,.7)}
+#pfull{position:fixed;inset:0;z-index:150;background:var(--bg);overflow:hidden;-webkit-user-select:none;user-select:none}
+#pfull .pfs{position:absolute;inset:0;aspect-ratio:auto;border-radius:0}
+#pfull .pet3d{left:17%;bottom:calc(var(--pfb,170px) + 4px);width:min(24%,112px);z-index:2}
+#pfull .pbub{top:calc(62px + env(safe-area-inset-top,0px));z-index:4}
+.pf-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;z-index:6;pointer-events:none}
+.pf-top>*{pointer-events:auto}
+.pfb{width:38px;height:38px;flex:none;border-radius:50%;border:0;background:rgba(255,255,255,.84);color:#3b2f25;font-size:18px;line-height:1;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.pf-t{flex:1;min-width:0;display:flex;flex-direction:column;background:rgba(255,255,255,.78);border-radius:14px;padding:4px 12px;color:#3b2f25;line-height:1.25;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pf-t span{font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-bot{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:4px 10px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:18px 18px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.16);color:#3b2f25}
+.pfh{display:block;width:100%;height:18px;border:0;background:none;padding:0}
+.pfh i{display:block;margin:6px auto 0;width:44px;height:5px;border-radius:3px;background:rgba(0,0,0,.22)}
+.pf-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pf-chips::-webkit-scrollbar{display:none}
+.pfc{flex:none;border:1px solid rgba(90,70,60,.25);background:#fff;color:#3b2f25;border-radius:999px;padding:5px 12px;font-size:12.5px;font-family:inherit}
+.pfc.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.pf-stats{display:flex;gap:10px;margin:0 0 8px}
+.pfm{display:flex;align-items:center;gap:5px;flex:1;min-width:0;font-size:12px}
+.pfm .pbar{flex:1;margin:0}
+.pf-act{display:flex;gap:7px}
+.pf-act .btn{flex:1;padding:9px 0;font-size:13px;white-space:nowrap}
+.pf-bot.fold .pfx{display:none}
+.pf-info{position:absolute;left:10px;right:10px;top:calc(60px + env(safe-area-inset-top,0px));z-index:7;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:6px;padding:12px 14px;max-height:55%;overflow:auto;-webkit-user-select:text;user-select:text}
+@media (max-height:500px){.pf-stats{display:none}}
 .ptint{position:absolute;inset:0;background:rgba(15,25,70,.38);mix-blend-mode:multiply;pointer-events:none}
 .pet3d{position:absolute;left:50%;bottom:1%;width:56%;transform:translateX(-50%) perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s;filter:drop-shadow(0 8px 6px rgba(0,0,0,.2));cursor:pointer;-webkit-tap-highlight-color:transparent}
 .psvg{width:100%;display:block;overflow:visible}
@@ -449,7 +472,7 @@ function render(){
  $('#ttl').textContent=meta?`${meta.a} & ${meta.b}`:'我们的胶片日记';
  $('#sub').textContent=warn||(meta?'SINCE '+meta.start:'LOVE FILM JOURNAL');
  $('#fab').style.display=meta&&tab!=='home'&&tab!=='year'&&tab!=='pet'?'':'none';
- $('#app').innerHTML=pwBanner()+view();mountMap();try{sydMount()}catch(e){console.error(e)}if(foodFull){if(sel&&items[sel])showFD(sel);else fdClose()}
+ $('#app').innerHTML=pwBanner()+view();mountMap();try{petFullSync();sydMount()}catch(e){console.error(e)}if(foodFull){if(sel&&items[sel])showFD(sel);else fdClose()}
 if(window._enterTab!==tab){window._enterTab=tab;enterFx()}
 try{petFloatUpdate()}catch(e){}
 markNew();
@@ -642,8 +665,13 @@ function sydReset(){const S=SYD.S;if(!S)return;S.th=S.th0;S.ph=S.ph0;S.d=S.d0;S.
 function sydSize(){
  const S=SYD.S,h=document.getElementById('sydhost');if(!S||!h)return;
  const w=h.clientWidth,hh=h.clientHeight;if(!w||!hh)return;
- if(S.w!==w||S.h!==hh){S.w=w;S.h=hh;S.r.setSize(w,hh,false);S.cam.aspect=w/hh;S.cam.updateProjectionMatrix();
-  if(!S.fit){S.fit=1;S.d0=S.d=Math.min(34,S.dB/Math.min(1,w/hh+.12))}}
+ const pf=h.closest('#pfull'),tt=pf&&pf.querySelector('.pf-top'),bb=pf&&pf.querySelector('.pf-bot'),th=tt?tt.offsetHeight:0,bh=bb?bb.offsetHeight:0;
+ const sig=w+'x'+hh+'/'+th+'/'+bh;if(S.sig===sig)return;S.sig=sig;
+ S.w=w;S.h=hh;S.r.setSize(w,hh,false);
+ const asp=w/hh,fov=asp<1?34+(1-asp)*28:34,tn=Math.tan(fov*Math.PI/360),avail=Math.max(hh-th-bh,hh*.4),k=S.dB/24.5;
+ const d0=Math.min(60,Math.max(14.2*k/(2*tn*Math.min(asp,1.15)),15.4*k*(hh/avail)/(2*tn)));
+ const ratio=S.d0?S.d/S.d0:1;S.d=S.fit?Math.min(d0*1.35,Math.max(10,d0*ratio)):d0;S.d0=d0;S.fit=1;
+ S.cam.fov=fov;S.cam.aspect=asp;S.cam.setViewOffset(w,hh,0,(bh-th)/2,w,hh);S.cam.updateProjectionMatrix();
 }
 function sydDispose(S){
  if(!S)return;S.run=0;
@@ -703,7 +731,7 @@ function sydEngine(){
   const sg=g.createRadialGradient(176,36,2,176,36,34);sg.addColorStop(0,c[3]);sg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=sg;g.fillRect(120,0,100,90);envT.needsUpdate=true};
  const ptr=new Map(),pdist=()=>{const a=[...ptr.values()];return Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};
  let pd0=0,lastMv=0;
- const clampC=S=>{S.ph=Math.max(.72,Math.min(1.52,S.ph));S.d=Math.max(10,Math.min(36,S.d))};
+ const clampC=S=>{S.ph=Math.max(.72,Math.min(1.52,S.ph));S.d=Math.max(10,Math.min(Math.max(36,(S.d0||36)*1.35),S.d))};
  E.clampC=clampC;
  el.addEventListener('pointerdown',e=>{const S=SYD.S;if(!S)return;try{el.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);S.drag=1;S.vth=S.vph=0;pd0=ptr.size===2?pdist():0;el.style.cursor='grabbing'});
  el.addEventListener('pointermove',e=>{const S=SYD.S,o=ptr.get(e.pointerId);if(!S||!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);
@@ -805,7 +833,7 @@ function sydKit(S,E){
 /* —— 建场景：灯光 + 相机 + 时段 + 每帧逻辑 —— */
 function sydBuild(key){
  const T=THREE,E=sydEngine(),r=E.r,V=(x,y,z)=>new T.Vector3(x,y,z);
- const S={key,E,r,T,scene:new T.Scene(),cam:new T.PerspectiveCamera(34,1,.5,140),tgt:V(0,2.6,0),th:.06,ph:1.2,dB:24.5,d:24.5,vth:0,vph:0,drag:0,t:0,run:0,w:0,h:0,lamps:[],trees:[],anim:[],hooks:[],pm:[],kk:1,name:'day'};
+ const S={key,E,r,T,scene:new T.Scene(),cam:new T.PerspectiveCamera(34,1,.5,260),tgt:V(0,2.6,0),th:.06,ph:1.2,dB:24.5,d:24.5,vth:0,vph:0,drag:0,t:0,run:0,w:0,h:0,lamps:[],trees:[],anim:[],hooks:[],pm:[],kk:1,name:'day'};
  S.hemi=new T.HemisphereLight(0xffffff,0xffffff,.8);S.scene.add(S.hemi);
  const sun=S.sun=new T.DirectionalLight(0xffffff,1);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
  {const c=sun.shadow.camera;c.left=-12;c.right=12;c.top=12;c.bottom=-12;c.near=1;c.far=70}
@@ -1195,13 +1223,13 @@ SCN.night=(S,H)=>{
  H.lampPost(W,-.9,3.6);
  /* 星空、月亮、流星 */
  const sp=[],sp2=[],RS=H.rng(77);
- for(let i=0;i<1500;i++){const u=RS()*2-1,a=RS()*PI*2,q=Math.sqrt(1-u*u),x=Math.cos(a)*q*48,y=u*48,z=Math.sin(a)*q*48;(i%2?sp:sp2).push(x,y,z)}
+ for(let i=0;i<1500;i++){const u=RS()*2-1,a=RS()*PI*2,q=Math.sqrt(1-u*u),x=Math.cos(a)*q*75,y=u*75,z=Math.sin(a)*q*75;(i%2?sp:sp2).push(x,y,z)}
  const mkPts=a=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));const m=new T.PointsMaterial({color:0xeaf0ff,size:2.4,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false});const p=new T.Points(g,m);p.frustumCulled=false;S.scene.add(p);return m};
  const sm1=mkPts(sp),sm2=mkPts(sp2);
  const moon=new T.MeshBasicMaterial({color:0xfff4cf,transparent:true,opacity:.4}),halo=new T.MeshBasicMaterial({color:0xfff4cf,transparent:true,opacity:.1});
- {const m=new T.Mesh(new T.SphereGeometry(2.4,20,14),moon);m.position.set(-14,3,-44);S.scene.add(m);const h=new T.Mesh(new T.SphereGeometry(4.4,20,14),halo);h.position.copy(m.position);S.scene.add(h)}
- const shm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}),shoot=new T.Mesh(new T.PlaneGeometry(4,.07),shm);shoot.position.set(-12,5,-38);shoot.rotation.z=-.5;S.scene.add(shoot);
- S.anim.push((dt,t)=>{const c=(t%8)/.9;if(c<1){shoot.position.set(-14+c*13,6-c*6.5,-38);shm.opacity=Math.sin(c*PI)*S.cur.win}else shm.opacity=0;
+ {const m=new T.Mesh(new T.SphereGeometry(3.6,20,14),moon);m.position.set(-22,4,-68);S.scene.add(m);const h=new T.Mesh(new T.SphereGeometry(6.6,20,14),halo);h.position.copy(m.position);S.scene.add(h)}
+ const shm=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}),shoot=new T.Mesh(new T.PlaneGeometry(6,.1),shm);shoot.position.set(-18,8,-60);shoot.rotation.z=-.5;S.scene.add(shoot);
+ S.anim.push((dt,t)=>{const c=(t%8)/.9;if(c<1){shoot.position.set(-22+c*20,9-c*10,-60);shm.opacity=Math.sin(c*PI)*S.cur.win}else shm.opacity=0;
   sm1.opacity=S.cur.win*(.72+.28*Math.sin(t*2.1));sm2.opacity=S.cur.win*(.72+.28*Math.sin(t*2.1+2));moon.opacity=.4+.6*S.cur.win;halo.opacity=.06+.16*S.cur.win});
  /* 火星 */
  H.parts({n:26,geo:new T.SphereGeometry(1,6,5),mat:new T.MeshBasicMaterial({color:0xffa24a}),parent:W,dim:false,seed:15,
@@ -1370,19 +1398,41 @@ async function petAct(kind,snack){
 function petView(){
  const p=items.pet;
  if(!p)return `<div class="card static" style="text-align:center;padding:28px 16px"><div style="font-size:56px">🥚</div><h3>领养一只属于你们的小宠物</h3><p class="mut">它会住在自己的小天地里。喂食、陪玩，还有你们记录的每一条生活，都会让它长大。两个人一起养。</p><p><button class="btn" onclick="openPetSet()">开始领养</button></p></div>`;
- const L=petLv(p),mood=petMood(p),f=petStat(p,'food'),m=petStat(p,'mood'),c=petStat(p,'clean'),sc=p.scene||'meadow';
+ return '<div style="height:1px"></div>';
+}
+/* ===== 他的家：全屏模式（场景铺满，操作按钮收在顶部/侧边/底部） ===== */
+let PFC=(()=>{try{return localStorage.getItem('pfc')==='1'}catch(e){return false}})();
+function petFullHTML(p){
+ const L=petLv(p),mood=petMood(p),f=petStat(p,'food'),m=petStat(p,'mood'),c=petStat(p,'clean'),sc=p.scene||'meadow',td=SYD_KEYS.includes(sc);
  const ago=t=>{const h=(Date.now()-t)/36e5;return h<1?Math.max(1,Math.round(h*60))+' 分钟前':h<24?Math.round(h)+' 小时前':Math.round(h/24)+' 天前'},last=p.last||{};
  const log=[['feed','喂了它'],['play','陪它玩了'],['wash','给它洗了澡']].filter(([k])=>last[k]).map(([k,t])=>`<div class="mut">${esc(last[k].by)} ${ago(last[k].at)}${t}</div>`).join('');
- const bar=(ic,n,v,col)=>`<div class="row" style="margin-top:8px"><span>${ic} ${n}</span><b>${Math.round(v)}</b></div><div class="pbar"><i style="width:${v}%;background:${col}"></i></div>`;
  const day=Math.max(1,Math.floor((Date.now()-(p.born||Date.now()))/864e5)+1);
- return `<div class="card static pcard"><div class="pstage${SYD_KEYS.includes(sc)?' sydst':''}">${petScene(sc)}${SYD_KEYS.includes(sc)?sydUI(sc):(petNight()&&sc!=='night'&&sc!=='room'?'<div class="ptint"></div>':'')}<div class="pet3d" id="pet3d">${petSVG(p,{uid:'pm',mood,stage:L.st})}</div><div class="pbub" id="pbub">${esc(petSayOne(p))}</div><span class="plv">Lv.${L.lv} ${PET_STAGE[L.st]}</span><button class="pset" onclick="openPetSet()">⚙︎</button></div>
- <div class="pchips">${PET_SC.map(([k,n])=>`<button class="btn ${sc===k?'':'o'}" style="padding:4px 11px;font-size:12px" onclick="petScn('${k}')">${n}</button>`).join('')}</div></div>
- <div class="card static"><div class="row"><h3>${esc(p.name)}</h3><span class="mut">第 ${day} 天</span></div>
- <div class="row mut"><span>经验 ${L.t}</span><span>再 ${L.need} 升到 Lv.${L.lv+1}</span></div><div class="pbar"><i style="width:${L.pr*100}%;background:var(--acc)"></i></div>
- ${bar('🍙','饱腹',f,'#e0a65a')}${bar('💗','心情',m,'#e0805f')}${bar('🛁','清洁',c,'#7aa6c2')}
- <p style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px"><button class="btn" onclick="petAct('feed')">🍙 喂食</button><button class="btn" onclick="petAct('play')">🎾 陪玩</button><button class="btn" onclick="petAct('wash')">🛁 洗澡</button><button class="btn o" onclick="petAct('feed',1)">🍪 零食 ×${L.snacks}</button></p>${log}</div>
- <div class="card static"><b>它是怎么长大的</b><p class="mut" style="margin:6px 0 0">你们一共记录了 ${L.rec.n} 条生活（日记、照片、大事记、信、美食、心情、记账…），换来 ${L.rec.xp} 点经验和 ${L.rec.snacks} 个零食。再加上喂食和陪玩的 ${p.xp||0} 点经验。</p></div>`;
+ const mini=(ic,v,col)=>`<div class="pfm"><span>${ic}</span><div class="pbar"><i style="width:${v}%;background:${col}"></i></div><b>${Math.round(v)}</b></div>`;
+ return `<div class="pstage pfs${td?' sydst':''}">${petScene(sc)}${td?sydUI(sc):''}<div class="pet3d" id="pet3d">${petSVG(p,{uid:'pm',mood,stage:L.st})}</div><div class="pbub" id="pbub">${esc(petSayOne(p))}</div></div>
+<div class="pf-top"><button class="pfb" onclick="go('home')" aria-label="返回">←</button><div class="pf-t"><b>${esc(p.name)}</b><span>Lv.${L.lv} ${PET_STAGE[L.st]} · 第 ${day} 天</span></div><button class="pfb" onclick="pfInfo()" aria-label="成长记录">ⓘ</button><button class="pfb" onclick="openPetSet()" aria-label="设置">⚙︎</button></div>
+<div class="pf-info" id="pfinfo" style="display:${window._pfi?'block':'none'}"><div class="row"><b>${esc(p.name)} 的成长</b><button class="btn o" style="padding:2px 10px" onclick="pfInfo()">关闭</button></div>
+<div class="row mut" style="margin-top:8px"><span>经验 ${L.t}</span><span>再 ${L.need} 升到 Lv.${L.lv+1}</span></div><div class="pbar"><i style="width:${L.pr*100}%;background:var(--acc)"></i></div>
+<p class="mut" style="margin:10px 0 4px">你们一共记录了 ${L.rec.n} 条生活（日记、照片、大事记、信、美食、心情、记账…），换来 ${L.rec.xp} 点经验和 ${L.rec.snacks} 个零食。再加上喂食和陪玩的 ${p.xp||0} 点经验。</p>${log}</div>
+<div class="pf-bot${PFC?' fold':''}" id="pfbot"><button class="pfh" onclick="pfFold()" aria-label="收起或展开"><i></i></button>
+<div class="pfx pf-chips">${PET_SC.map(([k,n])=>`<button class="pfc${sc===k?' on':''}" onclick="petScn('${k}')">${n}</button>`).join('')}</div>
+<div class="pfx pf-stats">${mini('🍙',f,'#e0a65a')}${mini('💗',m,'#e0805f')}${mini('🛁',c,'#7aa6c2')}</div>
+<div class="pf-act"><button class="btn" onclick="petAct('feed')">🍙 喂食</button><button class="btn" onclick="petAct('play')">🎾 陪玩</button><button class="btn" onclick="petAct('wash')">🛁 洗澡</button><button class="btn o" onclick="petAct('feed',1)">🍪 ×${L.snacks}</button></div></div>`;
 }
+function pfSetB(){const o=document.getElementById('pfull'),b=document.getElementById('pfbot');if(o&&b)o.style.setProperty('--pfb',b.offsetHeight+'px')}
+function petFullSync(){
+ const p=items.pet,want=tab==='pet'&&p;let o=document.getElementById('pfull');
+ if(!want){if(o){o.remove();document.documentElement.style.overflow='';document.body.style.overflow=''}return}
+ if(!o){o=document.createElement('div');o.id='pfull';document.body.appendChild(o);document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden'}
+ const sc=p.scene||'meadow',oldH=o.querySelector('#sydhost'),oldC=o.querySelector('.pf-chips'),sl=oldC?oldC.scrollLeft:null;
+ o.innerHTML=petFullHTML(p);
+ if(oldH&&oldH.dataset.k===sc){const nh=o.querySelector('#sydhost');if(nh)nh.replaceWith(oldH)}
+ const ch=o.querySelector('.pf-chips'),on=o.querySelector('.pfc.on');
+ if(ch&&on){if(sl!=null)ch.scrollLeft=sl;if(window._pfsc!==sc){ch.scrollLeft=Math.max(0,on.offsetLeft-(ch.clientWidth-on.offsetWidth)/2);window._pfsc=sc}}
+ pfSetB();
+}
+function pfInfo(){window._pfi=!window._pfi;const x=document.getElementById('pfinfo');if(x)x.style.display=window._pfi?'block':'none'}
+function pfFold(){PFC=!PFC;try{localStorage.setItem('pfc',PFC?'1':'0')}catch(e){}const b=document.getElementById('pfbot');if(b)b.classList.toggle('fold',PFC);pfSetB();requestAnimationFrame(sydSize)}
+
 async function petScn(k){const p=items.pet;if(!p)return;await save('pet',{...p,scene:k})}
 let ps=null;
 function openPetSet(){const p=items.pet;ps=p?{name:p.name,species:p.species,color:p.color,acc:p.acc,scene:p.scene,face:p.face||'🐱',photo:p.photo||''}:{name:'',species:'cat',color:'',acc:'none',scene:'meadow',face:'🐱',photo:''};drawPetSet()}
