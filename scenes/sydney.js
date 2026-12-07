@@ -1,0 +1,351 @@
+/* scenes/sydney.js (v6) — 悉尼蓝花楹历史街区（28 栋洋楼 7 DrawCall 实例化 + 手绘灰泥木纹 + 单车彩蛋 + 定制黄昏光） */
+(function (global) {
+  'use strict';
+  global.SCN = global.SCN || {};
+
+  global.SCN.sydney = function (S, H) {
+    const { T, PI, V, dm, BX, toon, metal, basic, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addClouds, createSheep3D, PETAL_GEO, tex } = H;
+
+    S.tgt.set(0.0, 2.55, 0.25);
+    S.th = 0.68;
+    S.ph = 1.2;
+    S.dB = 19.8;
+
+    // 分场景定制昼夜光照
+    S.todOverrides = {
+      dusk: { sun: [0xffa088, 0.92, [-14, 6.2, 9]], hs: 0xcfb4f5, hg: 0xe6b8c4, hi: 0.72 }
+    };
+
+    addSkyDome({
+      day:   { skyTop: 0xd8e0f5, skyHor: 0xf4f0f5, skyBot: 0xe6e4ec, fog: 0xeeeaf2, fogD: 0.0052 },
+      dusk:  { skyTop: 0x867cc8, skyHor: 0xf9c6b4, skyBot: 0xc9b0c7, fog: 0xe8bec0, fogD: 0.0064 },
+      night: { skyTop: 0x161b40, skyHor: 0x2c2e68, skyBot: 0x1a1c3d, fog: 0x252859, fogD: 0.0076 }
+    });
+    addClouds(7, 22, 62, 101);
+
+    const roadHex = 0x7a7c91, walkHex = 0xe8e2d8;
+    const isRoad = (x, z) => {
+      if ((x >= 4.4 && x <= 10.6) || (z >= 4.4 && z <= 10.6)) return true;
+      if ((x >= -26.0 && x <= -21.0) || (z >= -26.0 && z <= -21.0)) return true;
+      if ((x >= 28.0 && x <= 33.0) || (z >= 28.0 && z <= 33.0)) return true;
+      return false;
+    };
+
+    addInfiniteGround({ size: 280, segs: 64, heightFn: () => 0, colorFn: (x, z) => (isRoad(x, z) ? roadHex : walkHex) });
+
+    const M = {
+      cream: toon(0xf2ece0, { map: tex.plaster, rim: true }), cream2: toon(0xe6dfd1, { map: tex.plaster }), trim: toon(0xfaf6ee), plinth: toon(0xd8d2c6),
+      parapet: toon(0xebe5d9, { map: tex.plaster }), roof: toon(0x6d748a, { map: tex.roof }), brick: toon(0xc97b63, { map: tex.plaster }),
+      doorW: toon(0xfaf8f3), doorPanel: toon(0xe6dfd3), awning: toon(0x5b657d), awningTrim: toon(0x464f66),
+      walk: toon(0xe9e3d9, { map: tex.plaster }), kerb: toon(0xd8d2c8), drain: metal(0x454958, { shininess: 60 }),
+      dash: toon(0xf4f0e8), bench: toon(0x8e6cd8, { rim: true }), silver: S.silverM,
+      wood: toon(0xa8744c, { map: tex.wood }), woodD: toon(0x7c5334, { map: tex.wood }), pot: toon(0xc97453),
+      leaf: toon(0x59a66b), vine: toon(0x4a8f5c), flP: toon(0xff9ec4), posterBg: toon(0xfcf8f0),
+      posterArt: toon(0x9070db), iron: S.ironM, gold: S.goldM, glassL: H.glassL, glassD: H.glassD
+    };
+
+    const world = new T.Group();
+    S.scene.add(world);
+
+    // ===== 1. 人行道、路缘石与斑马线 =====
+    const walkShape = new T.Shape();
+    walkShape.moveTo(-21, -21); walkShape.lineTo(4.4, -21); walkShape.lineTo(4.4, 3.2);
+    walkShape.quadraticCurveTo(4.4, 4.4, 3.2, 4.4); walkShape.lineTo(-21, 4.4); walkShape.closePath();
+    const walkGeo = new T.ExtrudeGeometry(walkShape, { depth: 0.14, bevelEnabled: false, curveSegments: 14 });
+    walkGeo.rotateX(-PI / 2);
+    const walkMesh = new T.Mesh(walkGeo, M.walk); walkMesh.receiveShadow = true; world.add(walkMesh);
+    S.groundMeshes.push(walkMesh);
+
+    const blocks = [
+      [19.3, -8.3, 17.4, 25.4], [-8.3, 19.3, 25.4, 17.4], [19.3, 19.3, 17.4, 17.4],
+      [-42.0, -8.3, 32.0, 25.4], [-8.3, -42.0, 25.4, 32.0], [19.3, -42.0, 17.4, 32.0],
+      [-42.0, 19.3, 32.0, 17.4], [48.0, -8.3, 30.0, 25.4], [-8.3, 48.0, 25.4, 30.0],
+      [48.0, 19.3, 30.0, 17.4], [19.3, 48.0, 17.4, 30.0]
+    ];
+    for (const [bx0, bz0, bw, bd] of blocks) bx(world, M.walk, bx0, 0.07, bz0, bw, 0.14, bd, false);
+    bx(world, M.kerb, -8.3, 0.145, 4.42, 25.2, 0.04, 0.14, false);
+    bx(world, M.kerb, 4.42, 0.145, -8.3, 0.14, 0.04, 25.2, false);
+
+    // 斑马线与中线合并为 1 个 InstancedMesh
+    const dashList = [];
+    for (const [cx, cz] of [[6.2, 6.2], [-23.5, 6.2], [6.2, -23.5], [30.5, 6.2], [6.2, 30.5]]) {
+      for (let i = 0; i < 6; i++) {
+        dashList.push([cx - 6.7 + i * 0.65, 0.015, cz, 0.34, 0.015, 1.8]);
+        dashList.push([cx, 0.015, cz - 6.7 + i * 0.65, 1.8, 0.015, 0.34]);
+      }
+    }
+    for (let i = -20; i <= 20; i += 2) {
+      const p = i * 2.5;
+      if (!isRoad(p, 7.5)) dashList.push([p, 0.012, 7.5, 1.1, 0.015, 0.12]);
+      if (!isRoad(7.5, p)) dashList.push([7.5, 0.012, p, 0.12, 0.015, 1.1]);
+    }
+    const dashIM = new T.InstancedMesh(BX, M.dash, dashList.length);
+    dashList.forEach((d, idx) => { H.dm.position.set(d[0], d[1], d[2]); H.dm.rotation.set(0, 0, 0); H.dm.scale.set(d[3], d[4], d[5]); H.dm.updateMatrix(); dashIM.setMatrixAt(idx, H.dm.matrix); });
+    dashIM.instanceMatrix.needsUpdate = true; dashIM.frustumCulled = false; world.add(dashIM);
+
+    const addTreeGrate = (x, z) => {
+      const tg = new T.Group(); tg.position.set(x, 0.145, z);
+      bx(tg, toon(0x523f35), 0, -0.01, 0, 1.05, 0.02, 1.05, false);
+      for (const s of [-0.52, 0.52]) { bx(tg, M.iron, 0, 0.01, s, 1.1, 0.025, 0.05, false); bx(tg, M.iron, s, 0.01, 0, 0.05, 0.025, 1.1, false); }
+      world.add(tg);
+    };
+
+    // ===== 2. 核心主角：奶油白三层圆弧转角历史建筑 =====
+    const bldg = new T.Group(); bldg.position.set(-1.35, 0.14, -1.35); world.add(bldg);
+    ao(world, -1.35, -1.35, 9.2, 9.2, 0.148);
+    addBoxObstacle(-4.55, 2.05, -4.15, 1.65, 0.45);
+
+    const mkRoundRect = (w, d, r) => {
+      const s = new T.Shape(), hw = w / 2, hd = d / 2;
+      s.moveTo(-hw + r, -hd); s.lineTo(hw - r, -hd); s.quadraticCurveTo(hw, -hd, hw, -hd + r);
+      s.lineTo(hw, hd - r); s.quadraticCurveTo(hw, hd, hw - r, hd); s.lineTo(-hw + r, hd);
+      s.quadraticCurveTo(-hw, hd, -hw, hd - r); s.lineTo(-hw, -hd + r); s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+      return s;
+    };
+    const extrudeLevel = (w, d, r, h, mat, y0) => {
+      const geo = new T.ExtrudeGeometry(mkRoundRect(w, d, r), { depth: h, bevelEnabled: false, curveSegments: 14 });
+      geo.rotateX(-PI / 2);
+      const m = new T.Mesh(geo, mat); m.position.y = y0; m.castShadow = true; m.receiveShadow = true; bldg.add(m); return m;
+    };
+
+    extrudeLevel(6.3, 5.5, 1.15, 0.28, M.plinth, 0);
+    extrudeLevel(6.2, 5.4, 1.1, 3.82, M.cream, 0.28);
+    extrudeLevel(6.42, 5.62, 1.18, 0.14, M.trim, 2.08);
+    extrudeLevel(6.48, 5.68, 1.2, 0.18, M.trim, 4.02);
+    extrudeLevel(5.86, 5.06, 1.0, 1.88, M.cream, 4.2);
+    extrudeLevel(6.04, 5.24, 1.06, 0.14, M.trim, 6.02);
+    extrudeLevel(5.96, 5.16, 1.02, 0.34, M.parapet, 6.16);
+    extrudeLevel(5.6, 4.8, 0.85, 0.08, M.roof, 6.26);
+
+    const addMultiPaneWin = (x, y, z, rotY, w, h, glowing, cols, rows, withBox) => {
+      const wg = new T.Group(); wg.position.set(x, y, z); wg.rotation.y = rotY; bldg.add(wg);
+      bx(wg, M.trim, 0, 0, 0.02, w + 0.18, h + 0.16, 0.09, false);
+      bx(wg, glowing ? M.glassL : M.glassD, 0, 0, 0.055, w, h, 0.04, false);
+      for (let c = 1; c < cols; c++) bx(wg, M.trim, -w / 2 + (c / cols) * w, 0, 0.082, 0.045, h, 0.03, false);
+      for (let r = 1; r < rows; r++) bx(wg, M.trim, 0, -h / 2 + (r / rows) * h, 0.082, w, 0.045, 0.03, false);
+      bx(wg, M.cream2, 0, -h / 2 - 0.08, 0.09, w + 0.26, 0.09, 0.2, true);
+      if (withBox) {
+        bx(wg, M.pot, 0, -h / 2 + 0.02, 0.16, w * 0.84, 0.14, 0.15, true);
+        for (let k = -1; k <= 1; k++) {
+          ball(wg, M.leaf, k * w * 0.24, -h / 2 + 0.13, 0.17, 0.09, false);
+          ball(wg, k === 0 ? M.flP : M.bench, k * w * 0.24, -h / 2 + 0.2, 0.19, 0.05, false);
+        }
+      }
+    };
+    addMultiPaneWin(-1.85, 5.15, 2.54, 0, 0.68, 1.24, true, 2, 3, true);
+    addMultiPaneWin(-0.62, 5.15, 2.54, 0, 0.68, 1.24, false, 2, 3, false);
+    addMultiPaneWin(0.62,  5.15, 2.54, 0, 0.68, 1.24, true, 2, 3, true);
+    addMultiPaneWin(2.26,  5.15, 1.88, PI / 4, 0.72, 1.24, true, 2, 3, true);
+    addMultiPaneWin(2.94,  5.15, 0.52, PI / 2, 0.68, 1.24, true, 2, 3, false);
+    addMultiPaneWin(2.94,  5.15, -0.78, PI / 2, 0.68, 1.24, false, 2, 3, true);
+    addMultiPaneWin(-1.9, 3.1, 2.71, 0, 0.82, 1.48, true, 2, 3, false);
+    addMultiPaneWin(-0.6, 3.1, 2.71, 0, 0.82, 1.48, true, 2, 3, false);
+    addMultiPaneWin(0.7,  3.1, 2.71, 0, 0.82, 1.48, false, 2, 3, false);
+    addMultiPaneWin(2.38, 3.1, 1.98, PI / 4, 0.92, 1.56, true, 2, 3, false);
+    addMultiPaneWin(3.11, 3.1, 0.5,  PI / 2, 0.82, 1.48, true, 2, 3, false);
+    addMultiPaneWin(3.11, 3.1, -0.85, PI / 2, 0.82, 1.48, true, 2, 3, false);
+    addMultiPaneWin(-1.95, 1.22, 2.71, 0, 0.98, 1.28, true, 2, 3, false);
+    addMultiPaneWin(-0.55, 1.22, 2.71, 0, 0.98, 1.28, true, 2, 3, false);
+    addMultiPaneWin(3.11,  1.22, -0.75, PI / 2, 0.98, 1.28, true, 2, 3, false);
+
+    const entry = new T.Group(); entry.position.set(2.36, 0.0, 1.96); entry.rotation.y = PI / 4; bldg.add(entry);
+    bx(entry, M.plinth, 0, 0.08, 0.25, 1.5, 0.16, 0.55, true);
+    bx(entry, M.trim, 0, 1.05, 0.02, 1.38, 1.96, 0.14, true);
+    for (const sx of [-0.3, 0.3]) {
+      bx(entry, M.doorW, sx, 0.88, 0.08, 0.56, 1.48, 0.07, false);
+      bx(entry, M.doorPanel, sx, 0.48, 0.115, 0.42, 0.54, 0.03, false);
+      bx(entry, M.glassL, sx, 1.15, 0.11, 0.42, 0.58, 0.03, false);
+      cyl(entry, M.gold, sx > 0 ? sx - 0.2 : sx + 0.2, 0.84, 0.14, 0.018, 0.14, false);
+    }
+    bx(entry, M.glassL, 0, 1.78, 0.09, 1.16, 0.28, 0.04, false);
+    ball(entry, H.lampMat, 0, 1.98, 0.22, 0.085, false);
+    const entL = new T.PointLight(0xffc978, 0, 8, 1.6); entL.position.set(0, 1.9, 0.55); entry.add(entL); S.lamps.push(entL);
+    addGlow(entry, 0, 1.96, 0.26, 1.1, 0xffd280, 0.58);
+
+    const balcY = 2.18;
+    extrudeLevel(7.42, 6.62, 1.68, 0.12, M.cream2, balcY - 0.12);
+    const railPts = [];
+    for (let i = 0; i <= 11; i++) railPts.push([-3.1 + i * 0.47, 3.24]);
+    for (let i = 1; i <= 7; i++) { const a = (i / 8) * (PI / 2); railPts.push([2.06 + Math.sin(a) * 1.58, 1.66 + Math.cos(a) * 1.58]); }
+    for (let i = 0; i <= 9; i++) railPts.push([3.64, 1.66 - i * 0.46]);
+
+    const scrollGeo = new T.TorusGeometry(0.11, 0.016, 6, 12);
+    for (let i = 0; i < railPts.length; i++) {
+      const [rx, rz] = railPts[i];
+      cyl(bldg, M.iron, rx, balcY + 0.4, rz, 0.018, 0.8, false);
+      if (i % 5 === 0 || i === railPts.length - 1) cyl(bldg, M.iron, rx, balcY + 0.85, rz, 0.026, 1.72, true);
+      if (i < railPts.length - 1) {
+        const [nx, nz] = railPts[i + 1], mx = (rx + nx) / 2, mz = (rz + nz) / 2, len = Math.hypot(nx - rx, nz - rz), ang = Math.atan2(nx - rx, nz - rz);
+        bx(bldg, M.iron, mx, balcY + 0.8, mz, 0.042, 0.036, len + 0.03, false).rotation.y = ang;
+        bx(bldg, M.iron, mx, balcY + 0.14, mz, 0.025, 0.022, len + 0.02, false).rotation.y = ang;
+        const ring = new T.Mesh(scrollGeo, M.iron); ring.position.set(mx, balcY + 0.42, mz); ring.rotation.y = ang + PI / 2; bldg.add(ring);
+      }
+    }
+    const awningG = new T.Group(); bldg.add(awningG);
+    for (let i = 0; i < 16; i++) {
+      const sx = -3.15 + (i + 0.5) * (5.25 / 16);
+      bx(awningG, i % 2 ? M.awning : M.awningTrim, sx, 3.88, 3.12, 5.25 / 16 * 0.96, 0.055, 1.16, true).rotation.x = 0.26;
+    }
+    for (let i = 0; i < 14; i++) {
+      const sz = -2.55 + (i + 0.5) * (4.22 / 14);
+      bx(awningG, i % 2 ? M.awning : M.awningTrim, 3.52, 3.88, sz, 1.16, 0.055, 4.22 / 14 * 0.96, true).rotation.z = -0.26;
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = ((i + 0.5) / 10) * (PI / 2), cg = new T.Group(); cg.position.set(2.06, 3.88, 1.66); cg.rotation.y = a;
+      bx(cg, i % 2 ? M.awning : M.awningTrim, 0, 0, 1.46, 0.32, 0.055, 1.2, true).rotation.x = 0.26; awningG.add(cg);
+    }
+    const awnL = new T.PointLight(0xffc978, 0, 7, 1.6); awnL.position.set(2.8, 3.55, 2.4); bldg.add(awnL); S.lamps.push(awnL);
+
+    // ===== 3. 门口微缩道具 + 点击彩蛋（复古单车 & 紫色长椅） =====
+    const jacPal = [0x6e54c7, 0x896ee3, 0xa28af2, 0xbca9fa, 0x7b60d9];
+    const bench = new T.Group(); bench.position.set(-2.95, 0.14, 2.45); bench.rotation.y = 0.04; world.add(bench);
+    for (let i = 0; i < 4; i++) bx(bench, M.bench, 0, 0.42, -0.15 + i * 0.1, 1.46, 0.042, 0.072, true);
+    for (let i = 0; i < 3; i++) bx(bench, M.bench, 0, 0.58 + i * 0.115, -0.23 - i * 0.025, 1.46, 0.075, 0.036, true).rotation.x = -0.18;
+    for (const sx of [-0.62, 0.62]) { bx(bench, M.silver, sx, 0.21, 0.15, 0.045, 0.42, 0.045, true); bx(bench, M.silver, sx, 0.46, -0.22, 0.045, 0.88, 0.045, true); }
+    ao(world, -2.95, 2.45, 1.7, 0.85, 0.148);
+    addBoxObstacle(-3.75, -2.15, 2.1, 2.8, 0.3);
+    S.clickables.push({ mesh: bench, onClick: () => { spawnPetalBurst(V(-2.95, 1.1, 2.45), jacPal, 18); if (global.sydBubbleSay) global.sydBubbleSay('坐在紫色长椅上吹吹悉尼的风 🪻'); } });
+
+    const rack = new T.Group(); rack.position.set(-1.35, 0.14, 2.05); rack.rotation.y = 0.08; world.add(rack);
+    bx(rack, M.wood, 0, 0.44, 0, 0.58, 0.88, 0.28, true);
+    const magCols = [0x9070db, 0xff92a5, 0x6ec3f5, 0xffd25a, 0x73c98a];
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) bx(rack, toon(magCols[(r * 3 + c) % 5]), -0.15 + c * 0.15, 0.26 + r * 0.34, 0.16, 0.12, 0.22, 0.025, false);
+    addCircleObstacle(-1.35, 2.05, 0.4, 0.25);
+
+    const poster = new T.Group(); poster.position.set(1.55, 0.14, 2.25); poster.rotation.y = -0.45; world.add(poster);
+    bx(poster, M.wood, 0, 0.42, 0.1, 0.54, 0.76, 0.04, true).rotation.x = -0.18;
+    bx(poster, M.posterBg, 0, 0.44, 0.125, 0.44, 0.56, 0.02, false).rotation.x = -0.18;
+    cyl(poster, M.posterArt, 0, 0.46, 0.14, 0.11, 0.02, false).rotation.x = PI / 2 - 0.18;
+    addCircleObstacle(1.55, 2.25, 0.38, 0.25);
+
+    const bike = new T.Group(); bike.position.set(2.15, 0.14, 0.45); bike.rotation.set(-0.12, PI / 2, 0); world.add(bike);
+    const wheelGeo = new T.TorusGeometry(0.28, 0.026, 7, 18);
+    for (const wx of [-0.46, 0.46]) { const w = new T.Mesh(wheelGeo, M.iron); w.position.set(wx, 0.28, 0); w.castShadow = true; bike.add(w); }
+    const frameC = toon(0x526b96, { rim: true });
+    bx(bike, frameC, -0.02, 0.48, 0, 0.58, 0.03, 0.03, true).rotation.z = 0.08;
+    bx(bike, frameC, -0.14, 0.38, 0, 0.56, 0.03, 0.03, true).rotation.z = -0.58;
+    bx(bike, frameC, 0.34, 0.46, 0, 0.03, 0.52, 0.03, true).rotation.z = 0.25;
+    bx(bike, M.woodD, -0.22, 0.62, 0, 0.18, 0.05, 0.09, false);
+    bx(bike, M.silver, 0.28, 0.72, 0, 0.03, 0.03, 0.38, false);
+    let bikeWig = 0;
+    S.clickables.push({ mesh: bike, onClick: () => { bikeWig = 1.0; spawnPetalBurst(V(2.15, 0.9, 0.45), jacPal, 14); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('叮铃铃～骑单车去兜风吧 🚲'); } });
+    S.anim.push((dt, t) => { if (bikeWig > 0) { bikeWig = Math.max(0, bikeWig - dt * 2.2); bike.rotation.z = Math.sin(t * 28) * 0.14 * bikeWig; } else bike.rotation.z = 0; });
+
+    mkLampPost(world, -3.55, 0.14, 3.35, 0, 3.0);
+    mkLampPost(world, 2.65,  0.14, 3.35, 0, 3.0);
+    mkLampPost(world, 3.55,  0.14, -2.4, 0, 3.0);
+
+    // ===== 4. 28 栋 65m 纵深联排洋楼合并为 7 个 InstancedMesh（350+ DrawCall -> 7 DrawCall！） =====
+    const terraceList = [
+      [-11.2, -2.2, 0, 6.4, 5.2, 5.2, 0xe8d9be], [-17.8, -2.4, 0, 6.2, 4.9, 5.0, 0xc97b63],
+      [-2.0, -12.8, 0, 7.2, 5.6, 5.4, 0xe6dfd1], [-10.5, -12.6, 0, 6.8, 5.1, 5.2, 0x9ab09e],
+      [-17.5, -12.8, 0, 6.2, 5.4, 5.2, 0xdfb882], [14.8, -4.5, -PI / 2, 7.0, 5.1, 5.2, 0xe8d9be],
+      [15.2, -13.0, -PI / 2, 6.8, 5.5, 5.2, 0xc97b63], [14.8, 14.5, -PI / 2, 6.8, 4.9, 5.2, 0xe6dfd1],
+      [15.2, 22.5, -PI / 2, 6.6, 5.3, 5.2, 0x9ab09e], [-4.5, 15.2, PI, 7.4, 5.1, 5.2, 0xc97b63],
+      [-12.8, 15.2, PI, 7.0, 5.4, 5.2, 0xe8d9be], [-31.0, -2.5, 0, 8.0, 5.4, 5.6, 0xe6dfd1],
+      [-40.5, -2.5, 0, 8.5, 5.8, 5.6, 0xc97b63], [-50.5, -2.5, 0, 8.0, 5.0, 5.6, 0x9ab09e],
+      [-32.0, -14.0, 0, 8.2, 5.6, 5.6, 0xdfb882], [-42.5, -14.0, 0, 8.5, 5.2, 5.6, 0xe8d9be],
+      [-3.5, -31.0, 0, 8.4, 5.8, 5.6, 0xc97b63], [-13.5, -31.0, 0, 8.2, 5.2, 5.6, 0xf2ece0],
+      [-24.0, -31.0, 0, 8.0, 5.5, 5.6, 0x9ab09e], [16.5, -31.0, -PI / 2, 8.4, 5.6, 5.6, 0xe8d9be],
+      [16.5, -42.0, -PI / 2, 8.2, 5.2, 5.6, 0xdfb882], [38.0, -4.5, -PI / 2, 8.4, 5.4, 5.6, 0xe6dfd1],
+      [38.0, -15.5, -PI / 2, 8.6, 5.8, 5.6, 0xc97b63], [38.0, 16.5, -PI / 2, 8.2, 5.1, 5.6, 0x9ab09e],
+      [-32.0, 15.5, PI, 8.4, 5.5, 5.6, 0xdfb882], [-4.5, 38.0, PI, 8.6, 5.4, 5.6, 0xe8d9be],
+      [-15.5, 38.0, PI, 8.4, 5.8, 5.6, 0xc97b63], [16.5, 38.0, PI, 8.2, 5.2, 5.6, 0xe6dfd1]
+    ];
+
+    const nH = terraceList.length;
+    const wallIM = new T.InstancedMesh(BX, toon(0xffffff, { map: tex.plaster }), nH);
+    const trimIM = new T.InstancedMesh(BX, M.trim, nH);
+    const roofIM = new T.InstancedMesh(BX, M.roof, nH);
+    const chimIM = new T.InstancedMesh(BX, M.brick, nH);
+    const awnIM  = new T.InstancedMesh(BX, M.awning, nH);
+    const winLitMats = [], winDarkMats = [];
+    const mH = new T.Matrix4(), mSub = new T.Matrix4(), qSub = new T.Quaternion(), eSub = new T.Euler(), sSub = new T.Vector3(), pSub = new T.Vector3(), cTmp = new T.Color();
+
+    terraceList.forEach(([x, z, rotY, w, h, d, hex], i) => {
+      dm.position.set(x, 0.14, z); dm.rotation.set(0, rotY, 0); dm.scale.set(1, 1, 1); dm.updateMatrix();
+      mH.copy(dm.matrix);
+      const setPart = (im, px, py, pz, sx, sy, sz, rx) => {
+        pSub.set(px, py, pz); eSub.set(rx || 0, 0, 0); qSub.setFromEuler(eSub); sSub.set(sx, sy, sz);
+        mSub.compose(pSub, qSub, sSub).premultiply(mH); im.setMatrixAt(i, mSub);
+      };
+      setPart(wallIM, 0, h / 2, 0, w, h, d); wallIM.setColorAt(i, cTmp.setHex(hex));
+      setPart(trimIM, 0, h + 0.12, 0, w + 0.18, 0.24, d + 0.18);
+      setPart(roofIM, 0, h + 0.34, 0, w - 0.2, 0.22, d - 0.2);
+      setPart(chimIM, w * 0.28, h + 0.75, 0, 0.52, 0.9, 0.52);
+      setPart(awnIM, 0, 2.35, d / 2 + 0.45, w * 0.94, 0.08, 0.9, 0.22);
+
+      const cols = Math.max(2, Math.floor(w / 1.9));
+      for (let fl = 0; fl < 2; fl++) {
+        for (let c = 0; c < cols; c++) {
+          const wx = -w / 2 + ((c + 0.5) / cols) * w;
+          pSub.set(wx, 1.3 + fl * 2.1, d / 2 + 0.04); eSub.set(0, 0, 0); qSub.setFromEuler(eSub); sSub.set(0.72, 1.12, 0.06);
+          const wm = new T.Matrix4().compose(pSub, qSub, sSub).premultiply(mH);
+          if ((fl + c) % 2) winLitMats.push(wm); else winDarkMats.push(wm);
+        }
+      }
+    });
+    const winLIM = new T.InstancedMesh(BX, M.glassL, winLitMats.length);
+    const winDIM = new T.InstancedMesh(BX, M.glassD, winDarkMats.length);
+    winLitMats.forEach((m, i) => winLIM.setMatrixAt(i, m));
+    winDarkMats.forEach((m, i) => winDIM.setMatrixAt(i, m));
+    [wallIM, trimIM, roofIM, chimIM, awnIM, winLIM, winDIM].forEach((im) => {
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; world.add(im);
+    });
+
+    for (const [lx, lz] of [[10.6, 10.8], [-9.8, 3.6], [-20.8, 3.6], [10.6, -20.8], [10.6, 27.8], [-20.8, 10.8], [27.8, 3.6]]) {
+      mkLampPost(world, lx, 0.14, lz, 0, 3.0, true);
+    }
+
+    // ===== 5. 核心 7 棵高精蓝花楹 + 88 棵实例化蓝花楹大道 =====
+    const treeSpecs = [
+      [1.05, 3.55, 4.6, 101, 0.22, -0.18], [-4.65, 2.35, 5.7, 102, -0.15, 0.12], [3.55, 1.25, 5.6, 103, 0.18, -0.10],
+      [-5.35, -1.85, 6.4, 104, -0.20, -0.10], [3.55, -3.65, 6.6, 105, 0.15, 0.15], [-3.45, -5.45, 7.5, 106, 0.10, -0.12], [0.85, -5.65, 7.7, 107, -0.12, -0.15]
+    ];
+    for (const [tx, tz, th, sd, lx, lz] of treeSpecs) {
+      addTreeGrate(tx, tz);
+      mkFineTree(world, tx, 0.14, tz, th, sd, { pal: jacPal, dense: 2, blob: 0.96, leanX: lx * th * 0.4, leanZ: lz * th * 0.4 });
+    }
+
+    const aveSpots = [];
+    for (let k = -8; k <= 8; k++) {
+      const p = k * 6.5;
+      if (Math.abs(p) > 6.5 && !isRoad(p, 3.4)) aveSpots.push([p, 0.14, 3.4, 5.6 + (Math.abs(k) % 3) * 0.6]);
+      if (Math.abs(p) > 6.5 && !isRoad(p, 11.4)) aveSpots.push([p, 0.14, 11.4, 5.8 + (Math.abs(k) % 3) * 0.5]);
+      if (Math.abs(p) > 6.5 && !isRoad(3.4, p)) aveSpots.push([3.4, 0.14, p, 5.8 + (Math.abs(k) % 3) * 0.6]);
+      if (Math.abs(p) > 6.5 && !isRoad(11.4, p)) aveSpots.push([11.4, 0.14, p, 6.0 + (Math.abs(k) % 3) * 0.5]);
+      if (Math.abs(p) > 8 && !isRoad(p, -20.0)) aveSpots.push([p, 0.14, -20.0, 6.4]);
+      if (Math.abs(p) > 8 && !isRoad(-20.0, p)) aveSpots.push([-20.0, 0.14, p, 6.2]);
+      if (Math.abs(p) > 8 && !isRoad(p, 27.0)) aveSpots.push([p, 0.14, 27.0, 6.0]);
+      if (Math.abs(p) > 8 && !isRoad(27.0, p)) aveSpots.push([27.0, 0.14, p, 6.2]);
+    }
+    addMidgroundTreeRing(world, aveSpots, jacPal, 188);
+
+    const R = H.rng(2026), groundN = 340;
+    const gPetIM = new T.InstancedMesh(PETAL_GEO, basic(0xffffff, { side: T.DoubleSide }), groundN);
+    const cList = jacPal.map((c) => new T.Color(c));
+    for (let i = 0; i < groundN; i++) {
+      let px, pz, py;
+      if (i < 170) { const ts = treeSpecs[i % treeSpecs.length], a = R() * PI * 2, rad = 0.4 + R() * 2.2; px = ts[0] + Math.cos(a) * rad; pz = ts[1] + Math.sin(a) * rad; py = !isRoad(px, pz) ? 0.152 : 0.02; }
+      else if (i < 300) { px = -26 + R() * 54; pz = -26 + R() * 54; py = !isRoad(px, pz) ? 0.152 : 0.02; }
+      else { px = -4.2 + R() * 4.8; pz = 1.45 + R() * 0.9; py = 4.18; }
+      H.dm.position.set(px, py, pz); H.dm.rotation.set(-PI / 2, R() * 6.28, 0); H.dm.scale.setScalar(0.65 + R() * 0.75); H.dm.updateMatrix();
+      gPetIM.setMatrixAt(i, H.dm.matrix); gPetIM.setColorAt(i, cList[i % cList.length]);
+    }
+    gPetIM.instanceMatrix.needsUpdate = true; if (gPetIM.instanceColor) gPetIM.instanceColor.needsUpdate = true; world.add(gPetIM);
+
+    mkParticles({
+      geo: PETAL_GEO, mat: basic(0xffffff, { side: T.DoubleSide }), n: 90, pal: jacPal, seed: 303,
+      spawn(p, _, init) { p.x = -12 + p.R() * 26; p.z = -12 + p.R() * 26; p.y = init ? 0.5 + p.R() * 7.5 : 6.2 + p.R() * 3.0; p.vy = -(0.38 + p.R() * 0.36); p.vx = 0.22 + p.R() * 0.22; p.s = 0.65 + p.R() * 0.55; },
+      step(p, dt, t) { p.y += p.vy * dt; p.x += (p.vx + Math.sin(t * 1.4 + p.ph) * 0.32) * dt; p.z += Math.cos(t * 1.1 + p.ph) * 0.22 * dt; p.rx += dt * 1.9; p.ry += dt * 1.3; if (p.y < 0.16) this.spawn(p, 0, false); }
+    });
+
+    createSheep3D({
+      sceneKey: 'sydney',
+      sheepSpawn: [-0.25, 0.14, 3.15],
+      sheepScale: 0.92,
+      getHeight: (x, z) => (!isRoad(x, z) ? 0.14 : 0.02),
+      isWalkable: (x, z) => Math.hypot(x, z) < 9.2
+    });
+  };
+})(window);

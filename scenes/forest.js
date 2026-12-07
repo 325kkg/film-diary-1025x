@@ -1,0 +1,142 @@
+/* scenes/forest.js (v6) — 静谧密林谷地树屋（森林青绿溪流倒影 + 风铃萤火虫彩蛋 + 清晨青绿柔光） */
+(function (global) {
+  'use strict';
+  global.SCN = global.SCN || {};
+
+  global.SCN.forest = function (S, H) {
+    const { T, PI, V, toon, basic, bx, cyl, ball, ao, addGlow, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+
+    S.tgt.set(0.0, 2.4, 0.2);
+    S.th = 0.55;
+    S.ph = 1.15;
+    S.dB = 20.8;
+
+    S.todOverrides = {
+      day: { sun: [0xf2ffe8, 0.88, [10, 17, 11]], hs: 0xcbeed8, hg: 0xc4d9b0, hi: 0.84 }
+    };
+
+    addSkyDome({
+      day:   { skyTop: 0x86c9b8, skyHor: 0xe6f5dc, skyBot: 0xc2dfb0, fog: 0xdff0d4, fogD: 0.0065 },
+      dusk:  { skyTop: 0x6f73b8, skyHor: 0xf7b992, skyBot: 0x998882, fog: 0xdfb49b, fogD: 0.0078 },
+      night: { skyTop: 0x0e1836, skyHor: 0x1d2f52, skyBot: 0x101c30, fog: 0x182845, fogD: 0.0095 }
+    });
+    addDistantHills(0x3f7d52, 82, 20, 14, 28, 601);
+
+    const creekZ = (x) => 4.2 + Math.sin(x * 0.16) * 1.4;
+    const hFn = (x, z) => {
+      const dz = Math.abs(z - creekZ(x));
+      if (dz < 1.35) return -0.42 + (dz / 1.35) * 0.42;
+      const r = Math.hypot(x, z), basin = Math.min(1, Math.max(0, (r - 6.0) / 11));
+      return basin * (3.2 + 0.9 * Math.sin(x * 0.11) * Math.cos(z * 0.11));
+    };
+
+    addInfiniteGround({
+      size: 280, segs: 64, heightFn: hFn,
+      colorFn: (x, z, y) => {
+        if (y < -0.02) return 0x8faea8;
+        const pathD = Math.abs(x - Math.sin(z * 0.25) * 1.8);
+        if (pathD < 0.95 && z > -1 && z < 36) return 0xc9ab82;
+        return Math.sin(x * 0.22 + z * 0.22) > 0 ? 0x64a65a : 0x579950;
+      }
+    });
+
+    mkRiverWater({ width: 2.8, length: 220, y: -0.08, streamZ: creekZ, bankTint: 0x4ca358 });
+
+    const world = new T.Group();
+    S.scene.add(world);
+
+    const M = {
+      wood: toon(0xb57b48, { map: tex.wood, rim: true }), woodD: toon(0x825530, { map: tex.wood }),
+      roof: toon(0x4a7d52, { map: tex.roof, rim: true }), roofD: toon(0x3a6642, { map: tex.roof }),
+      moss: toon(0x7cc464), rock: toon(0x98a4a6), mRed: toon(0xe85454, { rim: true }),
+      mStem: toon(0xfaf0dc), vine: toon(0x4a9452), white: basic(0xffffff)
+    };
+
+    const deck = new T.Group(); deck.position.set(-1.2, 0, -1.6); world.add(deck);
+    ao(world, -1.2, -1.6, 5.5, 5.5, 0.025);
+    addBoxObstacle(-3.1, 0.8, -3.3, 0.3, 0.4);
+
+    for (const [lx, lz] of [[-1.4, -1.2], [1.4, -1.2], [-1.4, 1.2], [1.4, 1.2]]) {
+      cyl(deck, M.woodD, lx, 1.15, lz, 0.14, 2.35, true);
+      for (let k = 0; k < 4; k++) ball(deck, M.vine, lx + Math.cos(k * 1.5) * 0.16, 0.4 + k * 0.48, lz + Math.sin(k * 1.5) * 0.16, 0.085, false);
+    }
+    for (let i = 0; i < 9; i++) bx(deck, i % 2 ? M.wood : M.woodD, 0, 2.25, -1.32 + i * 0.33, 3.55, 0.12, 0.28, true);
+    bx(deck, M.wood, -0.25, 3.2, -0.2, 2.3, 1.75, 2.0, true);
+    bx(deck, H.glassL, -0.25, 3.25, 0.82, 0.72, 0.65, 0.06, false); bx(deck, H.glassL, 0.92, 3.25, -0.2, 0.06, 0.65, 0.72, false);
+    for (let i = 0; i < 10; i++) {
+      const rx = -1.6 + (i + 0.5) * (2.75 / 10);
+      bx(deck, i % 2 ? M.roof : M.roofD, rx, 4.45, -0.78, 0.25, 0.14, 1.65, true).rotation.x = -0.58;
+      bx(deck, i % 2 ? M.roof : M.roofD, rx, 4.45, 0.38, 0.25, 0.14, 1.65, true).rotation.x = 0.58;
+    }
+    for (const sx of [-1.5, -0.75, 0, 0.75, 1.5]) bx(deck, M.woodD, sx, 2.68, 1.42, 0.07, 0.72, 0.07, true);
+    bx(deck, M.woodD, 0, 3.02, 1.42, 3.2, 0.08, 0.08, true);
+
+    const lad = new T.Group(); lad.position.set(1.15, 0, 1.65); lad.rotation.x = -0.34; deck.add(lad);
+    cyl(lad, M.woodD, -0.26, 1.25, 0, 0.045, 2.55, true); cyl(lad, M.woodD, 0.26, 1.25, 0, 0.045, 2.55, true);
+    for (let i = 0; i < 6; i++) bx(lad, M.wood, 0, 0.35 + i * 0.38, 0, 0.56, 0.06, 0.07, true);
+    for (let i = 0; i < 7; i++) { const u = i / 6; bx(deck, M.wood, 1.9 + u * 2.6, 2.2 - Math.sin(u * PI) * 0.28, -0.4, 0.32, 0.06, 0.95, true); }
+
+    const chime = new T.Group(); chime.position.set(-1.35, 3.6, 1.15); deck.add(chime);
+    for (let i = -1; i <= 1; i++) cyl(chime, M.mStem, i * 0.09, -0.25, 0, 0.02, 0.36 + (i === 0 ? 0.1 : 0), false);
+    let chimeBoost = 0;
+    S.clickables.push({ mesh: deck, onClick: () => { chimeBoost = 1.4; spawnPetalBurst(V(-1.4, 3.6, -0.4), [0xffe97d, 0x8ad975, 0xfff5cc], 22); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('叮咚～风铃响起，萤火虫飞过来啦 ✨'); } });
+    S.anim.push((dt, t) => { if (chimeBoost > 0) chimeBoost = Math.max(0, chimeBoost - dt * 0.8); chime.rotation.z = Math.sin(t * (2.4 + chimeBoost * 5)) * (0.14 + chimeBoost * 0.32); });
+
+    bx(deck, H.lampMat, 1.35, 3.15, 1.35, 0.22, 0.28, 0.22, false);
+    const dL = new T.PointLight(0xffcb78, 0, 12, 1.5); dL.position.set(1.35, 3.1, 1.45); deck.add(dL); S.lamps.push(dL);
+    addGlow(deck, 1.35, 3.15, 1.35, 1.5, 0xffd280, 0.65);
+
+    for (const bx0 of [0.5, -16.5]) {
+      const fBr = new T.Group(); fBr.position.set(bx0, 0.04, creekZ(bx0)); world.add(fBr);
+      for (let i = -4; i <= 4; i++) bx(fBr, i % 2 ? M.wood : M.woodD, 0, 0.16, i * 0.34, 1.55, 0.08, 0.28, bx0 === 0.5);
+      for (const sx of [-0.72, 0.72]) bx(fBr, M.woodD, sx, 0.56, 0, 0.07, 0.07, 2.8, false);
+    }
+
+    for (const [px, pz, ph] of [[-5.5, -4.5, 8.2], [-3.2, -6.2, 9.0], [1.8, -5.8, 8.6], [5.2, -4.2, 7.8], [-6.8, 0.8, 7.2], [6.4, 0.5, 7.5], [-5.8, 6.2, 6.6], [6.2, 6.0, 6.8]]) mkPine(world, px, hFn(px, pz), pz, ph, { c1: 0x3b8c58, c2: 0x4ca667 });
+    const leafPal = [0x449c4c, 0x5ab55c, 0x74cc68, 0x8ad975];
+    mkFineTree(world, 3.6, hFn(3.6, -2.2), -2.2, 6.6, 81, { pal: leafPal, dense: 2 });
+    mkFineTree(world, -4.8, hFn(-4.8, 2.2), 2.2, 5.8, 82, { pal: leafPal, dense: 2 });
+
+    const R = H.rng(616), pineSpots = [], broadSpots = [];
+    for (let i = 0; i < 126; i++) {
+      const a = (i / 126) * PI * 2 + (R() - 0.5) * 0.2, rad = 11.2 + R() * 50.0, px = Math.cos(a) * rad, pz = Math.sin(a) * rad;
+      if (Math.abs(pz - creekZ(px)) < 2.2) continue;
+      if (i % 5 === 0) broadSpots.push([px, hFn(px, pz), pz, 6.2 + R() * 2.8]); else pineSpots.push([px, hFn(px, pz), pz, 7.2 + R() * 4.8]);
+    }
+    addMidgroundPineRing(world, pineSpots, { seed: 622, c1: 0x2f784c, c2: 0x3e8f5c });
+    addMidgroundTreeRing(world, broadSpots, leafPal, 633);
+
+    const addMushroom = (x, z, s) => {
+      const mg = new T.Group(); mg.position.set(x, hFn(x, z), z); mg.scale.setScalar(s); world.add(mg);
+      cyl(mg, M.mStem, 0, 0.16, 0, 0.08, 0.32, true);
+      const cap = new T.Mesh(new T.SphereGeometry(0.24, 10, 7, 0, PI * 2, 0, PI * 0.6), M.mRed); cap.position.y = 0.28; cap.castShadow = true; mg.add(cap);
+      ball(mg, M.white, 0.1, 0.42, 0.08, 0.04, false); ball(mg, M.white, -0.11, 0.39, 0.1, 0.035, false);
+    };
+    addMushroom(2.4, 1.8, 1.15); addMushroom(2.8, 2.1, 0.78); addMushroom(-2.8, 2.4, 1.05); addMushroom(-3.2, 2.1, 0.72); addMushroom(1.8, -0.5, 0.9);
+    for (const [rx, rz, rs] of [[3.5, 2.4, 0.55], [-3.8, 1.0, 0.62], [4.2, 0.4, 0.48], [-9.5, 6.2, 0.85], [10.5, -4.5, 0.95]]) {
+      const ry = hFn(rx, rz);
+      ball(world, M.rock, rx, ry + rs * 0.38, rz, rs, true).scale.set(1.25, 0.75, 1.05);
+      ball(world, M.moss, rx, ry + rs * 0.72, rz, rs * 0.55, false).scale.set(1.1, 0.35, 0.9);
+      if (Math.hypot(rx, rz) < 8) addCircleObstacle(rx, rz, rs, 0.25);
+    }
+    cyl(world, M.woodD, 2.2, hFn(2.2, 2.9) + 0.28, 2.9, 0.42, 0.56, true);
+    cyl(world, M.mStem, 2.2, hFn(2.2, 2.9) + 0.565, 2.9, 0.38, 0.02, false);
+    addCircleObstacle(2.2, 2.9, 0.45, 0.25);
+
+    const beamMat = basic(0xfff5cc, { transparent: true, opacity: 0.09, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending });
+    for (const [bx0, bz0] of [[-1.5, 0.5], [1.8, -0.5], [0.2, 2.0]]) {
+      const bm = new T.Mesh(new T.CylinderGeometry(0.4, 1.4, 11, 10, 1, true), beamMat); bm.position.set(bx0, 5.2, bz0); bm.rotation.set(0.15, 0, -0.32); world.add(bm);
+    }
+    S.hooks.push((cur) => { beamMat.opacity = Math.max(0, (cur.pet - 0.55) * 0.2); });
+
+    const ffMat = basic(0xffe97d, { transparent: true, opacity: 0 });
+    mkParticles({
+      geo: new T.SphereGeometry(0.075, 7, 5), mat: ffMat, n: 55, seed: 808, dim: false,
+      spawn(p) { p.x = -14 + p.R() * 28; p.z = -14 + p.R() * 28; p.y = 0.6 + p.R() * 4.2; p.s = 0.6 + p.R() * 0.7; },
+      step(p, dt, t) { p.x += Math.sin(t * 0.9 + p.ph) * 0.45 * dt; p.y += Math.cos(t * 1.1 + p.ph) * 0.25 * dt; p.z += Math.cos(t * 0.8 + p.ph) * 0.45 * dt; p.s = 0.55 + Math.abs(Math.sin(t * 2.5 + p.ph)) * 0.75; }
+    });
+    S.hooks.push((cur) => { ffMat.opacity = Math.min(0.95, cur.lamp * 0.65 + chimeBoost * 0.5); });
+
+    createSheep3D({ sceneKey: 'forest', sheepSpawn: [0.3, hFn(0.3, 1.8), 1.8], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 8.5 && z < creekZ(x) - 1.5 });
+  };
+})(window);
