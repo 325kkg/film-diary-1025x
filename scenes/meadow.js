@@ -1,23 +1,21 @@
-/* scenes/meadow.js (v6) — 田园牧场花海（纯 GPU 风吹草丛 + 秋千/风车互动彩蛋 + 手绘木纹灰泥） */
+/* scenes/meadow.js (v7) — 田园牧场花海（五瓣小雏菊花海 + 弯叶 GPU 草丛 + 蒲公英绒毛 + 彩蛋特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.meadow = function (S, H) {
-    const { T, PI, V, toon, basic, bx, cyl, ball, cone, ao, addBoxObstacle, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
+    const { T, PI, V, dm, FLOWER_GEO, toon, basic, bx, cyl, ball, cone, ao, addBoxObstacle, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
 
     S.tgt.set(0.0, 2.1, 0.2);
-    S.th = 0.45;
-    S.ph = 1.16;
-    S.dB = 20.2;
+    S.th = 0.45; S.ph = 1.16; S.dB = 20.2;
 
     addSkyDome({
       day:   { skyTop: 0x7bc3f5, skyHor: 0xf4f9ea, skyBot: 0xd2ebaa, fog: 0xe6f3da, fogD: 0.005 },
       dusk:  { skyTop: 0x8f82cc, skyHor: 0xffc69e, skyBot: 0xd1b398, fog: 0xf0c6ac, fogD: 0.0064 },
       night: { skyTop: 0x131942, skyHor: 0x29336e, skyBot: 0x172145, fog: 0x222c5c, fogD: 0.008 }
     });
-    addClouds(8, 21, 64, 303);
-    addDistantHills(0x8ec774, 84, 20, 10, 24, 304);
+    addClouds(8, 22, 64, 303);
+    addDistantHills(0x8ec774, 84, 18, 10, 24, 304);
 
     const roadX = (z) => -0.6 + Math.sin(z * 0.14) * 2.8;
     const hFn = (x, z) => {
@@ -29,7 +27,7 @@
     };
 
     addInfiniteGround({
-      size: 280, segs: 64, heightFn: hFn,
+      size: 280, heightFn: hFn,
       colorFn: (x, z, y) => {
         if (Math.abs(x - roadX(z)) < 1.25 && z > 1.5 && z < 56) return 0xe3cfad;
         if (y > 3.2) return 0x84c75c;
@@ -41,9 +39,9 @@
     S.scene.add(world);
 
     const M = {
-      wood: toon(0xc98a52, { map: tex.wood }), woodD: toon(0x966035, { map: tex.wood }), fence: toon(0xfaf4e6),
-      red: toon(0xeb5b5b, { rim: true }), white: toon(0xfffaf0), cream: toon(0xf6ecd8, { map: tex.plaster }),
-      roof: toon(0xd46a4e, { map: tex.roof }), basket: toon(0xd99e57), apple: toon(0xe84848), lemon: toon(0xffd24c),
+      wood: toon(0xc98a52, { map: tex.wood, worldTex: 0.65 }), woodD: toon(0x966035, { map: tex.wood, worldTex: 0.65 }), fence: toon(0xfaf4e6),
+      red: toon(0xeb5b5b, { rim: true }), white: toon(0xfffaf0), cream: toon(0xf6ecd8, { map: tex.plaster, worldTex: 0.4 }),
+      roof: toon(0xd46a4e, { map: tex.roof, worldTex: 0.5 }), basket: toon(0xd99e57), apple: toon(0xe84848), lemon: toon(0xffd24c),
       tea: toon(0x88c9e8), book: toon(0x6e8ee0), vine: toon(0x52ad5e), rose: toon(0xff8fab)
     };
 
@@ -51,6 +49,13 @@
     mkFineTree(world, -1.5, hFn(-1.5, -2.3), -2.3, 7.6, 51, { pal: greenPal, dense: 2, blob: 1.08, trunk: 1.25 });
     mkFineTree(world, -8.8, hFn(-8.8, -5.2), -5.2, 6.2, 52, { pal: greenPal, dense: 2 });
     mkFineTree(world, 8.2,  hFn(8.2, -5.8),  -5.8, 6.4, 53, { pal: greenPal, dense: 2 });
+
+    // 主角树脚与篱笆灌木丛过渡
+    for (const [bx0, bz0, bs] of [[-2.4, -2.6, 0.55], [-0.4, -2.9, 0.48], [-2.1, -1.4, 0.42], [4.5, -0.4, 0.5], [-4.5, 3.6, 0.55], [4.6, 3.8, 0.5]]) {
+      const by0 = hFn(bx0, bz0);
+      ball(world, M.vine, bx0, by0 + bs * 0.5, bz0, bs, true).scale.set(1.25, 0.78, 1.15);
+      ao(world, bx0, bz0, bs * 2.5, bs * 2.5, by0 + 0.02);
+    }
 
     const R = H.rng(404), meadowTrees = [];
     for (let i = 0; i < 64; i++) {
@@ -65,6 +70,7 @@
     const addWindmill = (mx0, mz0, rot, sc) => {
       const my0 = hFn(mx0, mz0), mill = new T.Group();
       mill.position.set(mx0, my0, mz0); mill.rotation.y = rot; mill.scale.setScalar(sc); world.add(mill);
+      ao(world, mx0, mz0, 4.6 * sc, 4.6 * sc, my0 + 0.03);
       cyl(mill, M.cream, 0, 2.8, 0, 1.55, 5.6, false); cone(mill, M.roof, 0, 6.5, 0, 1.85, 2.0, false);
       bx(mill, M.woodD, 0, 0.9, 1.48, 0.9, 1.8, 0.14, false); bx(mill, H.glassL, 0, 3.6, 1.42, 0.72, 0.85, 0.12, false);
       const blades = new T.Group(); blades.position.set(0, 5.2, 1.65); mill.add(blades);
@@ -75,17 +81,17 @@
         blades.add(arm);
       }
       spinners.push(blades);
-      S.clickables.push({ mesh: mill, onClick: () => { windBoost = 2.6; if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('起风啦，大风车转得好快 🌬️'); } });
+      S.clickables.push({ mesh: mill, onClick: () => { windBoost = 2.6; if (S.focus) S.focus(V(mx0 * 0.65, my0 + 3.5, mz0 * 0.65), 22, 1.15, 1.5); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('起风啦，大风车转得好快 🌬️'); } });
     };
     addWindmill(11.5, -15.5, -0.45, 1.0); addWindmill(-24.5, -24.0, 0.55, 1.15); addWindmill(26.0, -34.0, -0.35, 1.25);
 
     for (const [bx0, bz0, rot] of [[-16.5, -18.0, 0.35], [19.5, -24.5, -0.4]]) {
-      const bg = new T.Group(); bg.position.set(bx0, hFn(bx0, bz0), bz0); bg.rotation.y = rot; world.add(bg);
+      const by0 = hFn(bx0, bz0), bg = new T.Group(); bg.position.set(bx0, by0, bz0); bg.rotation.y = rot; world.add(bg);
+      ao(world, bx0, bz0, 6.2, 5.2, by0 + 0.03);
       bx(bg, M.cream, 0, 1.5, 0, 4.8, 3.0, 3.6, false); cone(bg, M.roof, 0, 4.0, 0, 3.6, 2.2, false).rotation.y = PI / 4;
       bx(bg, H.glassL, -1.0, 1.5, 1.82, 0.75, 0.75, 0.06, false); bx(bg, H.glassL, 1.0, 1.5, 1.82, 0.75, 0.75, 0.06, false);
     }
 
-    // 双人木秋千（点击荡高彩蛋）
     const swG = new T.Group(), sx = 3.2, sz = -0.6, sy = hFn(sx, sz);
     swG.position.set(sx, sy, sz); swG.rotation.y = -0.35; world.add(swG);
     for (const side of [-1.25, 1.25]) {
@@ -101,7 +107,7 @@
     addBoxObstacle(sx - 1.5, sx + 1.5, sz - 0.8, sz + 0.8, 0.35);
 
     let swingBoost = 0;
-    S.clickables.push({ mesh: swG, onClick: () => { swingBoost = 1.0; spawnPetalBurst(V(sx, sy + 1.6, sz), [0xffe066, 0xff9ec4, 0xffffff], 16); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('荡秋千飞高高～ 🌿'); } });
+    S.clickables.push({ mesh: swG, onClick: () => { swingBoost = 1.0; spawnPetalBurst(V(sx, sy + 1.6, sz), [0xffe066, 0xff9ec4, 0xffffff], 16); if (S.focus) S.focus(V(sx - 0.4, sy + 1.5, sz), 14.5, 1.15, 1.4); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('荡秋千飞高高～ 🌿'); } });
 
     S.anim.push((dt, t) => {
       if (swingBoost > 0) swingBoost = Math.max(0, swingBoost - dt * 0.38);
@@ -117,10 +123,7 @@
       for (let r = 0; r < 5; r++) bx(arch, M.fence, side, 0.45 + r * 0.45, 0, 0.06, 0.06, 0.48, false);
     }
     bx(arch, M.fence, 0, 2.52, -0.22, 2.9, 0.12, 0.12, true); bx(arch, M.fence, 0, 2.52, 0.22, 2.9, 0.12, 0.12, true);
-    for (let i = -4; i <= 4; i++) {
-      ball(arch, M.vine, i * 0.3, 2.62, (i % 2 ? 0.12 : -0.12), 0.18, true);
-      ball(arch, i % 2 ? M.rose : M.lemon, i * 0.3, 2.74, (i % 2 ? 0.15 : -0.1), 0.09, false);
-    }
+    for (let i = -4; i <= 4; i++) { ball(arch, M.vine, i * 0.3, 2.62, (i % 2 ? 0.12 : -0.12), 0.18, true); ball(arch, i % 2 ? M.rose : M.lemon, i * 0.3, 2.74, (i % 2 ? 0.15 : -0.1), 0.09, false); }
 
     const pic = new T.Group(), px = 1.6, pz = 2.4, py = hFn(px, pz);
     pic.position.set(px, py + 0.04, pz); pic.rotation.y = 0.18; world.add(pic);
@@ -128,8 +131,7 @@
     const pg = pc.getContext('2d');
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { pg.fillStyle = (r + c) % 2 === 0 ? '#f26666' : '#fffaf0'; pg.fillRect(c * 16, r * 16, 16, 16); }
     bx(pic, toon(0xffffff, { map: new T.CanvasTexture(pc) }), 0, 0, 0, 2.35, 0.04, 1.88, false);
-    bx(pic, M.basket, -0.58, 0.24, -0.35, 0.72, 0.44, 0.52, true);
-    bx(pic, M.woodD, -0.58, 0.47, -0.35, 0.76, 0.06, 0.56, true);
+    bx(pic, M.basket, -0.58, 0.24, -0.35, 0.72, 0.44, 0.52, true); bx(pic, M.woodD, -0.58, 0.47, -0.35, 0.76, 0.06, 0.56, true);
     const handle = new T.Mesh(new T.TorusGeometry(0.24, 0.03, 8, 16, PI), M.woodD); handle.position.set(-0.58, 0.48, -0.35); pic.add(handle);
     cyl(pic, M.white, 0.35, 0.05, 0.15, 0.28, 0.04, true);
     ball(pic, M.apple, 0.28, 0.14, 0.12, 0.09, true); ball(pic, M.lemon, 0.44, 0.13, 0.2, 0.08, true);
@@ -152,10 +154,10 @@
     addFenceRun(-22.0, 3.8, archX - 1.35, 4.4, 26); addFenceRun(archX + 1.35, 4.4, 22.0, 3.6, 26);
     mkLampPost(world, 3.3, hFn(3.3, 3.5), 3.5, -2.2, 3.0);
 
-    // ===== 纯 GPU 顶点风场草丛（0 CPU 矩阵循环！） =====
+    // 弯曲自然草叶 + 纯 GPU 风场
     const uWindTime = { value: 0 };
-    const grassMat = toon(0xffffff);
-    grassMat.customProgramCacheKey = () => 'grass-wind-v6';
+    const grassMat = toon(0xffffff, { side: T.DoubleSide });
+    grassMat.customProgramCacheKey = () => 'grass-wind-v7';
     grassMat.onBeforeCompile = (sh) => {
       sh.uniforms.uWindTime = uWindTime;
       sh.vertexShader = 'uniform float uWindTime;\n' + sh.vertexShader.replace(
@@ -164,50 +166,65 @@
          #ifdef USE_INSTANCING
          vec2 _gw = instanceMatrix[3].xz;
          float _gsw = sin(uWindTime * 2.3 + _gw.x * 0.42 + _gw.y * 0.35);
-         transformed.x += _gsw * transformed.y * 0.42;
+         transformed.x += _gsw * transformed.y * 0.44;
          transformed.z += cos(uWindTime * 1.9 + _gw.y * 0.42) * transformed.y * 0.28;
          #endif`
       );
     };
     S.anim.push((dt, t) => { uWindTime.value = t; });
 
-    const bladeGeo = new T.ConeGeometry(0.06, 0.42, 4); bladeGeo.translate(0, 0.21, 0);
-    const grassCount = 800, grassIM = new T.InstancedMesh(bladeGeo, grassMat, grassCount);
+    const bladeGeo = new T.PlaneGeometry(0.11, 0.46, 1, 3);
+    const bp = bladeGeo.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      const y = bp.getY(i) + 0.23, u = y / 0.46;
+      bp.setXYZ(i, bp.getX(i) * (1.0 - u * 0.88), y, u * u * 0.14);
+    }
+    bladeGeo.computeVertexNormals();
+
+    const grassCount = 860, grassIM = new T.InstancedMesh(bladeGeo, grassMat, grassCount);
     const gCols = [0x6ec95b, 0x86db69, 0x5ab84c, 0xa2e677].map((c) => new T.Color(c));
     let gk = 0;
     for (let i = 0; i < grassCount; i++) {
-      const gx = (R() - 0.5) * 90, gz = (R() - 0.5) * 90;
+      const gx = (R() - 0.5) * 86, gz = (R() - 0.5) * 86;
       if (Math.hypot(gx - px, gz - pz) < 1.7 || (Math.abs(gx - roadX(gz)) < 1.35 && gz > 1.5)) continue;
-      H.dm.position.set(gx, hFn(gx, gz), gz); H.dm.rotation.set(0, R() * 6.28, 0);
-      const sc = 0.75 + R() * 0.9; H.dm.scale.set(sc, sc, sc); H.dm.updateMatrix();
-      grassIM.setMatrixAt(gk, H.dm.matrix); grassIM.setColorAt(gk, gCols[i % gCols.length]); gk++;
+      dm.position.set(gx, hFn(gx, gz), gz); dm.rotation.set(0, R() * 6.28, 0);
+      const sc = 0.75 + R() * 0.95; dm.scale.set(sc, sc, sc); dm.updateMatrix();
+      grassIM.setMatrixAt(gk, dm.matrix); grassIM.setColorAt(gk, gCols[i % gCols.length]); gk++;
     }
     grassIM.count = gk; grassIM.instanceMatrix.needsUpdate = true;
     if (grassIM.instanceColor) grassIM.instanceColor.needsUpdate = true;
     grassIM.frustumCulled = false; world.add(grassIM);
 
-    const flN = 960, flIM = new T.InstancedMesh(new T.SphereGeometry(0.13, 7, 5), basic(0xffffff), flN);
+    // 五瓣小雏菊花海（替代压扁小球）
+    const flN = 960, flIM = new T.InstancedMesh(FLOWER_GEO, basic(0xffffff, { side: T.DoubleSide }), flN);
     const bandCols = [[0xffe866, 0xffd24c, 0xfff49c], [0xff9ec4, 0xffb8d4, 0xffe0ec], [0x9a7de8, 0xb49cf2, 0xc9b8fa]];
     let fk = 0;
     for (let i = 0; i < flN; i++) {
-      const fx = (R() - 0.5) * 100, fz = (R() - 0.5) * 100;
+      const fx = (R() - 0.5) * 96, fz = (R() - 0.5) * 96;
       if (Math.hypot(fx - px, fz - pz) < 1.75 || (Math.abs(fx - roadX(fz)) < 1.4 && fz > 1.5)) continue;
       const pal = bandCols[Math.abs(Math.floor(fx * 0.1 + Math.sin(fz * 0.12) * 1.6)) % 3];
-      H.dm.position.set(fx, hFn(fx, fz) + 0.2, fz);
-      const sc = 1.05 + R() * 1.05; H.dm.scale.set(sc, sc * 0.55, sc); H.dm.updateMatrix();
-      flIM.setMatrixAt(fk, H.dm.matrix); flIM.setColorAt(fk, new T.Color(pal[i % pal.length])); fk++;
+      dm.position.set(fx, hFn(fx, fz) + 0.12, fz);
+      dm.rotation.set((R() - 0.5) * 0.35, R() * 6.28, (R() - 0.5) * 0.35);
+      const sc = 1.0 + R() * 1.1; dm.scale.setScalar(sc); dm.updateMatrix();
+      flIM.setMatrixAt(fk, dm.matrix); flIM.setColorAt(fk, new T.Color(pal[i % pal.length])); fk++;
     }
     flIM.count = fk; flIM.instanceMatrix.needsUpdate = true;
     if (flIM.instanceColor) flIM.instanceColor.needsUpdate = true;
     flIM.frustumCulled = false; world.add(flIM);
 
+    // 蝴蝶群 + 蒲公英绒毛
     mkParticles({
-      geo: PETAL_GEO, mat: basic(0xffffff, { side: T.DoubleSide }), n: 22, pal: [0xffe066, 0xffa6c9, 0x9ce2ff], seed: 505,
+      geo: PETAL_GEO, mat: basic(0xffffff, { side: T.DoubleSide }), n: 24, pal: [0xffe066, 0xffa6c9, 0x9ce2ff], seed: 505,
       spawn(p) { p.a = p.R() * 6.28; p.vx = 1.6 + p.R() * 6.0; p.y = 1.2 + p.R() * 1.6; p.s = 1.1 + p.R() * 0.5; },
       step(p, dt, t) {
         p.a += dt * (0.4 + (p.sp % 0.5)); p.x = Math.cos(p.a) * p.vx; p.z = Math.sin(p.a) * p.vx;
         p.y = hFn(p.x, p.z) + 1.15 + Math.sin(t * 3.5 + p.ph) * 0.35; p.ry = -p.a; p.rz = Math.sin(t * 18 + p.ph) * 0.6;
       }
+    });
+    mkParticles({
+      geo: new T.SphereGeometry(0.045, 6, 5), mat: basic(0xfffdf5, { transparent: true, opacity: 0.85 }), n: 45, seed: 515,
+      spawn(p, _, init) { p.x = -14 + p.R() * 28; p.z = -14 + p.R() * 28; p.y = init ? 0.5 + p.R() * 4.5 : 0.4; p.vx = 0.35 + p.R() * 0.3; p.vy = 0.14 + p.R() * 0.18; p.s = 0.7 + p.R() * 0.6; },
+      step(p, dt, t) { p.x += (p.vx + Math.sin(t * 1.2 + p.ph) * 0.25) * dt; p.y += (p.vy + Math.cos(t * 1.5 + p.ph) * 0.12) * dt; p.z += Math.cos(t + p.ph) * 0.2 * dt; if (p.y > 6.5 || p.x > 16) this.spawn(p, 0, false); }
     });
 
     createSheep3D({ sceneKey: 'meadow', sheepSpawn: [-1.4, hFn(-1.4, 2.2), 2.2], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 9.5 });

@@ -1,26 +1,21 @@
-/* scenes/forest.js (v6) — 静谧密林谷地树屋（森林青绿溪流倒影 + 风铃萤火虫彩蛋 + 清晨青绿柔光） */
+/* scenes/forest.js (v7) — 静谧密林谷地树屋（动态太阳角度丁达尔光束 + 锯齿精模松林 + 溪石波纹） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.forest = function (S, H) {
-    const { T, PI, V, toon, basic, bx, cyl, ball, ao, addGlow, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.4, 0.2);
-    S.th = 0.55;
-    S.ph = 1.15;
-    S.dB = 20.8;
-
-    S.todOverrides = {
-      day: { sun: [0xf2ffe8, 0.88, [10, 17, 11]], hs: 0xcbeed8, hg: 0xc4d9b0, hi: 0.84 }
-    };
+    S.th = 0.55; S.ph = 1.15; S.dB = 20.8;
+    S.todOverrides = { day: { sun: [0xf2ffe8, 0.88, [10, 17, 11]], hs: 0xcbeed8, hg: 0xc4d9b0, hi: 0.84 } };
 
     addSkyDome({
       day:   { skyTop: 0x86c9b8, skyHor: 0xe6f5dc, skyBot: 0xc2dfb0, fog: 0xdff0d4, fogD: 0.0065 },
       dusk:  { skyTop: 0x6f73b8, skyHor: 0xf7b992, skyBot: 0x998882, fog: 0xdfb49b, fogD: 0.0078 },
       night: { skyTop: 0x0e1836, skyHor: 0x1d2f52, skyBot: 0x101c30, fog: 0x182845, fogD: 0.0095 }
     });
-    addDistantHills(0x3f7d52, 82, 20, 14, 28, 601);
+    addDistantHills(0x3f7d52, 82, 18, 14, 28, 601);
 
     const creekZ = (x) => 4.2 + Math.sin(x * 0.16) * 1.4;
     const hFn = (x, z) => {
@@ -31,7 +26,7 @@
     };
 
     addInfiniteGround({
-      size: 280, segs: 64, heightFn: hFn,
+      size: 280, heightFn: hFn,
       colorFn: (x, z, y) => {
         if (y < -0.02) return 0x8faea8;
         const pathD = Math.abs(x - Math.sin(z * 0.25) * 1.8);
@@ -46,8 +41,8 @@
     S.scene.add(world);
 
     const M = {
-      wood: toon(0xb57b48, { map: tex.wood, rim: true }), woodD: toon(0x825530, { map: tex.wood }),
-      roof: toon(0x4a7d52, { map: tex.roof, rim: true }), roofD: toon(0x3a6642, { map: tex.roof }),
+      wood: toon(0xb57b48, { map: tex.wood, worldTex: 0.6, rim: true }), woodD: toon(0x825530, { map: tex.wood, worldTex: 0.6 }),
+      roof: toon(0x4a7d52, { map: tex.roof, worldTex: 0.55, rim: true }), roofD: toon(0x3a6642, { map: tex.roof, worldTex: 0.55 }),
       moss: toon(0x7cc464), rock: toon(0x98a4a6), mRed: toon(0xe85454, { rim: true }),
       mStem: toon(0xfaf0dc), vine: toon(0x4a9452), white: basic(0xffffff)
     };
@@ -61,7 +56,8 @@
       for (let k = 0; k < 4; k++) ball(deck, M.vine, lx + Math.cos(k * 1.5) * 0.16, 0.4 + k * 0.48, lz + Math.sin(k * 1.5) * 0.16, 0.085, false);
     }
     for (let i = 0; i < 9; i++) bx(deck, i % 2 ? M.wood : M.woodD, 0, 2.25, -1.32 + i * 0.33, 3.55, 0.12, 0.28, true);
-    bx(deck, M.wood, -0.25, 3.2, -0.2, 2.3, 1.75, 2.0, true);
+    const cabinBody = bx(deck, M.wood, -0.25, 3.2, -0.2, 2.3, 1.75, 2.0, true);
+    addOutline(cabinBody, 0.02);
     bx(deck, H.glassL, -0.25, 3.25, 0.82, 0.72, 0.65, 0.06, false); bx(deck, H.glassL, 0.92, 3.25, -0.2, 0.06, 0.65, 0.72, false);
     for (let i = 0; i < 10; i++) {
       const rx = -1.6 + (i + 0.5) * (2.75 / 10);
@@ -79,7 +75,7 @@
     const chime = new T.Group(); chime.position.set(-1.35, 3.6, 1.15); deck.add(chime);
     for (let i = -1; i <= 1; i++) cyl(chime, M.mStem, i * 0.09, -0.25, 0, 0.02, 0.36 + (i === 0 ? 0.1 : 0), false);
     let chimeBoost = 0;
-    S.clickables.push({ mesh: deck, onClick: () => { chimeBoost = 1.4; spawnPetalBurst(V(-1.4, 3.6, -0.4), [0xffe97d, 0x8ad975, 0xfff5cc], 22); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('叮咚～风铃响起，萤火虫飞过来啦 ✨'); } });
+    S.clickables.push({ mesh: deck, onClick: () => { chimeBoost = 1.4; spawnPetalBurst(V(-1.4, 3.6, -0.4), [0xffe97d, 0x8ad975, 0xfff5cc], 22); if (S.focus) S.focus(V(-1.0, 3.0, -1.2), 15.5, 1.15, 1.4); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('叮咚～风铃响起，萤火虫飞过来啦 ✨'); } });
     S.anim.push((dt, t) => { if (chimeBoost > 0) chimeBoost = Math.max(0, chimeBoost - dt * 0.8); chime.rotation.z = Math.sin(t * (2.4 + chimeBoost * 5)) * (0.14 + chimeBoost * 0.32); });
 
     bx(deck, H.lampMat, 1.35, 3.15, 1.35, 0.22, 0.28, 0.22, false);
@@ -90,6 +86,7 @@
       const fBr = new T.Group(); fBr.position.set(bx0, 0.04, creekZ(bx0)); world.add(fBr);
       for (let i = -4; i <= 4; i++) bx(fBr, i % 2 ? M.wood : M.woodD, 0, 0.16, i * 0.34, 1.55, 0.08, 0.28, bx0 === 0.5);
       for (const sx of [-0.72, 0.72]) bx(fBr, M.woodD, sx, 0.56, 0, 0.07, 0.07, 2.8, false);
+      if (bx0 === 0.5) for (const sx of [-0.68, 0.68]) addWaterRing(fBr, sx, -0.06, 0, 0.52);
     }
 
     for (const [px, pz, ph] of [[-5.5, -4.5, 8.2], [-3.2, -6.2, 9.0], [1.8, -5.8, 8.6], [5.2, -4.2, 7.8], [-6.8, 0.8, 7.2], [6.4, 0.5, 7.5], [-5.8, 6.2, 6.6], [6.2, 6.0, 6.8]]) mkPine(world, px, hFn(px, pz), pz, ph, { c1: 0x3b8c58, c2: 0x4ca667 });
@@ -107,7 +104,8 @@
     addMidgroundTreeRing(world, broadSpots, leafPal, 633);
 
     const addMushroom = (x, z, s) => {
-      const mg = new T.Group(); mg.position.set(x, hFn(x, z), z); mg.scale.setScalar(s); world.add(mg);
+      const y = hFn(x, z), mg = new T.Group(); mg.position.set(x, y, z); mg.scale.setScalar(s); world.add(mg);
+      ao(world, x, z, 0.65 * s, 0.65 * s, y + 0.02);
       cyl(mg, M.mStem, 0, 0.16, 0, 0.08, 0.32, true);
       const cap = new T.Mesh(new T.SphereGeometry(0.24, 10, 7, 0, PI * 2, 0, PI * 0.6), M.mRed); cap.position.y = 0.28; cap.castShadow = true; mg.add(cap);
       ball(mg, M.white, 0.1, 0.42, 0.08, 0.04, false); ball(mg, M.white, -0.11, 0.39, 0.1, 0.035, false);
@@ -115,19 +113,47 @@
     addMushroom(2.4, 1.8, 1.15); addMushroom(2.8, 2.1, 0.78); addMushroom(-2.8, 2.4, 1.05); addMushroom(-3.2, 2.1, 0.72); addMushroom(1.8, -0.5, 0.9);
     for (const [rx, rz, rs] of [[3.5, 2.4, 0.55], [-3.8, 1.0, 0.62], [4.2, 0.4, 0.48], [-9.5, 6.2, 0.85], [10.5, -4.5, 0.95]]) {
       const ry = hFn(rx, rz);
+      ao(world, rx, rz, rs * 2.6, rs * 2.2, ry + 0.025);
       ball(world, M.rock, rx, ry + rs * 0.38, rz, rs, true).scale.set(1.25, 0.75, 1.05);
       ball(world, M.moss, rx, ry + rs * 0.72, rz, rs * 0.55, false).scale.set(1.1, 0.35, 0.9);
       if (Math.hypot(rx, rz) < 8) addCircleObstacle(rx, rz, rs, 0.25);
     }
     cyl(world, M.woodD, 2.2, hFn(2.2, 2.9) + 0.28, 2.9, 0.42, 0.56, true);
     cyl(world, M.mStem, 2.2, hFn(2.2, 2.9) + 0.565, 2.9, 0.38, 0.02, false);
+    ao(world, 2.2, 2.9, 1.1, 1.1, hFn(2.2, 2.9) + 0.025);
     addCircleObstacle(2.2, 2.9, 0.45, 0.25);
 
-    const beamMat = basic(0xfff5cc, { transparent: true, opacity: 0.09, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending });
+    // ===== 动态跟随太阳角度的柔和体积丁达尔光束（边缘视角自动羽化，永不穿帮） =====
+    const uRayOp = { value: 0.14 }, uRayCol = { value: new T.Color(0xfff5cc) };
+    const rayMat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+      uniforms: { uOp: uRayOp, uCol: uRayCol },
+      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `
+        uniform float uOp; uniform vec3 uCol; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){
+          float across = sin(vUv.x * 3.14159);
+          float along = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+          float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.4);
+          float a = across * across * along * facing * uOp;
+          if (a < 0.005) discard;
+          gl_FragColor = vec4(uCol, a);
+        }`
+    });
+    const rayGeo = new T.PlaneGeometry(3.2, 13.0);
+    const rays = [];
     for (const [bx0, bz0] of [[-1.5, 0.5], [1.8, -0.5], [0.2, 2.0]]) {
-      const bm = new T.Mesh(new T.CylinderGeometry(0.4, 1.4, 11, 10, 1, true), beamMat); bm.position.set(bx0, 5.2, bz0); bm.rotation.set(0.15, 0, -0.32); world.add(bm);
+      const gRay = new T.Group(); gRay.position.set(bx0, 5.5, bz0);
+      const p1 = new T.Mesh(rayGeo, rayMat), p2 = new T.Mesh(rayGeo, rayMat); p2.rotation.y = PI / 2;
+      gRay.add(p1, p2); world.add(gRay); rays.push(gRay);
     }
-    S.hooks.push((cur) => { beamMat.opacity = Math.max(0, (cur.pet - 0.55) * 0.2); });
+    const qUp = new T.Vector3(0, 1, 0), tmpSun = new T.Vector3();
+    S.hooks.push((cur) => {
+      uRayOp.value = Math.max(0, (cur.pet - 0.5) * 0.28);
+      uRayCol.value.copy(cur.sc);
+      tmpSun.copy(cur.sp).normalize();
+      for (const r of rays) r.quaternion.setFromUnitVectors(qUp, tmpSun);
+    });
 
     const ffMat = basic(0xffe97d, { transparent: true, opacity: 0 });
     mkParticles({

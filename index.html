@@ -856,7 +856,7 @@ const Sim=(function(){
 })();
 
 /* ===== 他的家 · 极速懒加载全景三渲二 3D 引擎 v6（CDN 竞速 + 按需加载 scenes/ + LRU 缓存 + 动态降档 + 合成白噪音 + 真实地形拾取） ===== */
-const SYD_VER='6';
+const SYD_VER='7';
 const SYD_CDN=['https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js','https://cdn.staticfile.net/three.js/r128/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 const SYD_KEYS=['meadow','beach','forest','snow','night','sakura','room','sydney'];
 const SYD_DEF={night:'night'};
@@ -975,7 +975,7 @@ function sydSetTod(k){
  const h=document.getElementById('sydhost');if(h&&SYD.S)h.style.background=sydBg(k);
  const st=document.querySelector('.pstage');if(st)st.classList.toggle('sdn',k==='night');
 }
-function sydReset(){const S=SYD.S;if(!S)return;S.th=S.th0;S.ph=S.ph0;S.d=S.d0;S.vth=S.vph=0}
+function sydReset(){const S=SYD.S;if(!S)return;S.foc=null;S.th=S.th0;S.ph=S.ph0;S.d=S.d0;if(S.tgt0)S.tgt.copy(S.tgt0);S.vth=S.vph=0}
 function sydBubbleSay(text){
  const b=document.getElementById('pbub');if(!b)return;
  b.textContent=text;b.classList.remove('show');void b.offsetWidth;b.classList.add('show');
@@ -1128,7 +1128,7 @@ function sydEngine(){
    if(ray.ray.intersectPlane(gPlane,hitPt))S.sheep.walkTo(hitPt.x,hitPt.z);
   }
  };
- el.addEventListener('pointerdown',e=>{const S=SYD.S;if(!S)return;try{el.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);S.drag=1;S.vth=S.vph=0;pd0=ptr.size===2?pdist():0;el.style.cursor='grabbing';tap0=ptr.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),moved:false}:null});
+ el.addEventListener('pointerdown',e=>{const S=SYD.S;if(!S)return;try{el.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);S.drag=1;S.foc=null;S.vth=S.vph=0;pd0=ptr.size===2?pdist():0;el.style.cursor='grabbing';tap0=ptr.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),moved:false}:null});
  el.addEventListener('pointermove',e=>{const S=SYD.S,o=ptr.get(e.pointerId);if(!S||!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);
   if(tap0&&Math.hypot(e.clientX-tap0.x,e.clientY-tap0.y)>8)tap0.moved=true;
   if(ptr.size===1){const k=.0065;S.th-=dx*k;S.ph-=dy*k;S.vth=-dx*k;S.vph=-dy*k;lastMv=performance.now()}
@@ -1152,7 +1152,7 @@ function sydBuild(key){
  const H=window.SYD_SHARED.createShared(T,S,E);
  if(!SCN[key])throw new Error('scene missing: '+key);
  SCN[key](S,H);
- S.dB=S.dB||S.d;S.th0=S.th;S.ph0=S.ph;S.d0=S.d=S.dB;
+ S.dB=S.dB||S.d;S.th0=S.th;S.ph0=S.ph;S.d0=S.d=S.dB;S.tgt0=S.tgt.clone();S.foc=null;S.focus=(tV,dist,phi,dur)=>{S.foc={t:tV.clone(),d:dist||S.d0*.82,ph:phi!=null?phi:S.ph0,rem:dur||1.5}};
  const mk=()=>({sc:new T.Color(),si:1,sp:V(0,10,0),hs:new T.Color(),hg:new T.Color(),hi:1,win:0,lamp:0,pet:1,exp:.93}),cur=mk(),tg=mk();S.cur=cur;
  const copy=(a,b)=>{a.sc.copy(b.sc);a.si=b.si;a.sp.copy(b.sp);a.hs.copy(b.hs);a.hg.copy(b.hg);a.hi=b.hi;a.win=b.win;a.lamp=b.lamp;a.pet=b.pet;a.exp=b.exp};
  const lerpTo=k=>{cur.sc.lerp(tg.sc,k);cur.si+=(tg.si-cur.si)*k;cur.sp.lerp(tg.sp,k);cur.hs.lerp(tg.hs,k);cur.hg.lerp(tg.hg,k);cur.hi+=(tg.hi-cur.hi)*k;cur.win+=(tg.win-cur.win)*k;cur.lamp+=(tg.lamp-cur.lamp)*k;cur.pet+=(tg.pet-cur.pet)*k;cur.exp+=(tg.exp-cur.exp)*k;
@@ -1173,8 +1173,15 @@ function sydBuild(key){
  const projV=new T.Vector3();
  S.frame=dt=>{
   S.t+=dt;const t=S.t;
-  if(!S.drag){S.th+=S.vth;S.ph+=S.vph;S.vth*=.9;S.vph*=.9;if(Math.abs(S.vth)<1e-4)S.vth=0;if(Math.abs(S.vph)<1e-4)S.vph=0;E.clampC(S)}
-  const sp=Math.sin(S.ph);S.cam.position.set(S.tgt.x+S.d*sp*Math.sin(S.th),S.tgt.y+S.d*Math.cos(S.ph),S.tgt.z+S.d*sp*Math.cos(S.th));S.cam.lookAt(S.tgt);
+  if(!S.drag){
+   if(S.foc){const fk=1-Math.exp(-dt*3.2);S.tgt.lerp(S.foc.t,fk);S.d+=(S.foc.d-S.d)*fk;S.ph+=(S.foc.ph-S.ph)*fk;S.foc.rem-=dt;if(S.foc.rem<=0)S.foc=null}
+   else{S.th+=S.vth;S.ph+=S.vph;S.vth*=.9;S.vph*=.9;if(Math.abs(S.vth)<1e-4)S.vth=0;if(Math.abs(S.vph)<1e-4)S.vph=0}
+   E.clampC(S)
+  }
+  const sp=Math.sin(S.ph),cx=S.tgt.x+S.d*sp*Math.sin(S.th),cz=S.tgt.z+S.d*sp*Math.cos(S.th);
+  let cy=S.tgt.y+S.d*Math.cos(S.ph);
+  if(S.getGroundH){const gh=S.getGroundH(cx,cz);if(cy<gh+0.95)cy=gh+0.95}
+  S.cam.position.set(cx,cy,cz);S.cam.lookAt(S.tgt);
   const k=1-Math.exp(-dt*3.5);S.kk=k;lerpTo(k);
   for(const tr of S.trees){
    const q=tr.H/6;let sh=0;

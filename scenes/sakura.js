@@ -1,26 +1,21 @@
-/* scenes/sakura.js (v6) — 日式春日樱花溪谷（岸景樱花粉倒影 + 鸟居石灯笼彩蛋 + 65m 满山樱花坡） */
+/* scenes/sakura.js (v7) — 日式春日樱花溪谷（溪流游动锦鲤 + 水岸波纹圈 + 岸景樱花粉倒影 + 高精溪岸） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.sakura = function (S, H) {
-    const { T, PI, V, toon, basic, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
+    const { T, PI, V, dm, toon, basic, bx, cyl, ball, cone, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
 
     S.tgt.set(0.0, 2.0, 0.2);
-    S.th = 0.5;
-    S.ph = 1.15;
-    S.dB = 20.4;
-
-    S.todOverrides = {
-      dusk: { sun: [0xffadc4, 0.90, [-13, 6.5, 9]], hs: 0xe6bce0, hg: 0xf0bcc8, hi: 0.72 }
-    };
+    S.th = 0.5; S.ph = 1.15; S.dB = 20.4;
+    S.todOverrides = { dusk: { sun: [0xffadc4, 0.90, [-13, 6.5, 9]], hs: 0xe6bce0, hg: 0xf0bcc8, hi: 0.72 } };
 
     addSkyDome({
       day:   { skyTop: 0x99d0fa, skyHor: 0xffebf2, skyBot: 0xf7dbe5, fog: 0xfce9f0, fogD: 0.0052 },
       dusk:  { skyTop: 0x8e7bc7, skyHor: 0xffb8c2, skyBot: 0xd9a3b4, fog: 0xf2bac8, fogD: 0.0064 },
       night: { skyTop: 0x161940, skyHor: 0x352c63, skyBot: 0x1a1c3d, fog: 0x2b2554, fogD: 0.008 }
     });
-    addClouds(8, 21, 62, 501);
+    addClouds(8, 22, 62, 501);
     addDistantHills(0xdcb8d2, 86, 18, 12, 26, 502);
 
     const streamZ = (x) => Math.sin(x * 0.14) * 1.5 - 0.6;
@@ -31,11 +26,10 @@
     };
 
     addInfiniteGround({
-      size: 280, segs: 64, heightFn: hFn,
+      size: 280, heightFn: hFn,
       colorFn: (x, z, y) => (y < 0.02 ? 0xa8c7cf : (Math.sin(x * 0.55 + z * 0.55) > 0.28 ? 0xf7d2df : 0xa4d982))
     });
 
-    // 岸景樱花粉倒影清溪
     mkRiverWater({ width: 4.5, length: 240, y: -0.1, streamZ, bankTint: 0xffb6d2 });
 
     const world = new T.Group();
@@ -43,20 +37,50 @@
 
     const M = {
       red: toon(0xd94848, { rim: true }), redD: toon(0xb03232),
-      wood: toon(0xc99668, { map: tex.wood }), woodD: toon(0x8c5e3c, { map: tex.wood }),
-      stone: toon(0xc4c7cf, { map: tex.plaster }), stoneD: toon(0x9ca1ad),
-      gold: S.goldM, cream: toon(0xfff7ea, { map: tex.plaster }), black: toon(0x2e2a38, { map: tex.roof })
+      wood: toon(0xc99668, { map: tex.wood, worldTex: 0.6 }), woodD: toon(0x8c5e3c, { map: tex.wood, worldTex: 0.6 }),
+      stone: toon(0xc4c7cf, { map: tex.plaster, worldTex: 0.45 }), stoneD: toon(0x9ca1ad),
+      gold: S.goldM, cream: toon(0xfff7ea, { map: tex.plaster, worldTex: 0.4 }), black: toon(0x2e2a38, { map: tex.roof, worldTex: 0.5 })
     };
     const sakPal = [0xff9ec0, 0xffb7cf, 0xffd1e0, 0xffeaf1, 0xffc4d8];
+
+    // ===== 溪流中悠游的 8 条彩色锦鲤（红/白/金三色，摇尾巡游） =====
+    const koiList = [];
+    const koiCols = [0xff5238, 0xfff8f0, 0xffa828, 0xff6b52];
+    for (let i = 0; i < 8; i++) {
+      const kg = new T.Group(), km = toon(koiCols[i % koiCols.length], { rim: true });
+      ball(kg, km, 0, 0, 0, 0.09, false).scale.set(2.3, 0.72, 0.85);
+      const tail = cone(kg, km, -0.24, 0, 0, 0.065, 0.16, false); tail.rotation.z = -PI / 2;
+      if (i % 2 === 0) ball(kg, basic(0xffffff), 0.04, 0.03, 0, 0.055, false);
+      world.add(kg);
+      koiList.push({ g: kg, tail, x: -12 + i * 3.4, dir: i % 2 ? 1 : -1, lane: ((i % 3) - 1) * 0.62, sp: 0.55 + (i % 4) * 0.14, ph: i * 1.3 });
+    }
+    S.anim.push((dt, t) => {
+      for (const k of koiList) {
+        k.x += k.dir * k.sp * dt;
+        if (k.x > 14) k.dir = -1; else if (k.x < -14) k.dir = 1;
+        const z = streamZ(k.x) + k.lane + Math.sin(t * 1.6 + k.ph) * 0.22;
+        const dzdx = Math.cos(k.x * 0.14) * 1.5 * 0.14;
+        k.g.position.set(k.x, -0.22, z);
+        k.g.rotation.y = Math.atan2(-dzdx * k.dir, k.dir);
+        k.tail.rotation.y = Math.sin(t * 9.5 + k.ph) * 0.42;
+      }
+    });
+
+    // 溪中石块 + 入水波纹圈
+    for (const [rx, lane] of [[-5.2, 0.65], [3.8, -0.75], [7.5, 0.45], [-9.2, -0.55]]) {
+      const rz = streamZ(rx) + lane;
+      ball(world, M.stoneD, rx, -0.14, rz, 0.36, true).scale.set(1.3, 0.62, 1.0);
+      addWaterRing(world, rx, -0.08, rz, 0.68);
+    }
 
     const R = H.rng(555);
     const pebIM = new T.InstancedMesh(new T.SphereGeometry(0.18, 7, 5), toon(0xffffff), 240);
     const pCols = [0x9eb2b8, 0xb8c2c7, 0x8799a1, 0xd4cfc7].map((c) => new T.Color(c));
     for (let i = 0; i < 240; i++) {
       const px = (R() - 0.5) * 90, dz = (R() - 0.5) * 3.6, pz = streamZ(px) + dz;
-      H.dm.position.set(px, hFn(px, pz) + 0.04, pz);
-      const sc = 0.6 + R() * 1.15; H.dm.scale.set(sc * 1.2, sc * 0.55, sc); H.dm.rotation.set(0, R() * 6, 0); H.dm.updateMatrix();
-      pebIM.setMatrixAt(i, H.dm.matrix); pebIM.setColorAt(i, pCols[i % pCols.length]);
+      dm.position.set(px, hFn(px, pz) + 0.04, pz);
+      const sc = 0.6 + R() * 1.15; dm.scale.set(sc * 1.2, sc * 0.55, sc); dm.rotation.set(0, R() * 6, 0); dm.updateMatrix();
+      pebIM.setMatrixAt(i, dm.matrix); pebIM.setColorAt(i, pCols[i % pCols.length]);
     }
     pebIM.instanceMatrix.needsUpdate = true; if (pebIM.instanceColor) pebIM.instanceColor.needsUpdate = true; pebIM.frustumCulled = false; world.add(pebIM);
 
@@ -71,6 +95,7 @@
           for (const sx of [-0.96, 0.96]) { bx(bridge, M.red, sx, my + 0.72, mz, 0.08, 0.08, 0.48, isMain).rotation.x = -ang; bx(bridge, M.redD, sx, my + 0.36, mz, 0.06, 0.06, 0.48, false).rotation.x = -ang; }
         }
       }
+      if (isMain) for (const sx of [-0.9, 0.9]) for (const sz of [-1.2, 1.2]) addWaterRing(bridge, sx, -0.03, sz, 0.55);
     };
     addArchBridge(0, true); addArchBridge(-18.5, false);
 
@@ -78,10 +103,11 @@
 
     for (const tz of [-8.6, -17.5, -26.0]) {
       const ty = hFn(0, tz), torii = new T.Group(); torii.position.set(0, ty, tz); world.add(torii);
+      ao(world, 0, tz, 3.8, 1.4, ty + 0.025);
       for (const sx of [-1.45, 1.45]) { cyl(torii, M.red, sx, 1.85, 0, 0.15, 3.7, false); cyl(torii, M.black, sx, 0.2, 0, 0.2, 0.4, false); }
       bx(torii, M.black, 0, 3.78, 0, 4.1, 0.18, 0.36, false); bx(torii, M.red, 0, 3.55, 0, 3.7, 0.14, 0.28, false);
       bx(torii, M.red, 0, 2.9, 0, 3.2, 0.14, 0.16, false); bx(torii, M.black, 0, 3.24, 0, 0.38, 0.56, 0.12, false);
-      if (tz === -8.6) S.clickables.push({ mesh: torii, onClick: () => { spawnPetalBurst(V(0, ty + 3.2, tz), sakPal, 32); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('穿过朱红鸟居许个心愿吧 ⛩️'); } });
+      if (tz === -8.6) S.clickables.push({ mesh: torii, onClick: () => { spawnPetalBurst(V(0, ty + 3.2, tz), sakPal, 32); if (S.focus) S.focus(V(0, ty + 2.2, tz + 1.5), 16, 1.15, 1.5); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('穿过朱红鸟居许个心愿吧 ⛩️'); } });
     }
 
     const shrine = new T.Group(); shrine.position.set(0, hFn(0, -31.0), -31.0); world.add(shrine);
@@ -91,7 +117,8 @@
     addGlow(shrine, 0, 2.2, 2.1, 2.4, 0xffcf7a, 0.65);
 
     for (const [pavX, pavZ, rot] of [[11.2, -11.5, -0.4], [-14.5, -14.5, 0.45]]) {
-      const pav = new T.Group(); pav.position.set(pavX, hFn(pavX, pavZ), pavZ); pav.rotation.y = rot; world.add(pav);
+      const py = hFn(pavX, pavZ), pav = new T.Group(); pav.position.set(pavX, py, pavZ); pav.rotation.y = rot; world.add(pav);
+      ao(world, pavX, pavZ, 4.5, 4.5, py + 0.03);
       bx(pav, M.stoneD, 0, 0.16, 0, 3.4, 0.32, 3.4, false);
       for (const [lx, lz] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) cyl(pav, M.woodD, lx, 1.45, lz, 0.11, 2.5, false);
       cone(pav, M.black, 0, 3.35, 0, 2.85, 1.45, false).rotation.y = PI / 4; ball(pav, M.gold, 0, 4.12, 0, 0.14, false);
@@ -103,9 +130,10 @@
       bx(lg, M.stoneD, 0, 0.12, 0, 0.65, 0.24, 0.65, !noLight); cyl(lg, M.stone, 0, 0.62, 0, 0.16, 0.82, !noLight);
       bx(lg, M.stoneD, 0, 1.08, 0, 0.56, 0.12, 0.56, false); bx(lg, H.lampMat, 0, 1.32, 0, 0.32, 0.36, 0.32, false);
       cone(lg, M.stoneD, 0, 1.66, 0, 0.52, 0.36, false); ball(lg, M.stone, 0, 1.88, 0, 0.09, false);
+      ao(world, x, z, 1.0, 1.0, y + 0.025);
       if (!noLight) {
         const L = new T.PointLight(0xffca7a, 0, 10, 1.5); L.position.set(0, 1.32, 0); lg.add(L); S.lamps.push(L);
-        addCircleObstacle(x, z, 0.42, 0.3); ao(world, x, z, 1.0, 1.0, y + 0.025);
+        addCircleObstacle(x, z, 0.42, 0.3);
         S.clickables.push({ mesh: lg, onClick: () => { spawnPetalBurst(V(x, y + 1.5, z), [0xffe08a, 0xffb7cf], 16); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('石灯笼暖暖的亮起来了 🏮'); } });
       }
       addGlow(lg, 0, 1.35, 0, 1.35, 0xffd280, 0.62);
