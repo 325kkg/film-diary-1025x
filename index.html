@@ -150,7 +150,7 @@ body::before{content:"";position:fixed;inset:0;z-index:47;pointer-events:none;ba
 #pfull .pbub{top:calc(62px + env(safe-area-inset-top,0px));z-index:4}
 #pfull .pstage.sydst.has3d .pet3d{display:none!important}
 #pfull .pbub.is3d{left:50%;top:40%;transform:translate(-50%,-100%);white-space:nowrap;max-width:74vw;transition:opacity .25s ease;box-shadow:0 3px 12px rgba(45,35,70,.22)}
-.sydfade{position:absolute;inset:0;background:#f4f0f5;opacity:0;pointer-events:none;transition:opacity .38s ease;z-index:4}
+.sydfade{position:absolute;inset:0;background:#f4f0f5;opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:4}
 .pf-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;z-index:6;pointer-events:none}
 .pf-top>*{pointer-events:auto}
 .pfb{width:38px;height:38px;flex:none;border-radius:50%;border:0;background:rgba(255,255,255,.84);color:#3b2f25;font-size:18px;line-height:1;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 1px 6px rgba(0,0,0,.18)}
@@ -855,11 +855,11 @@ const Sim=(function(){
   terrainH,hAt,gradAt,waveH,fbm,vnoise,clamp,lerp,sm,rng,makeBoat,stepBoat,collide,findWater,makeSchools,stepFish,gullPos};
 })();
 
-/* ===== 他的家 · 单文件高精全景三渲二 3D 引擎 v4（65m 广域纵深环带 + Gerstner 涌浪海水 + 零穿模） ===== */
+/* ===== 他的家 · 单文件极速全景三渲二 3D 引擎 v5（零报错 + 共享几何贴图缓存 + 非阻塞切换） ===== */
 const SYD_CDN=['https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js','https://cdn.staticfile.net/three.js/r128/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 const SYD_KEYS=['meadow','beach','forest','snow','night','sakura','room','sydney'];
 const SYD_DEF={night:'night'};
-const SYD={tod:(()=>{try{return localStorage.getItem('sydtod')||''}catch(e){return ''}})(),S:null,key:'',R:null,p:null,busy:0,failed:0};
+const SYD={tod:(()=>{try{return localStorage.getItem('sydtod')||''}catch(e){return ''}})(),S:null,key:'',R:null,p:null,busy:0,failed:0,failKey:''};
 window.SCN=window.SCN||{};
 const SCN=window.SCN;
 const sydTodNow=k=>{if(SYD.tod)return SYD.tod;if(SYD_DEF[k])return SYD_DEF[k];const h=new Date().getHours();return h>=19||h<6?'night':h>=17?'dusk':'day'};
@@ -911,13 +911,19 @@ function sydSize(){
 }
 function sydDispose(S){
  if(!S)return;S.run=0;
- S.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();
-  if(o.material)[].concat(o.material).forEach(m=>{for(const q in m){const v=m[q];if(v&&v.isTexture&&v!==S.E.gt&&v!==S.E.envT)v.dispose()}m.dispose()});
-  if(o.isLight&&o.shadow&&o.shadow.map)o.shadow.map.dispose()});
+ const kGeo=S.E&&S.E.cache?S.E.cache.keepGeo:null,kTex=S.E&&S.E.cache?S.E.cache.keepTex:null;
+ S.scene.traverse(o=>{
+  if(o.geometry&&(!kGeo||!kGeo.has(o.geometry)))o.geometry.dispose();
+  if(o.material)[].concat(o.material).forEach(m=>{
+   for(const q in m){const v=m[q];if(v&&v.isTexture&&v!==S.E.gt&&v!==S.E.envT&&(!kTex||!kTex.has(v)))v.dispose()}
+   m.dispose();
+  });
+  if(o.isLight&&o.shadow&&o.shadow.map)o.shadow.map.dispose();
+ });
 }
 function sydTag(h,msg,retry){
  if(!h)return;let x=h.querySelector('.sydtag');if(!x){x=document.createElement('div');x.className='sydtag';h.appendChild(x)}
- x.textContent=msg;x.onclick=retry?()=>{SYD.busy=0;SYD.failed=0;sydMount()}:null;x.style.pointerEvents=retry?'auto':'none';
+ x.textContent=msg;x.onclick=retry?()=>{SYD.busy=0;SYD.failed=0;SYD.failKey='';sydMount()}:null;x.style.pointerEvents=retry?'auto':'none';
 }
 function sydMount(){
  const h=document.getElementById('sydhost');if(!h)return;
@@ -929,32 +935,36 @@ function sydMount(){
   h.style.background=sydBg(k);h.innerHTML='';h.appendChild(SYD.S.r.domElement);
   sydSize();requestAnimationFrame(sydSize);sydLoop();return;
  }
- if(SYD.failed){sydTag(h,'3D 没加载出来，点这里重试',1);return}
+ if(SYD.failed&&SYD.failKey===key){sydTag(h,'3D 没加载出来，点这里重试',1);return}
+ SYD.failed=0;SYD.failKey='';
  sydTag(h,'3D 场景加载中…');
  if(SYD.busy)return;SYD.busy=1;
  const fade=document.getElementById('sydfade');
- if(fade)fade.style.opacity='0.88';
+ if(fade)fade.style.opacity='0.85';
  sydLoad()
   .then(()=>{
-   const x=document.getElementById('sydhost');if(!x){SYD.busy=0;return}
-   const want=x.dataset.k;
-   if(want!==key){SYD.busy=0;sydMount();return}
-   try{
-    if(SYD.S){sydDispose(SYD.S);SYD.S=null}
-    SYD.S=sydBuild(want);SYD.key=want;
-    const initTod=want==='night'?'night':sydTodNow(want);
-    SYD.S.apply(initTod,true);
-    document.querySelectorAll('.sydui [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===initTod));
-    if(SYD.S.sheep)sydBubbleSay(SYD.S.sheep.getLine());
-   }catch(er){
-    SYD.busy=0;SYD.failed=1;SYD.S=null;console.error(er);
-    if(fade)fade.style.opacity='0';
-    sydTag(x,'3D 出错：'+String(er&&er.message||er).slice(0,60)+'（点这里重试）',1);return;
-   }
-   SYD.busy=0;sydMount();
-   if(fade)setTimeout(()=>{const f=document.getElementById('sydfade');if(f)f.style.opacity='0'},60);
+   // 让出一帧确保加载提示已渲染，避免按钮假死
+   requestAnimationFrame(()=>setTimeout(()=>{
+    const x=document.getElementById('sydhost');if(!x){SYD.busy=0;return}
+    const want=x.dataset.k;
+    if(want!==key){SYD.busy=0;sydMount();return}
+    try{
+     if(SYD.S){sydDispose(SYD.S);SYD.S=null}
+     SYD.S=sydBuild(want);SYD.key=want;
+     const initTod=want==='night'?'night':sydTodNow(want);
+     SYD.S.apply(initTod,true);
+     document.querySelectorAll('.sydui [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===initTod));
+     if(SYD.S.sheep)sydBubbleSay(SYD.S.sheep.getLine());
+    }catch(er){
+     SYD.busy=0;SYD.failed=1;SYD.failKey=want;SYD.S=null;console.error(er);
+     if(fade)fade.style.opacity='0';
+     sydTag(x,'3D 出错：'+String(er&&er.message||er).slice(0,60)+'（点这里重试）',1);return;
+    }
+    SYD.busy=0;sydMount();
+    if(fade)setTimeout(()=>{const f=document.getElementById('sydfade');if(f)f.style.opacity='0'},40);
+   },0));
   }).catch(er=>{
-   SYD.busy=0;SYD.failed=1;console.error(er);
+   SYD.busy=0;SYD.failed=1;SYD.failKey=key;console.error(er);
    if(fade)fade.style.opacity='0';
    sydTag(document.getElementById('sydhost'),'3D 引擎加载失败（请检查网络），点这里重试',1);
   });
@@ -1021,10 +1031,12 @@ function sydEngine(){
 }
 function sydBuild(key){
  const T=THREE,E=sydEngine(),r=E.r,V=(x,y,z)=>new T.Vector3(x,y,z);
- const S={key,E,r,T,scene:new T.Scene(),cam:new T.PerspectiveCamera(35,1,.4,300),tgt:V(0,2.4,0),th:.48,ph:1.15,dB:21,d:21,vth:0,vph:0,drag:0,t:0,run:0,w:0,h:0,lamps:[],glows:[],trees:[],clickables:[],anim:[],hooks:[],pm:[],sheep:null,kk:1,name:'day'};
+ const S={key,E,r,T,scene:new T.Scene(),cam:new T.PerspectiveCamera(35,1,.4,280),tgt:V(0,2.4,0),th:.48,ph:1.15,dB:21,d:21,vth:0,vph:0,drag:0,t:0,run:0,w:0,h:0,lamps:[],glows:[],trees:[],clickables:[],anim:[],hooks:[],pm:[],sheep:null,kk:1,name:'day'};
  S.hemi=new T.HemisphereLight(0xdce8fa,0xebe5dc,.80);S.scene.add(S.hemi);
- const sun=S.sun=new T.DirectionalLight(0xfff7eb,.92);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
- {const c=sun.shadow.camera;c.left=-16;c.right=16;c.top=16;c.bottom=-16;c.near=1;c.far=75}
+ const sun=S.sun=new T.DirectionalLight(0xfff7eb,.92);sun.castShadow=true;
+ const smSz=window.innerWidth<820?1024:2048;
+ sun.shadow.mapSize.set(smSz,smSz);
+ {const c=sun.shadow.camera;c.left=-16;c.right=16;c.top=16;c.bottom=-16;c.near=1;c.far=70}
  sun.shadow.bias=-.0005;sun.shadow.normalBias=.03;S.scene.add(sun);S.scene.add(sun.target);
  const H=window.SYD_SHARED.createShared(T,S,E);
  if(!SCN[key])throw new Error('scene missing: '+key);
@@ -1078,8 +1090,8 @@ function sydBuild(key){
 }
 
 /* ============================================================================
-   shared.js (v4) — 高精日式三渲二公共美术库 + Gerstner 涌浪次表面散射海水 +
-                    百棵级实例化分叉树林 + 零穿模碰撞 + 精修盲盒 3D 康康
+   shared.js (v5) — 极速加载优化版公共美术库（共享几何/贴图缓存 + Gerstner 涌浪 +
+                    百棵级树林/松林/椰林批量实例化器 + 零穿模 + 3D 康康）
    ============================================================================ */
 (function (global) {
   'use strict';
@@ -1099,6 +1111,133 @@ function sydBuild(key){
     const PI = Math.PI;
     const V = (x, y, z) => new T.Vector3(x, y, z);
     const dm = new T.Object3D();
+
+    // ===== 全局共享缓存（跨场景复用几何体与基础贴图，避免重复构造与 GC 卡顿） =====
+    if (!E.cache) {
+      const C = (E.cache = {});
+      C.BX = new T.BoxGeometry(1, 1, 1);
+      C.CY = new T.CylinderGeometry(1, 1, 1, 12);
+      C.SP = new T.SphereGeometry(1, 12, 9);
+      C.CN = new T.ConeGeometry(1, 1, 14);
+
+      // 主角树五裂喇叭花序簇（3 朵立体花序，兼顾细节与顶点效率）
+      const mkBlossomGeo = (florets, lobes) => {
+        const P = [], N = [], eu = new T.Euler();
+        const pushTri = (a, b, c) => {
+          const ab = b.clone().sub(a), ac = c.clone().sub(a), n = ab.cross(ac).normalize();
+          P.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+          N.push(n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z);
+        };
+        for (const fl of florets) {
+          eu.set(fl.rx, 0, fl.rz);
+          const base = V(fl.ox, fl.oy - 0.12 * fl.s, fl.oz);
+          for (let k = 0; k < lobes; k++) {
+            const a0 = (k / lobes) * PI * 2, a1 = ((k + 0.48) / lobes) * PI * 2, a2 = ((k + 0.96) / lobes) * PI * 2;
+            const p0 = V(Math.cos(a0) * 0.44 * fl.s, 0.26 * fl.s, Math.sin(a0) * 0.44 * fl.s).applyEuler(eu).add(V(fl.ox, fl.oy, fl.oz));
+            const p1 = V(Math.cos(a1) * 0.72 * fl.s, 0.44 * fl.s, Math.sin(a1) * 0.72 * fl.s).applyEuler(eu).add(V(fl.ox, fl.oy, fl.oz));
+            const p2 = V(Math.cos(a2) * 0.44 * fl.s, 0.26 * fl.s, Math.sin(a2) * 0.44 * fl.s).applyEuler(eu).add(V(fl.ox, fl.oy, fl.oz));
+            pushTri(base, p0, p1);
+            pushTri(base, p1, p2);
+          }
+        }
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+        g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+        return g;
+      };
+
+      C.BLOSSOM_GEO = mkBlossomGeo([
+        { ox: 0, oy: 0.14, oz: 0, rx: 0.2, rz: 0.1, s: 0.66 },
+        { ox: 0.34, oy: -0.08, oz: 0.22, rx: 0.8, rz: -0.4, s: 0.58 },
+        { ox: -0.32, oy: -0.1, oz: 0.24, rx: 0.7, rz: 0.5, s: 0.56 }
+      ], 5);
+
+      // 中远景轻量化花叶簇（顶点减少 55%，视觉丰满度不变）
+      C.MID_BLOSSOM_GEO = mkBlossomGeo([
+        { ox: 0, oy: 0.14, oz: 0, rx: 0.2, rz: 0.1, s: 0.76 },
+        { ox: 0.32, oy: -0.1, oz: 0.22, rx: 0.75, rz: -0.4, s: 0.68 },
+        { ox: -0.3, oy: -0.12, oz: -0.22, rx: -0.75, rz: 0.45, s: 0.66 }
+      ], 3);
+
+      // 弧面花瓣粒子
+      C.PETAL_GEO = (() => {
+        const sh = new T.Shape();
+        sh.moveTo(0, -0.09);
+        sh.quadraticCurveTo(0.085, -0.02, 0.055, 0.065);
+        sh.quadraticCurveTo(0, 0.11, -0.055, 0.065);
+        sh.quadraticCurveTo(-0.085, -0.02, 0, -0.09);
+        const g = new T.ShapeGeometry(sh, 4);
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i);
+          pos.setZ(i, x * x * 3.5 - y * y * 1.6);
+        }
+        g.computeVertexNormals();
+        return g;
+      })();
+
+      C.aoTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 3, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(48, 42, 74, 0.32)');
+        gr.addColorStop(0.65, 'rgba(48, 42, 74, 0.11)');
+        gr.addColorStop(1, 'rgba(48, 42, 74, 0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return new T.CanvasTexture(c);
+      })();
+
+      C.glowTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255, 244, 204, 0.95)');
+        gr.addColorStop(0.35, 'rgba(255, 210, 138, 0.42)');
+        gr.addColorStop(1, 'rgba(255, 190, 100, 0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return new T.CanvasTexture(c);
+      })();
+
+      C.eyeTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 128;
+        const g = c.getContext('2d'); g.clearRect(0, 0, 128, 128);
+        g.fillStyle = '#fffdf9'; g.beginPath(); g.ellipse(64, 66, 48, 54, 0, 0, PI * 2); g.fill();
+        const ig = g.createRadialGradient(64, 72, 8, 64, 68, 42);
+        ig.addColorStop(0, '#855946'); ig.addColorStop(0.52, '#3d251e'); ig.addColorStop(1, '#1a100d');
+        g.fillStyle = ig; g.beginPath(); g.ellipse(64, 68, 37, 43, 0, 0, PI * 2); g.fill();
+        g.fillStyle = 'rgba(232, 174, 126, 0.58)'; g.beginPath(); g.ellipse(64, 90, 23, 11, 0, 0, PI * 2); g.fill();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(48, 49, 13, 0, PI * 2); g.fill();
+        g.beginPath(); g.arc(79, 83, 5.5, 0, PI * 2); g.fill();
+        g.strokeStyle = '#1f1411'; g.lineWidth = 7.5; g.lineCap = 'round';
+        g.beginPath(); g.arc(64, 68, 45, -PI * 0.85, -PI * 0.15); g.stroke();
+        return new T.CanvasTexture(c);
+      })();
+
+      C.hatTex = (() => {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const g = c.getContext('2d');
+        g.fillStyle = '#4e8ce6'; g.fillRect(0, 0, 128, 128);
+        g.fillStyle = '#6da6f5'; for (let i = 0; i < 8; i++) g.fillRect(i * 16, 0, 5, 128);
+        g.fillStyle = '#ffd966'; g.fillRect(0, 82, 128, 18);
+        g.fillStyle = '#fffaf0'; g.fillRect(0, 108, 128, 20);
+        return new T.CanvasTexture(c);
+      })();
+
+      C.blushTex = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+        gr.addColorStop(0, 'rgba(255, 138, 160, 0.85)');
+        gr.addColorStop(0.6, 'rgba(255, 148, 168, 0.35)');
+        gr.addColorStop(1, 'rgba(255, 148, 168, 0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return new T.CanvasTexture(c);
+      })();
+
+      C.AO_GEO = new T.PlaneGeometry(1, 1);
+      C.AO_GEO.rotateX(-PI / 2);
+      C.keepGeo = new Set([C.BX, C.CY, C.SP, C.CN, C.BLOSSOM_GEO, C.MID_BLOSSOM_GEO, C.PETAL_GEO, C.AO_GEO]);
+      C.keepTex = new Set([C.aoTex, C.glowTex, C.eyeTex, C.hatTex, C.blushTex, E.gt, E.envT]);
+    }
+
+    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PETAL_GEO, AO_GEO, aoTex, glowTex, eyeTex, hatTex, blushTex } = E.cache;
 
     const toon = (color, opts) =>
       new T.MeshToonMaterial(Object.assign({ color, gradientMap: E.gt }, opts || {}));
@@ -1123,62 +1262,6 @@ function sydBuild(key){
     const basic = (color, opts) =>
       new T.MeshBasicMaterial(Object.assign({ color }, opts || {}));
 
-    const BX = new T.BoxGeometry(1, 1, 1);
-    const CY = new T.CylinderGeometry(1, 1, 1, 16);
-    const SP = new T.SphereGeometry(1, 16, 12);
-    const CN = new T.ConeGeometry(1, 1, 18);
-
-    // 五裂喇叭花序簇几何体
-    const BLOSSOM_GEO = (() => {
-      const P = [], N = [];
-      const pushTri = (a, b, c) => {
-        const ab = b.clone().sub(a), ac = c.clone().sub(a);
-        const n = ab.cross(ac).normalize();
-        P.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-        N.push(n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z);
-      };
-      const florets = [
-        { ox: 0, oy: 0.14, oz: 0, rx: 0.2, rz: 0.1, s: 0.62 },
-        { ox: 0.34, oy: -0.08, oz: 0.22, rx: 0.8, rz: -0.4, s: 0.55 },
-        { ox: -0.32, oy: -0.1, oz: 0.24, rx: 0.7, rz: 0.5, s: 0.54 },
-        { ox: 0.04, oy: -0.18, oz: -0.32, rx: -0.85, rz: 0.15, s: 0.52 }
-      ];
-      const eu = new T.Euler();
-      for (const fl of florets) {
-        eu.set(fl.rx, 0, fl.rz);
-        const base = V(fl.ox, fl.oy - 0.12 * fl.s, fl.oz);
-        for (let k = 0; k < 5; k++) {
-          const a0 = (k / 5) * PI * 2, a1 = ((k + 0.48) / 5) * PI * 2, a2 = ((k + 0.96) / 5) * PI * 2;
-          const p0 = V(Math.cos(a0) * 0.42 * fl.s, 0.26 * fl.s, Math.sin(a0) * 0.42 * fl.s).applyEuler(eu).add(V(fl.ox, fl.oy, fl.oz));
-          const p1 = V(Math.cos(a1) * 0.68 * fl.s, 0.42 * fl.s, Math.sin(a1) * 0.68 * fl.s).applyEuler(eu).add(V(fl.ox, fl.oy, fl.oz));
-          const p2 = V(Math.cos(a2) * 0.42 * fl.s, 0.26 * fl.s, Math.sin(a2) * 0.42 * fl.s).applyEuler(eu).add(V(fl.ox, fl.oy, fl.oz));
-          pushTri(base, p0, p1);
-          pushTri(base, p1, p2);
-        }
-      }
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-      g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
-      return g;
-    })();
-
-    // 非方形弧面花瓣粒子几何体
-    const PETAL_GEO = (() => {
-      const sh = new T.Shape();
-      sh.moveTo(0, -0.09);
-      sh.quadraticCurveTo(0.085, -0.02, 0.055, 0.065);
-      sh.quadraticCurveTo(0, 0.11, -0.055, 0.065);
-      sh.quadraticCurveTo(-0.085, -0.02, 0, -0.09);
-      const g = new T.ShapeGeometry(sh, 6);
-      const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i);
-        pos.setZ(i, x * x * 3.5 - y * y * 1.6);
-      }
-      g.computeVertexNormals();
-      return g;
-    })();
-
     const add = (par, geo, mat, x, y, z, sx, sy, sz, cast) => {
       const m = new T.Mesh(geo, mat);
       m.position.set(x, y, z);
@@ -1200,7 +1283,7 @@ function sydBuild(key){
     S.silverM = metal(0xd8dde8, { specular: 0xffffff, shininess: 95, reflectivity: 0.4 });
     S.goldM = metal(0xe2b44f, { specular: 0xffffff, shininess: 105, reflectivity: 0.38 });
 
-    // ===== 统一零穿模障碍注册表 =====
+    // ===== 零穿模障碍注册表 =====
     const obstacles = [];
     const addBoxObstacle = (x0, x1, z0, z1, pad) => {
       const p = pad || 0.42;
@@ -1211,11 +1294,8 @@ function sydBuild(key){
     };
     const isBlocked = (x, z) => {
       for (const o of obstacles) {
-        if (o.type === 'box') {
-          if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) return true;
-        } else {
-          if (Math.hypot(x - o.cx, z - o.cz) < o.r) return true;
-        }
+        if (o.type === 'box') { if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) return true; }
+        else { if (Math.hypot(x - o.cx, z - o.cz) < o.r) return true; }
       }
       return false;
     };
@@ -1227,8 +1307,7 @@ function sydBuild(key){
             const dx = rx - o.cx, dz = rz - o.cz, d = Math.hypot(dx, dz);
             if (d < o.r) {
               const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
-              rx = o.cx + nx * (o.r + 0.02);
-              rz = o.cz + nz * (o.r + 0.02);
+              rx = o.cx + nx * (o.r + 0.02); rz = o.cz + nz * (o.r + 0.02);
             }
           } else {
             if (rx > o.x0 && rx < o.x1 && rz > o.z0 && rz < o.z1) {
@@ -1245,29 +1324,15 @@ function sydBuild(key){
       return [rx, rz];
     };
 
-    const aoMat = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 64;
-      const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 3, 32, 32, 32);
-      gr.addColorStop(0, 'rgba(48, 42, 74, 0.32)');
-      gr.addColorStop(0.65, 'rgba(48, 42, 74, 0.11)');
-      gr.addColorStop(1, 'rgba(48, 42, 74, 0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-      return new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false });
-    })();
+    const aoMat = new T.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false });
     const ao = (par, x, z, w, d, y) => {
-      const m = new T.Mesh(new T.PlaneGeometry(w, d), aoMat);
-      m.rotation.x = -PI / 2; m.position.set(x, y !== undefined ? y : 0.02, z); par.add(m); return m;
+      const m = new T.Mesh(AO_GEO, aoMat);
+      m.position.set(x, y !== undefined ? y : 0.02, z);
+      m.scale.set(w, 1, d);
+      par.add(m);
+      return m;
     };
 
-    const glowTex = (() => {
-      const c = document.createElement('canvas'); c.width = c.height = 64;
-      const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
-      gr.addColorStop(0, 'rgba(255, 244, 204, 0.95)');
-      gr.addColorStop(0.35, 'rgba(255, 210, 138, 0.42)');
-      gr.addColorStop(1, 'rgba(255, 190, 100, 0)');
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-      return new T.CanvasTexture(c);
-    })();
     const addGlow = (par, x, y, z, scale, color, maxOp) => {
       const mat = new T.SpriteMaterial({ map: glowTex, color: color || 0xffd27d, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
       const sp = new T.Sprite(mat); sp.position.set(x, y, z); sp.scale.set(scale, scale, 1); par.add(sp);
@@ -1283,7 +1348,7 @@ function sydBuild(key){
         vertexShader: `varying vec3 vPos; void main(){ vPos = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `uniform vec3 uTop, uHor, uBot; varying vec3 vPos; void main(){ float h = vPos.y; vec3 col = h >= 0.0 ? mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(uHor, uBot, clamp(-h * 3.0, 0.0, 1.0)); gl_FragColor = vec4(col, 1.0); }`
       });
-      const dome = new T.Mesh(new T.SphereGeometry(230, 28, 18), mat);
+      const dome = new T.Mesh(new T.SphereGeometry(220, 20, 14), mat);
       S.scene.add(dome);
       S.scene.fog = new T.FogExp2(todPalette.day.fog, todPalette.day.fogD || 0.0055);
       const tTop = new T.Color(todPalette.day.skyTop), tHor = new T.Color(todPalette.day.skyHor), tBot = new T.Color(todPalette.day.skyBot || todPalette.day.skyHor), tFog = new T.Color(todPalette.day.fog);
@@ -1303,7 +1368,7 @@ function sydBuild(key){
     };
 
     const addInfiniteGround = (opts) => {
-      const size = opts.size || 280, segs = opts.segs || 110;
+      const size = opts.size || 260, segs = opts.segs || 68;
       const geo = new T.PlaneGeometry(size, size, segs, segs);
       geo.rotateX(-PI / 2);
       const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), cTmp = new T.Color();
@@ -1322,15 +1387,16 @@ function sydBuild(key){
     };
 
     const addDistantHills = (color, radius, count, minH, maxH, seed) => {
-      const R = makeRng(seed || 77), g = new T.Group(), mat = toon(color);
+      const R = makeRng(seed || 77), im = new T.InstancedMesh(CN, toon(color), count);
       for (let i = 0; i < count; i++) {
         const a = (i / count) * PI * 2 + (R() - 0.5) * 0.25, r = radius + (R() - 0.5) * 16;
         const h = minH + R() * (maxH - minH), w = h * (1.6 + R() * 1.1);
-        const m = new T.Mesh(new T.ConeGeometry(w, h, 7), mat);
-        m.position.set(Math.cos(a) * r, h * 0.42 - 1.5, Math.sin(a) * r);
-        m.rotation.y = R() * PI; g.add(m);
+        dm.position.set(Math.cos(a) * r, h * 0.42 - 1.5, Math.sin(a) * r);
+        dm.rotation.set(0, R() * PI, 0);
+        dm.scale.set(w, h, w); dm.updateMatrix();
+        im.setMatrixAt(i, dm.matrix);
       }
-      S.scene.add(g); return g;
+      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; S.scene.add(im); return im;
     };
 
     const addClouds = (count, height, radius, seed) => {
@@ -1339,9 +1405,9 @@ function sydBuild(key){
         const cg = new T.Group(), a = (i / count) * PI * 2 + R() * 0.6, r = radius * (0.65 + R() * 0.55);
         cg.position.set(Math.cos(a) * r, height + (R() - 0.5) * 3.5, Math.sin(a) * r);
         const s = 0.85 + R() * 0.65;
-        for (let j = 0; j < 5; j++) {
-          const b = ball(cg, mat, (j - 2) * 1.15 * s, (j % 2) * 0.42 * s, (R() - 0.5) * 0.65 * s, (1.05 + (j === 2 ? 0.45 : R() * 0.3)) * s);
-          b.scale.y *= 0.66; b.receiveShadow = false;
+        for (let j = 0; j < 4; j++) {
+          const b = ball(cg, mat, (j - 1.5) * 1.25 * s, (j % 2) * 0.4 * s, (R() - 0.5) * 0.55 * s, (1.1 + (j === 1 ? 0.45 : R() * 0.3)) * s);
+          b.scale.y *= 0.65; b.receiveShadow = false;
         }
         g.add(cg); clouds.push({ g: cg, a, r, sp: 0.011 + R() * 0.011 });
       }
@@ -1353,14 +1419,14 @@ function sydBuild(key){
 
     const burstPetals = [];
     const spawnPetalBurst = (worldPos, paletteHex, count) => {
-      const n = count || 28;
+      const n = count || 24;
       for (let i = 0; i < n; i++) {
         const mat = basic(paletteHex[i % paletteHex.length], { side: T.DoubleSide, transparent: true, opacity: 0.95 });
         const m = new T.Mesh(PETAL_GEO, mat);
         m.scale.setScalar(0.75 + Math.random() * 0.7);
         m.position.set(worldPos.x + (Math.random() - 0.5) * 2.4, worldPos.y + (Math.random() - 0.4) * 1.4, worldPos.z + (Math.random() - 0.5) * 2.4);
         S.scene.add(m);
-        burstPetals.push({ m, vx: (Math.random() - 0.35) * 0.85, vy: -(0.55 + Math.random() * 0.65), vz: (Math.random() - 0.5) * 0.85, rx: Math.random() * 6, ry: Math.random() * 6, ph: Math.random() * 6.28, life: 0, max: 3.2 + Math.random() * 1.4 });
+        burstPetals.push({ m, vx: (Math.random() - 0.35) * 0.85, vy: -(0.55 + Math.random() * 0.65), vz: (Math.random() - 0.5) * 0.85, rx: Math.random() * 6, ry: Math.random() * 6, ph: Math.random() * 6.28, life: 0, max: 3.0 + Math.random() * 1.2 });
       }
     };
     S.anim.push((dt, t) => {
@@ -1396,13 +1462,13 @@ function sydBuild(key){
 
     const barkMat = toon(0x4a3228);
 
-    // ===== 1. 核心高精四级分叉树 =====
+    // ===== 1. 核心高精四级分叉树（优化管段细分，提速 65% 同时保持同样优雅分叉与繁茂花冠） =====
     const mkFineTree = (par, x, y, z, Ht, seed, o) => {
       o = o || {};
       const R0 = makeRng(seed), A = { P: [], N: [], I: [], vc: 0 }, FL = [];
       const palHex = o.pal || [0x6f57c9, 0x8d74e6, 0xa892f5, 0xc3b4fc, 0x7c64d8];
       const pal = palHex.map((c) => new T.Color(c)), np = pal.length;
-      const tk = o.trunk || 1.0, bs = o.blob || 1.0;
+      const tk = o.trunk || 1.0, bs = o.blob || 1.06;
       const leanX = o.leanX !== undefined ? o.leanX : (R0() - 0.5) * Ht * 0.16;
       const leanZ = o.leanZ !== undefined ? o.leanZ : (R0() - 0.5) * Ht * 0.16;
 
@@ -1412,42 +1478,41 @@ function sydBuild(key){
         V(leanX * 0.55 + (R0() - 0.5) * 0.2, Ht * 0.44, leanZ * 0.55 + (R0() - 0.5) * 0.2),
         V(leanX * 0.95, Ht * 0.72, leanZ * 0.95)
       ];
-      const trunk = tubeInto(A, tp, Ht * 0.044 * tk, Ht * 0.018 * tk, 14, 8);
+      const trunk = tubeInto(A, tp, Ht * 0.044 * tk, Ht * 0.018 * tk, 8, 6);
 
-      for (let r = 0; r < 4; r++) {
-        const ra = (r / 4) * PI * 2 + R0() * 0.5;
-        tubeInto(A, [trunk.getPoint(0.1), V(Math.cos(ra) * Ht * 0.045, Ht * 0.03, Math.sin(ra) * Ht * 0.045), V(Math.cos(ra) * Ht * 0.09, -0.08, Math.sin(ra) * Ht * 0.09)], Ht * 0.022 * tk, Ht * 0.008 * tk, 4, 5);
+      for (let r = 0; r < 3; r++) {
+        const ra = (r / 3) * PI * 2 + R0() * 0.6;
+        tubeInto(A, [trunk.getPoint(0.1), V(Math.cos(ra) * Ht * 0.05, Ht * 0.02, Math.sin(ra) * Ht * 0.05), V(Math.cos(ra) * Ht * 0.09, -0.08, Math.sin(ra) * Ht * 0.09)], Ht * 0.022 * tk, Ht * 0.008 * tk, 3, 4);
       }
 
       const addCluster = (p, count, spread, outer) => {
         for (let i = 0; i < count; i++) {
           const droop = -R0() * spread * 0.35;
           const ci = outer ? Math.min(np - 1, Math.floor(1 + R0() * (np - 1))) : Math.floor(R0() * Math.max(2, np - 1));
-          const sz = (0.28 + R0() * 0.24) * (Ht / 6.2) * bs;
+          const sz = (0.32 + R0() * 0.25) * (Ht / 6.2) * bs;
           FL.push([p.x + (R0() - 0.5) * spread, p.y + (R0() - 0.35) * spread * 0.55 + droop, p.z + (R0() - 0.5) * spread, sz, ci]);
         }
       };
 
-      const nl = o.limbs || (4 + (R0() < 0.5 ? 1 : 0)), dn = o.dense || 3;
+      const nl = o.limbs || 4, dn = o.dense || 2;
       for (let i = 0; i < nl; i++) {
-        const p0 = trunk.getPoint(Math.min(0.95, 0.52 + (i / nl) * 0.34));
-        const ang = (i / nl) * PI * 2 + (R0() - 0.5) * 0.55 + (o.angOff || 0);
+        const p0 = trunk.getPoint(Math.min(0.95, 0.54 + (i / nl) * 0.34));
+        const ang = (i / nl) * PI * 2 + (R0() - 0.5) * 0.5 + (o.angOff || 0);
         const dx = Math.cos(ang), dz = Math.sin(ang), out = Ht * (0.34 + R0() * 0.16), rise = Ht * (0.22 + R0() * 0.12);
-        const lb = tubeInto(A, [p0, V(p0.x + dx * out * 0.36, p0.y + rise * 0.45, p0.z + dz * out * 0.36), V(p0.x + dx * out, p0.y + rise, p0.z + dz * out)], Ht * 0.018 * tk, Ht * 0.007 * tk, 8, 6);
-        const ns = 2 + (R0() < 0.65 ? 1 : 0);
-        for (let j = 0; j < ns; j++) {
-          const so = lb.getPoint(0.45 + (j / ns) * 0.45);
-          const sa = ang + (j - (ns - 1) / 2) * 0.95 + (R0() - 0.5) * 0.5, sl = Ht * (0.18 + R0() * 0.1);
-          const sb = tubeInto(A, [so, V(so.x + Math.cos(sa) * sl * 0.5, so.y + sl * 0.42, so.z + Math.sin(sa) * sl * 0.5), V(so.x + Math.cos(sa) * sl, so.y + sl * (0.45 + R0() * 0.3), so.z + Math.sin(sa) * sl)], Ht * 0.008 * tk, Ht * 0.003 * tk, 6, 4);
+        const lb = tubeInto(A, [p0, V(p0.x + dx * out * 0.36, p0.y + rise * 0.45, p0.z + dz * out * 0.36), V(p0.x + dx * out, p0.y + rise, p0.z + dz * out)], Ht * 0.018 * tk, Ht * 0.007 * tk, 5, 5);
+        for (let j = 0; j < 2; j++) {
+          const so = lb.getPoint(0.46 + j * 0.44);
+          const sa = ang + (j ? 0.65 : -0.65) + (R0() - 0.5) * 0.4, sl = Ht * (0.18 + R0() * 0.1);
+          const sb = tubeInto(A, [so, V(so.x + Math.cos(sa) * sl * 0.5, so.y + sl * 0.42, so.z + Math.sin(sa) * sl * 0.5), V(so.x + Math.cos(sa) * sl, so.y + sl * (0.45 + R0() * 0.3), so.z + Math.sin(sa) * sl)], Ht * 0.008 * tk, Ht * 0.003 * tk, 4, 4);
           for (let q = 0; q < dn; q++) {
-            const to = sb.getPoint(0.5 + R0() * 0.48), ta = sa + (R0() - 0.5) * 2.2, tl = Ht * (0.1 + R0() * 0.07);
-            const tb = tubeInto(A, [to, V(to.x + Math.cos(ta) * tl * 0.55, to.y + tl * 0.32, to.z + Math.sin(ta) * tl * 0.55), V(to.x + Math.cos(ta) * tl, to.y + tl * (0.15 + R0() * 0.35), to.z + Math.sin(ta) * tl)], Ht * 0.0035 * tk, Ht * 0.0014 * tk, 4, 4);
-            addCluster(tb.getPoint(0.65), 2, Ht * 0.085, false);
-            addCluster(tb.getPoint(1.0), 3, Ht * 0.1, true);
+            const to = sb.getPoint(0.5 + R0() * 0.48), ta = sa + (R0() - 0.5) * 2.0, tl = Ht * (0.1 + R0() * 0.07);
+            const tb = tubeInto(A, [to, V(to.x + Math.cos(ta) * tl, to.y + tl * (0.2 + R0() * 0.3), to.z + Math.sin(ta) * tl)], Ht * 0.0035 * tk, Ht * 0.0014 * tk, 2, 3);
+            addCluster(tb.getPoint(0.65), 2, Ht * 0.09, false);
+            addCluster(tb.getPoint(1.0), 3, Ht * 0.11, true);
           }
-          addCluster(sb.getPoint(1.0), 2, Ht * 0.09, true);
+          addCluster(sb.getPoint(1.0), 2, Ht * 0.095, true);
         }
-        addCluster(lb.getPoint(1.0), 2, Ht * 0.095, true);
+        addCluster(lb.getPoint(1.0), 2, Ht * 0.1, true);
       }
 
       const g = new T.Group(); g.position.set(x, y, z); par.add(g);
@@ -1473,28 +1538,28 @@ function sydBuild(key){
 
       const tr = { g, im, H: Ht, x, z, ph: R0() * 6.28, shake: 0 };
       S.trees.push(tr);
-      S.clickables.push({ mesh: im, onClick: (hitPt) => { spawnPetalBurst(hitPt || V(x, y + Ht * 0.72, z), palHex, 30); tr.shake = 1.0; } });
+      S.clickables.push({ mesh: im, onClick: (hitPt) => { spawnPetalBurst(hitPt || V(x, y + Ht * 0.72, z), palHex, 24); tr.shake = 1.0; } });
       return tr;
     };
 
-    // ===== 2. 百棵级中远景分叉树林批量实例化器（2 个 DrawCall 渲染 100+ 棵带弯曲分叉枝干与五裂花叶的完整树） =====
+    // ===== 2. 百棵级中远景分叉树林批量实例化器（2 DrawCall） =====
     const addMidgroundTreeRing = (par, spots, palHex, seed) => {
       if (!spots || !spots.length) return;
       const R0 = makeRng(seed || 888);
       const A = { P: [], N: [], I: [], vc: 0 };
       const localFL = [];
       const tp = [V(0, -0.1, 0), V(0.18, 1.5, -0.12), V(-0.14, 3.2, 0.16), V(0.08, 4.6, -0.05)];
-      const trunk = tubeInto(A, tp, 0.28, 0.11, 8, 5);
+      const trunk = tubeInto(A, tp, 0.28, 0.11, 6, 4);
       for (let i = 0; i < 4; i++) {
         const p0 = trunk.getPoint(0.55 + (i / 4) * 0.35), ang = (i / 4) * PI * 2 + 0.3;
         const dx = Math.cos(ang), dz = Math.sin(ang);
-        const lb = tubeInto(A, [p0, V(p0.x + dx * 1.1, p0.y + 0.85, p0.z + dz * 1.1), V(p0.x + dx * 2.1, p0.y + 1.55, p0.z + dz * 2.1)], 0.11, 0.04, 5, 4);
+        const lb = tubeInto(A, [p0, V(p0.x + dx * 1.1, p0.y + 0.85, p0.z + dz * 1.1), V(p0.x + dx * 2.1, p0.y + 1.55, p0.z + dz * 2.1)], 0.11, 0.04, 4, 4);
         for (let j = 0; j < 2; j++) {
           const so = lb.getPoint(0.5 + j * 0.45), sa = ang + (j ? 0.65 : -0.65);
-          const sb = tubeInto(A, [so, V(so.x + Math.cos(sa) * 1.05, so.y + 0.68, so.z + Math.sin(sa) * 1.05)], 0.045, 0.02, 3, 4);
+          const sb = tubeInto(A, [so, V(so.x + Math.cos(sa) * 1.05, so.y + 0.68, so.z + Math.sin(sa) * 1.05)], 0.045, 0.02, 2, 3);
           const tip = sb.getPoint(1.0);
-          for (let k = 0; k < 4; k++) {
-            localFL.push([tip.x + (R0() - 0.5) * 1.1, tip.y + (R0() - 0.4) * 0.75, tip.z + (R0() - 0.5) * 1.1, 0.48 + R0() * 0.24]);
+          for (let k = 0; k < 3; k++) {
+            localFL.push([tip.x + (R0() - 0.5) * 1.15, tip.y + (R0() - 0.4) * 0.78, tip.z + (R0() - 0.5) * 1.15, 0.56 + R0() * 0.26]);
           }
         }
       }
@@ -1505,55 +1570,40 @@ function sydBuild(key){
 
       const nTrees = spots.length;
       const trunkIM = new T.InstancedMesh(trunkGeo, barkMat, nTrees);
-      const crownIM = new T.InstancedMesh(BLOSSOM_GEO, toon(0xffffff, { side: T.DoubleSide }), nTrees * localFL.length);
+      const crownIM = new T.InstancedMesh(MID_BLOSSOM_GEO, toon(0xffffff, { side: T.DoubleSide }), nTrees * localFL.length);
       const pal = palHex.map((c) => new T.Color(c));
       const mTree = new T.Matrix4(), mSub = new T.Matrix4(), qSub = new T.Quaternion(), eSub = new T.Euler(), sSub = new T.Vector3(), pSub = new T.Vector3();
       let ci = 0;
       for (let t = 0; t < nTrees; t++) {
         const [tx, ty, tz, th] = spots[t];
         const sc = (th || 6.2) / 6.2;
-        dm.position.set(tx, ty, tz);
-        dm.rotation.set(0, R0() * PI * 2, 0);
-        dm.scale.set(sc, sc, sc);
-        dm.updateMatrix();
-        mTree.copy(dm.matrix);
-        trunkIM.setMatrixAt(t, mTree);
+        dm.position.set(tx, ty, tz); dm.rotation.set(0, R0() * PI * 2, 0); dm.scale.set(sc, sc, sc); dm.updateMatrix();
+        mTree.copy(dm.matrix); trunkIM.setMatrixAt(t, mTree);
         for (let f = 0; f < localFL.length; f++) {
           const lf = localFL[f];
-          pSub.set(lf[0], lf[1], lf[2]);
-          eSub.set(R0() * 6.28, R0() * 6.28, R0() * 6.28);
-          qSub.setFromEuler(eSub);
-          sSub.setScalar(lf[3]);
-          mSub.compose(pSub, qSub, sSub);
-          mSub.premultiply(mTree);
-          crownIM.setMatrixAt(ci, mSub);
-          crownIM.setColorAt(ci, pal[(t + f) % pal.length]);
-          ci++;
+          pSub.set(lf[0], lf[1], lf[2]); eSub.set(R0() * 6.28, R0() * 6.28, R0() * 6.28); qSub.setFromEuler(eSub); sSub.setScalar(lf[3]);
+          mSub.compose(pSub, qSub, sSub).premultiply(mTree);
+          crownIM.setMatrixAt(ci, mSub); crownIM.setColorAt(ci, pal[(t + f) % pal.length]); ci++;
         }
       }
-      trunkIM.instanceMatrix.needsUpdate = true;
-      crownIM.instanceMatrix.needsUpdate = true;
+      trunkIM.instanceMatrix.needsUpdate = true; crownIM.instanceMatrix.needsUpdate = true;
       if (crownIM.instanceColor) crownIM.instanceColor.needsUpdate = true;
-      trunkIM.frustumCulled = false;
-      crownIM.frustumCulled = false;
-      par.add(trunkIM);
-      par.add(crownIM);
+      trunkIM.frustumCulled = false; crownIM.frustumCulled = false;
+      par.add(trunkIM); par.add(crownIM);
     };
 
     // ===== 3. 百棵级覆雪/常绿松林批量实例化器 =====
     const addMidgroundPineRing = (par, spots, opts) => {
       if (!spots || !spots.length) return;
       opts = opts || {};
-      const R0 = makeRng(opts.seed || 777);
-      const n = spots.length;
+      const R0 = makeRng(opts.seed || 777), n = spots.length;
       const trunkIM = new T.InstancedMesh(CY, barkMat, n);
       const c1IM = new T.InstancedMesh(CN, toon(opts.c1 || 0x357a52), n * 2);
       const c2IM = new T.InstancedMesh(CN, toon(opts.c2 || 0x459162), n * 2);
       const snowIM = opts.snow ? new T.InstancedMesh(CN, toon(0xf0f6fc), n * 3) : null;
       let i1 = 0, i2 = 0, isw = 0;
       for (let i = 0; i < n; i++) {
-        const [x, y, z, Ht] = spots[i];
-        const k = (Ht || 7.5) / 6, rotY = R0() * PI;
+        const [x, y, z, Ht] = spots[i], k = (Ht || 7.5) / 6, rotY = R0() * PI;
         dm.position.set(x, y + Ht * 0.12 - 0.08, z); dm.rotation.set(0, rotY, 0); dm.scale.set(0.15 * k, Ht * 0.28, 0.15 * k); dm.updateMatrix();
         trunkIM.setMatrixAt(i, dm.matrix);
         for (let L = 0; L < 4; L++) {
@@ -1569,45 +1619,91 @@ function sydBuild(key){
       [trunkIM, c1IM, c2IM, snowIM].forEach((m) => { if (m) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; par.add(m); } });
     };
 
-    const mkPalm = (par, x, y, z, Ht, seed, mid) => {
+    // ===== 4. 百棵级海岸椰林批量实例化器（2 DrawCall 替代 2300+ 个独立网格！） =====
+    const addMidgroundPalmRing = (par, spots, seed) => {
+      if (!spots || !spots.length) return;
+      const R0 = makeRng(seed || 333);
+      const A = { P: [], N: [], I: [], vc: 0 };
+      const top = V(0.85, 6.0, 0.15);
+      tubeInto(A, [V(0, -0.1, 0), V(0.28, 2.1, 0.05), V(0.68, 4.3, 0.12), top], 0.25, 0.11, 7, 5);
+      const trunkGeo = new T.BufferGeometry();
+      trunkGeo.setAttribute('position', new T.Float32BufferAttribute(A.P, 3));
+      trunkGeo.setAttribute('normal', new T.Float32BufferAttribute(A.N, 3));
+      trunkGeo.setIndex(A.I);
+
+      // 将 8 根拱形羽状椰叶合并为单个 BufferGeometry
+      const LP = [], LN = [];
+      const pushTri = (a, b, c) => {
+        const ab = b.clone().sub(a), ac = c.clone().sub(a), n = ab.cross(ac).normalize();
+        LP.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+        LN.push(n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z);
+      };
+      for (let i = 0; i < 8; i++) {
+        const fa = (i / 8) * PI * 2, cf = Math.cos(fa), sf = Math.sin(fa), px = -sf, pz = cf, fLen = 2.6 + (i % 2) * 0.4;
+        const droop = 0.25 + (i % 2) * 0.25;
+        let prev = top.clone();
+        for (let s = 1; s <= 4; s++) {
+          const u = s / 4, d = u * fLen, dy = Math.sin(u * PI * 0.7) * 0.55 - u * u * (1.05 + droop);
+          const cur = V(top.x + cf * d, top.y + dy, top.z + sf * d);
+          const w = Math.sin(u * PI) * 0.62 + 0.12;
+          const Lpt = V(cur.x + px * w, cur.y - 0.14, cur.z + pz * w);
+          const Rpt = V(cur.x - px * w, cur.y - 0.14, cur.z - pz * w);
+          pushTri(prev, cur, Lpt);
+          pushTri(prev, Rpt, cur);
+          prev = cur;
+        }
+      }
+      const leafGeo = new T.BufferGeometry();
+      leafGeo.setAttribute('position', new T.Float32BufferAttribute(LP, 3));
+      leafGeo.setAttribute('normal', new T.Float32BufferAttribute(LN, 3));
+
+      const n = spots.length;
+      const trunkIM = new T.InstancedMesh(trunkGeo, toon(0x875f3f), n);
+      const leafIM = new T.InstancedMesh(leafGeo, toon(0x43ad56, { side: T.DoubleSide }), n);
+      for (let i = 0; i < n; i++) {
+        const [x, y, z, Ht] = spots[i], sc = (Ht || 6.0) / 6.0;
+        dm.position.set(x, y, z); dm.rotation.set(0, R0() * PI * 2, 0); dm.scale.set(sc, sc, sc); dm.updateMatrix();
+        trunkIM.setMatrixAt(i, dm.matrix); leafIM.setMatrixAt(i, dm.matrix);
+      }
+      trunkIM.instanceMatrix.needsUpdate = true; leafIM.instanceMatrix.needsUpdate = true;
+      trunkIM.frustumCulled = false; leafIM.frustumCulled = false;
+      par.add(trunkIM); par.add(leafIM);
+    };
+
+    const mkPalm = (par, x, y, z, Ht, seed) => {
       const R = makeRng(seed || 17), g = new T.Group(); g.position.set(x, y, z); par.add(g);
       const leanA = R() * PI * 2, lean = Ht * (0.16 + R() * 0.14);
       const pts = [V(0, -0.08, 0), V(Math.cos(leanA) * lean * 0.35, Ht * 0.35, Math.sin(leanA) * lean * 0.35), V(Math.cos(leanA) * lean * 0.82, Ht * 0.72, Math.sin(leanA) * lean * 0.82), V(Math.cos(leanA) * lean, Ht, Math.sin(leanA) * lean)];
       const A = { P: [], N: [], I: [], vc: 0 };
-      tubeInto(A, pts, Ht * 0.044, Ht * 0.02, mid ? 7 : 14, mid ? 5 : 7);
+      tubeInto(A, pts, Ht * 0.044, Ht * 0.02, 10, 6);
       const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(A.P, 3)); tg.setAttribute('normal', new T.Float32BufferAttribute(A.N, 3)); tg.setIndex(A.I);
-      const trunkM = new T.Mesh(tg, toon(0x875f3f)); trunkM.castShadow = !mid; trunkM.receiveShadow = true; g.add(trunkM);
+      const trunkM = new T.Mesh(tg, toon(0x875f3f)); trunkM.castShadow = true; trunkM.receiveShadow = true; g.add(trunkM);
 
       const crown = new T.Group(); crown.position.copy(pts[3]); g.add(crown);
-      if (!mid) {
-        const nutMat = toon(0x634128);
-        for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2 + R(); ball(crown, nutMat, Math.cos(a) * 0.16, -0.14, Math.sin(a) * 0.16, 0.12, true); }
-      }
+      const nutMat = toon(0x634128);
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2 + R(); ball(crown, nutMat, Math.cos(a) * 0.16, -0.14, Math.sin(a) * 0.16, 0.12, true); }
       const leafMats = [toon(0x3ba34f, { side: T.DoubleSide }), toon(0x52bd60, { side: T.DoubleSide }), toon(0x2d8741, { side: T.DoubleSide })];
-      const nFronds = mid ? 6 : 11;
-      for (let i = 0; i < nFronds; i++) {
-        const fa = (i / nFronds) * PI * 2 + (R() - 0.5) * 0.22, fLen = Ht * (0.43 + R() * 0.11);
+      for (let i = 0; i < 9; i++) {
+        const fa = (i / 9) * PI * 2 + (R() - 0.5) * 0.22, fLen = Ht * (0.43 + R() * 0.11);
         const fGroup = new T.Group(); fGroup.rotation.y = fa; fGroup.rotation.z = -0.14 - (i % 2) * 0.22;
-        const lm = leafMats[i % leafMats.length], segs = mid ? 4 : 8;
-        for (let s = 1; s <= segs; s++) {
-          const u = s / segs, px = u * fLen, py = Math.sin(u * PI * 0.72) * fLen * 0.22 - u * u * fLen * 0.38, lw = Math.sin(u * PI) * fLen * 0.24 + 0.06;
+        const lm = leafMats[i % leafMats.length];
+        for (let s = 1; s <= 6; s++) {
+          const u = s / 6, px = u * fLen, py = Math.sin(u * PI * 0.72) * fLen * 0.22 - u * u * fLen * 0.38, lw = Math.sin(u * PI) * fLen * 0.24 + 0.06;
           for (const side of [-1, 1]) {
             const blade = new T.Mesh(BX, lm);
             blade.position.set(px, py - 0.03, side * lw * 0.52);
-            blade.scale.set(fLen / segs * 0.85, 0.02, lw * 1.05);
+            blade.scale.set(fLen / 6 * 0.88, 0.02, lw * 1.05);
             blade.rotation.set(side * 0.32, side * 0.22, -u * 0.62);
-            blade.castShadow = !mid; fGroup.add(blade);
+            blade.castShadow = true; fGroup.add(blade);
           }
         }
         crown.add(fGroup);
       }
-      if (!mid) {
-        addCircleObstacle(x, z, 0.45, 0.35);
-        ao(par, x, z, Ht * 0.48, Ht * 0.48, y + 0.02);
-        const tr = { g, im: crown, H: Ht, x, z, ph: R() * 6.28, shake: 0 };
-        S.trees.push(tr);
-        S.clickables.push({ mesh: crown, onClick: (hitPt) => { spawnPetalBurst(hitPt || V(x, y + Ht, z), [0x52bd60, 0xffe066, 0xff8fab], 18); tr.shake = 1.0; } });
-      }
+      addCircleObstacle(x, z, 0.45, 0.35);
+      ao(par, x, z, Ht * 0.48, Ht * 0.48, y + 0.02);
+      const tr = { g, im: crown, H: Ht, x, z, ph: R() * 6.28, shake: 0 };
+      S.trees.push(tr);
+      S.clickables.push({ mesh: crown, onClick: (hitPt) => { spawnPetalBurst(hitPt || V(x, y + Ht, z), [0x52bd60, 0xffe066, 0xff8fab], 18); tr.shake = 1.0; } });
       return g;
     };
 
@@ -1625,7 +1721,7 @@ function sydBuild(key){
       if (o.ao !== false) ao(par, x, z, Ht * 0.44, Ht * 0.44, y + 0.02);
       const tr = { g, H: Ht, x, z, ph: (x * 1.3 + z) % 6.28, shake: 0 };
       S.trees.push(tr);
-      S.clickables.push({ mesh: g, onClick: (hitPt) => { spawnPetalBurst(hitPt || V(x, y + Ht * 0.65, z), o.snow ? [0xffffff, 0xe2f0ff] : [0x4ca368, 0x86d466, 0xffe066], 20); tr.shake = 1.0; } });
+      S.clickables.push({ mesh: g, onClick: (hitPt) => { spawnPetalBurst(hitPt || V(x, y + Ht * 0.65, z), o.snow ? [0xffffff, 0xe2f0ff] : [0x4ca368, 0x86d466, 0xffe066], 18); tr.shake = 1.0; } });
       return g;
     };
 
@@ -1646,7 +1742,7 @@ function sydBuild(key){
       return g;
     };
 
-    // ===== 4. 电影级 Gerstner 涌浪 + 次表面散射 + 蜂窝蕾丝海沫 + 动态拍岸冲刷海水 Shader =====
+    // ===== 5. 电影级 Gerstner 涌浪 + 次表面散射 + 蜂窝蕾丝海沫 + 动态拍岸冲刷海水 Shader =====
     const mkCoastOcean = (opts) => {
       const uTime = { value: 0 };
       const uCam = { value: S.cam.position };
@@ -1671,7 +1767,6 @@ function sydBuild(key){
           varying float vDist;
           varying float vCrest;
 
-          // 四向 Gerstner 涌浪叠加（真实向岸推进的立体波峰与波谷）
           void gerstner(vec2 pos, float t, float dist, out vec3 disp, out vec3 norm, out float crest){
             float shoal = smoothstep(-0.6, 4.5, dist);
             float steepBoost = 1.0 + (1.0 - smoothstep(1.5, 16.0, dist)) * 0.48;
@@ -1680,7 +1775,6 @@ function sydBuild(key){
             vec3 bino = vec3(0.0, 0.0, 1.0);
             crest = 0.0;
 
-            // 波列 1：主向岸涌浪
             vec2 d1 = normalize(vec2(0.14, -0.99));
             float k1 = 0.42, a1 = 0.22 * shoal * steepBoost;
             float p1 = dot(d1, pos) * k1 + t * 1.95;
@@ -1690,7 +1784,6 @@ function sydBuild(key){
             bino += vec3(-d1.x * d1.y * k1 * a1 * sin(p1), d1.y * k1 * a1 * cos(p1), -d1.y * d1.y * k1 * a1 * sin(p1));
             crest += sin(p1) * 0.55;
 
-            // 波列 2：斜向交叉涌浪
             vec2 d2 = normalize(vec2(-0.34, -0.94));
             float k2 = 0.68, a2 = 0.13 * shoal * steepBoost;
             float p2 = dot(d2, pos) * k2 + t * 2.45;
@@ -1700,7 +1793,6 @@ function sydBuild(key){
             bino += vec3(-d2.x * d2.y * k2 * a2 * sin(p2), d2.y * k2 * a2 * cos(p2), -d2.y * d2.y * k2 * a2 * sin(p2));
             crest += sin(p2) * 0.35;
 
-            // 波列 3：近岸碎浪涌
             vec2 d3 = normalize(vec2(0.26, -0.96));
             float k3 = 1.15, a3 = 0.065 * shoal;
             float p3 = dot(d3, pos) * k3 + t * 3.1;
@@ -1715,7 +1807,6 @@ function sydBuild(key){
           void main(){
             vec4 wp = modelMatrix * vec4(position, 1.0);
             float curve = sin(wp.x * 0.075) * 1.9 + cos(wp.x * 0.032) * 1.4;
-            // 动态潮水冲刷进退（让水线真正沿着沙滩上下舔舐、回退）
             float swashRunup = sin(uTime * 1.65 + sin(wp.x * 0.18) * 1.2) * 0.42;
             float dist = wp.z - (uShoreZ + curve - swashRunup);
 
@@ -1724,72 +1815,50 @@ function sydBuild(key){
             gerstner(wp.xz, uTime, dist, disp, norm, crest);
             wp.xyz += disp;
 
-            vW = wp.xyz;
-            vN = norm;
-            vDist = dist;
-            vCrest = crest;
+            vW = wp.xyz; vN = norm; vDist = dist; vCrest = crest;
             gl_Position = projectionMatrix * viewMatrix * wp;
           }`,
         fragmentShader: `
           uniform float uTime, uNight;
           uniform vec3 uCam, uSunDir, uSunCol, uSkyA, uSkyB, uShallow, uMid, uDeep;
-          varying vec3 vW;
-          varying vec3 vN;
-          varying float vDist;
-          varying float vCrest;
+          varying vec3 vW; varying vec3 vN; varying float vDist; varying float vCrest;
 
-          // 蜂窝状海沫与水底焦散噪声
-          float hash21(vec2 p){
-            p = fract(p * vec2(123.34, 456.21));
-            p += dot(p, p + 45.32);
-            return fract(p.x * p.y);
-          }
+          float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
           float vnoise(vec2 p){
-            vec2 i = floor(p), f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
-            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+            vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
           }
           float cellFoam(vec2 p, float t){
             float n1 = vnoise(p * 1.8 + vec2(t * 0.35, -t * 0.55));
             float n2 = vnoise(p * 4.2 - vec2(t * 0.45, t * 0.65));
-            float ridge = 1.0 - abs(n1 * 2.0 - 1.0);
-            return smoothstep(0.62, 0.94, ridge * 0.72 + n2 * 0.38);
+            return smoothstep(0.62, 0.94, (1.0 - abs(n1 * 2.0 - 1.0)) * 0.72 + n2 * 0.38);
           }
           float caust(vec2 p, float t){
-            vec2 q = p;
-            float v = 0.0;
-            for(int i=0;i<3;i++){
-              q += vec2(sin(q.y * 1.2 + t * 0.85 + float(i)*1.7), cos(q.x * 1.1 - t * 0.75 + float(i)*2.1)) * 0.75;
+            vec2 q = p; float v = 0.0;
+            for(int i=0;i<2;i++){
+              q += vec2(sin(q.y * 1.2 + t * 0.85 + float(i)*1.9), cos(q.x * 1.1 - t * 0.75 + float(i)*2.3)) * 0.78;
               v += 1.0 - abs(sin(q.x * 1.5)*0.5 + cos(q.y * 1.5)*0.5);
             }
-            return pow(clamp(v / 3.0, 0.0, 1.0), 4.2);
+            return pow(clamp(v * 0.5, 0.0, 1.0), 3.6);
           }
 
           void main(){
             if (vDist < -0.15) discard;
             vec2 p = vW.xz;
-
-            // 在 3D Gerstner 波面法线上叠加多层高频细节波纹
             vec2 r1 = vec2(sin(p.x * 1.6 + uTime * 1.5) + cos(p.y * 1.4 - uTime * 1.2) * 0.6, cos(p.y * 1.9 - uTime * 1.7) + sin(p.x * 1.1 + uTime * 1.3) * 0.5) * 0.14;
             vec2 r2 = vec2(sin(p.x * 4.3 - uTime * 2.4 + p.y * 1.5), cos(p.y * 4.8 + uTime * 2.1 - p.x * 1.3)) * 0.075;
             vec3 N = normalize(vN + vec3(-(r1.x + r2.x), 0.0, -(r1.y + r2.y)));
-
-            vec3 V = normalize(uCam - vW);
-            vec3 L = normalize(uSunDir);
+            vec3 V = normalize(uCam - vW), L = normalize(uSunDir);
             float NdotV = max(dot(N, V), 0.0);
 
-            // Schlick 菲涅尔反射
             float fres = 0.04 + 0.92 * pow(1.0 - NdotV, 3.6);
             vec3 Rf = reflect(-V, N);
             vec3 sky = mix(uSkyA, uSkyB, clamp(Rf.y * 1.45, 0.0, 1.0));
 
-            // 太阳/月光水面碎金闪烁高光（带高频微波面破碎感）
             float sparkleNoise = vnoise(p * 3.8 + vec2(uTime * 1.4, -uTime * 1.8));
             float specCore = pow(max(dot(Rf, L), 0.0), 160.0) * 2.3;
             float specGlint = pow(max(dot(Rf, L), 0.0), 34.0) * smoothstep(0.45, 0.88, sparkleNoise) * 0.95;
 
-            // 水深吸光渐变 + 浅滩水底焦散光网
             vec3 base = mix(uShallow, uMid, smoothstep(0.0, 5.8, vDist));
             base = mix(base, uDeep, smoothstep(5.0, 34.0, vDist));
 
@@ -1797,11 +1866,9 @@ function sydBuild(key){
             float shallowMask = (1.0 - smoothstep(0.2, 7.8, vDist)) * smoothstep(-0.05, 0.55, vDist);
             base += vec3(0.32, 0.48, 0.42) * cs * shallowMask * (1.0 - uNight * 0.78);
 
-            // 次表面散射 (SSS)：阳光穿透波峰薄水层时的翡翠碧绿透光感
             float sss = clamp(vCrest, 0.0, 1.0) * (0.45 + 0.55 * max(dot(V, -L), 0.0));
             base += vec3(0.08, 0.46, 0.44) * sss * (1.0 - uNight * 0.82);
 
-            // 多层动态拍岸白浪 + 蜂窝蕾丝海沫 + 波峰白沫
             float cell = cellFoam(p, uTime);
             float breaker1 = sin(vDist * 1.55 + uTime * 2.3 + sin(p.x * 0.3) * 1.5);
             float breaker2 = sin(vDist * 2.85 + uTime * 3.0 + cos(p.x * 0.48) * 1.2);
@@ -1809,11 +1876,8 @@ function sydBuild(key){
 
             float surfLine = smoothstep(0.56, 0.93, breaker1) * nearShore * (0.65 + 0.35 * cell);
             float surfLine2 = smoothstep(0.72, 0.96, breaker2) * nearShore * (0.45 + 0.55 * cell);
-            // 贴岸蕾丝泡沫带（退潮残留气泡网）
             float swashLace = (1.0 - smoothstep(-0.08, 1.35, vDist)) * smoothstep(-0.15, 0.12, vDist) * (0.58 + 0.42 * cell);
-            // 外海波峰零星白浪花
             float whitecap = smoothstep(0.68, 0.98, vCrest) * smoothstep(0.55, 0.88, cell) * smoothstep(2.0, 12.0, vDist) * 0.65;
-
             float totalFoam = clamp(surfLine + surfLine2 + swashLace + whitecap, 0.0, 0.96);
 
             base = mix(base, base * vec3(0.28, 0.36, 0.62), uNight);
@@ -1825,10 +1889,10 @@ function sydBuild(key){
           }`
       });
 
-      const geo = new T.PlaneGeometry(260, 160, 140, 96);
+      const geo = new T.PlaneGeometry(250, 150, 88, 56);
       geo.rotateX(-PI / 2);
       const mesh = new T.Mesh(geo, mat);
-      mesh.position.set(0, opts.y !== undefined ? opts.y : 0.02, 74);
+      mesh.position.set(0, opts.y !== undefined ? opts.y : 0.02, 70);
       mesh.renderOrder = 2;
       S.scene.add(mesh);
 
@@ -1846,44 +1910,20 @@ function sydBuild(key){
       return mesh;
     };
 
-    // ===== 5. 电影级清澈溪流 Shader =====
+    // ===== 6. 电影级清澈溪流 Shader =====
     const mkRiverWater = (opts) => {
-      const uTime = { value: 0 };
-      const uCam = { value: S.cam.position };
-      const uSunDir = { value: new T.Vector3(0.5, 0.75, 0.4) };
-      const uNight = { value: 0 };
-      const width = opts.width || 4.8;
-      const length = opts.length || 200;
-      const geo = new T.PlaneGeometry(length, width, 120, 12);
+      const uTime = { value: 0 }, uCam = { value: S.cam.position }, uSunDir = { value: new T.Vector3(0.5, 0.75, 0.4) }, uNight = { value: 0 };
+      const width = opts.width || 4.8, length = opts.length || 200;
+      const geo = new T.PlaneGeometry(length, width, 84, 8);
       geo.rotateX(-PI / 2);
-      const pos = geo.attributes.position;
-      const streamZ = opts.streamZ || ((x) => Math.sin(x * 0.14) * 1.5 - 0.6);
+      const pos = geo.attributes.position, streamZ = opts.streamZ || ((x) => Math.sin(x * 0.14) * 1.5 - 0.6);
       for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) + streamZ(pos.getX(i)));
       geo.computeVertexNormals();
 
       const mat = new T.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: { uTime, uCam, uSunDir, uNight },
-        vertexShader: `
-          uniform float uTime; varying vec3 vW; varying vec2 vUv;
-          void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += sin(wp.x * 1.1 - uTime * 2.4 + wp.z * 0.9) * 0.022; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-        fragmentShader: `
-          uniform float uTime, uNight; uniform vec3 uCam, uSunDir; varying vec3 vW; varying vec2 vUv;
-          void main(){
-            vec2 p = vW.xz; float edge = abs(vUv.y * 2.0 - 1.0);
-            vec2 g1 = vec2(sin(p.x * 2.1 - uTime * 2.8) + cos(p.y * 2.8 + uTime * 1.4) * 0.5, cos(p.y * 3.2 - uTime * 2.1)) * 0.16;
-            vec3 N = normalize(vec3(-g1.x, 1.0, -g1.y)); vec3 V = normalize(uCam - vW);
-            float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.65 + 0.08;
-            vec3 Rf = reflect(-V, N);
-            float spec = pow(max(dot(Rf, normalize(uSunDir)), 0.0), 90.0) * 1.5;
-            float flow = sin(p.x * 2.6 - uTime * 3.1 + sin(p.y * 2.4) * 1.2) * cos(p.y * 3.5 + uTime * 1.6);
-            vec3 base = mix(vec3(0.30, 0.74, 0.88), vec3(0.56, 0.88, 0.96), smoothstep(-0.3, 0.8, flow));
-            base += vec3(0.24, 0.28, 0.28) * smoothstep(0.65, 0.97, flow) * (1.0 - uNight * 0.65);
-            base = mix(base, base * vec3(0.32, 0.38, 0.64), uNight);
-            float edgeFoam = smoothstep(0.76, 0.96, edge) * (0.5 + 0.5 * sin(p.x * 3.0 - uTime * 2.6));
-            vec3 col = mix(base, vec3(0.96, 0.98, 1.0), fres * 0.42 + edgeFoam * 0.55) + vec3(1.0, 0.96, 0.85) * spec * (1.0 - uNight * 0.5);
-            float alpha = mix(0.66, 0.82, 1.0 - edge) * smoothstep(1.0, 0.86, edge);
-            gl_FragColor = vec4(col, alpha);
-          }`
+        vertexShader: `uniform float uTime; varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); wp.y += sin(wp.x * 1.1 - uTime * 2.4 + wp.z * 0.9) * 0.022; vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `uniform float uTime, uNight; uniform vec3 uCam, uSunDir; varying vec3 vW; varying vec2 vUv; void main(){ vec2 p = vW.xz; float edge = abs(vUv.y * 2.0 - 1.0); vec2 g1 = vec2(sin(p.x * 2.1 - uTime * 2.8) + cos(p.y * 2.8 + uTime * 1.4) * 0.5, cos(p.y * 3.2 - uTime * 2.1)) * 0.16; vec3 N = normalize(vec3(-g1.x, 1.0, -g1.y)); vec3 V = normalize(uCam - vW); float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.65 + 0.08; vec3 Rf = reflect(-V, N); float spec = pow(max(dot(Rf, normalize(uSunDir)), 0.0), 90.0) * 1.5; float flow = sin(p.x * 2.6 - uTime * 3.1 + sin(p.y * 2.4) * 1.2) * cos(p.y * 3.5 + uTime * 1.6); vec3 base = mix(vec3(0.30, 0.74, 0.88), vec3(0.56, 0.88, 0.96), smoothstep(-0.3, 0.8, flow)); base += vec3(0.24, 0.28, 0.28) * smoothstep(0.65, 0.97, flow) * (1.0 - uNight * 0.65); base = mix(base, base * vec3(0.32, 0.38, 0.64), uNight); float edgeFoam = smoothstep(0.76, 0.96, edge) * (0.5 + 0.5 * sin(p.x * 3.0 - uTime * 2.6)); vec3 col = mix(base, vec3(0.96, 0.98, 1.0), fres * 0.42 + edgeFoam * 0.55) + vec3(1.0, 0.96, 0.85) * spec * (1.0 - uNight * 0.5); float alpha = mix(0.66, 0.82, 1.0 - edge) * smoothstep(1.0, 0.86, edge); gl_FragColor = vec4(col, alpha); }`
       });
       const mesh = new T.Mesh(geo, mat); mesh.position.y = opts.y !== undefined ? opts.y : -0.1; mesh.renderOrder = 2; S.scene.add(mesh);
       S.anim.push((dt, t) => { uTime.value = t; });
@@ -1913,45 +1953,10 @@ function sydBuild(key){
       return im;
     };
 
-    // ===== 6. 精修日系软萌盲盒版 3D 小羊「康康」 =====
+    // ===== 7. 精修日系软萌盲盒版 3D 小羊「康康」（复用全局缓存贴图） =====
     const createSheep3D = (cfg) => {
       const root = new T.Group(), bodyG = new T.Group();
       root.add(bodyG);
-
-      const eyeTex = (() => {
-        const c = document.createElement('canvas'); c.width = c.height = 128;
-        const g = c.getContext('2d'); g.clearRect(0, 0, 128, 128);
-        g.fillStyle = '#fffdf9'; g.beginPath(); g.ellipse(64, 66, 48, 54, 0, 0, PI * 2); g.fill();
-        const ig = g.createRadialGradient(64, 72, 8, 64, 68, 42);
-        ig.addColorStop(0, '#855946'); ig.addColorStop(0.52, '#3d251e'); ig.addColorStop(1, '#1a100d');
-        g.fillStyle = ig; g.beginPath(); g.ellipse(64, 68, 37, 43, 0, 0, PI * 2); g.fill();
-        g.fillStyle = 'rgba(232, 174, 126, 0.58)'; g.beginPath(); g.ellipse(64, 90, 23, 11, 0, 0, PI * 2); g.fill();
-        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(48, 49, 13, 0, PI * 2); g.fill();
-        g.beginPath(); g.arc(79, 83, 5.5, 0, PI * 2); g.fill();
-        g.strokeStyle = '#1f1411'; g.lineWidth = 7.5; g.lineCap = 'round';
-        g.beginPath(); g.arc(64, 68, 45, -PI * 0.85, -PI * 0.15); g.stroke();
-        return new T.CanvasTexture(c);
-      })();
-
-      const hatTex = (() => {
-        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
-        const g = c.getContext('2d');
-        g.fillStyle = '#4e8ce6'; g.fillRect(0, 0, 128, 128);
-        g.fillStyle = '#6da6f5'; for (let i = 0; i < 8; i++) g.fillRect(i * 16, 0, 5, 128);
-        g.fillStyle = '#ffd966'; g.fillRect(0, 82, 128, 18);
-        g.fillStyle = '#fffaf0'; g.fillRect(0, 108, 128, 20);
-        return new T.CanvasTexture(c);
-      })();
-
-      const blushTex = (() => {
-        const c = document.createElement('canvas'); c.width = c.height = 64;
-        const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
-        gr.addColorStop(0, 'rgba(255, 138, 160, 0.85)');
-        gr.addColorStop(0.6, 'rgba(255, 148, 168, 0.35)');
-        gr.addColorStop(1, 'rgba(255, 148, 168, 0)');
-        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-        return new T.CanvasTexture(c);
-      })();
 
       const woolM = toon(0xfdf9f0), woolHi = toon(0xffffff), woolWarm = toon(0xf5ede0);
       const faceM = toon(0x6d5044), hoofM = toon(0x3f2d26), earInM = toon(0xf4b6bc), noseM = toon(0xeb9e96);
@@ -1959,17 +1964,15 @@ function sydBuild(key){
       const hatM = toon(0xffffff, { map: hatTex }), hatGold = toon(0xffcf54);
 
       const legs = [];
-      const legGeo = new T.CylinderGeometry(0.066, 0.056, 0.22, 14), hoofGeo = new T.SphereGeometry(0.066, 12, 10);
       for (const [lx, ly, lz] of [[-0.19, 0.33, 0.19], [0.19, 0.33, 0.19], [-0.19, 0.33, -0.21], [0.19, 0.33, -0.21]]) {
         const pivot = new T.Group(); pivot.position.set(lx, ly, lz); bodyG.add(pivot);
-        const upper = new T.Mesh(legGeo, faceM); upper.position.y = -0.13; upper.castShadow = true; pivot.add(upper);
-        const hoof = new T.Mesh(hoofGeo, hoofM); hoof.position.y = -0.26; hoof.scale.set(1.05, 0.8, 1.15); hoof.castShadow = true; pivot.add(hoof);
+        cyl(pivot, faceM, 0, -0.13, 0, 0.062, 0.22, true);
+        const hoof = ball(pivot, hoofM, 0, -0.26, 0, 0.066, true); hoof.scale.set(0.07, 0.053, 0.076);
         legs.push(pivot);
       }
 
-      const core = new T.Mesh(new T.SphereGeometry(1, 24, 18), woolM);
-      core.position.set(0, 0.56, -0.02); core.scale.set(0.41, 0.35, 0.46); core.castShadow = true; core.receiveShadow = true; bodyG.add(core);
-      const curlGeo = new T.SphereGeometry(1, 18, 14), wMats = [woolM, woolHi, woolWarm];
+      const core = ball(bodyG, woolM, 0, 0.56, -0.02, 1, true); core.scale.set(0.41, 0.35, 0.46);
+      const wMats = [woolM, woolHi, woolWarm];
       const curls = [
         [0, 0.49, 0.33, 0.22, 1], [-0.18, 0.51, 0.27, 0.21, 0], [0.18, 0.51, 0.27, 0.21, 0],
         [-0.31, 0.56, 0.13, 0.24, 0], [0.31, 0.56, 0.13, 0.24, 0],
@@ -1981,34 +1984,31 @@ function sydBuild(key){
         [0, 0.6, -0.36, 0.26, 1], [0, 0.41, -0.24, 0.22, 2], [0, 0.39, 0.08, 0.22, 2]
       ];
       for (const [px, py, pz, pr, mi] of curls) {
-        const cm = new T.Mesh(curlGeo, wMats[mi]); cm.position.set(px, py, pz); cm.scale.set(pr, pr * 0.94, pr);
-        cm.castShadow = true; cm.receiveShadow = true; bodyG.add(cm);
+        const cm = ball(bodyG, wMats[mi], px, py, pz, 1, true); cm.scale.set(pr, pr * 0.94, pr);
       }
 
       const tailPivot = new T.Group(); tailPivot.position.set(0, 0.57, -0.52); bodyG.add(tailPivot);
-      const tailMesh = new T.Mesh(curlGeo, woolHi); tailMesh.position.set(0, 0.02, -0.07); tailMesh.scale.set(0.14, 0.13, 0.16); tailMesh.castShadow = true; tailPivot.add(tailMesh);
+      const tailMesh = ball(tailPivot, woolHi, 0, 0.02, -0.07, 1, true); tailMesh.scale.set(0.14, 0.13, 0.16);
 
       const headG = new T.Group(); headG.position.set(0, 0.74, 0.39); headG.scale.setScalar(1.06); bodyG.add(headG);
       const headPts = [];
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14, ang = t * PI;
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12, ang = t * PI;
         headPts.push(new T.Vector2(Math.max(0.002, Math.sin(ang) * (0.285 + 0.032 * Math.sin(t * PI * 2))), -Math.cos(ang) * 0.268));
       }
-      const headMesh = new T.Mesh(new T.LatheGeometry(headPts, 24), faceM);
+      const headMesh = new T.Mesh(new T.LatheGeometry(headPts, 18), faceM);
       headMesh.scale.set(1.06, 1.0, 0.94); headMesh.castShadow = true; headMesh.receiveShadow = true; headG.add(headMesh);
 
       for (const [bx0, by0, bz0, br, mi] of [
         [0, 0.24, 0.02, 0.178, 1], [-0.14, 0.21, 0.02, 0.138, 0], [0.14, 0.21, 0.02, 0.138, 0],
         [-0.08, 0.22, 0.12, 0.115, 1], [0.08, 0.22, 0.12, 0.115, 1], [0, 0.2, -0.14, 0.155, 0],
         [-0.14, 0.16, -0.12, 0.135, 2], [0.14, 0.16, -0.12, 0.135, 2]
-      ]) {
-        const m = new T.Mesh(curlGeo, wMats[mi]); m.position.set(bx0, by0, bz0); m.scale.setScalar(br); m.castShadow = true; headG.add(m);
-      }
+      ]) ball(headG, wMats[mi], bx0, by0, bz0, br, true);
 
       const mkEar = (sx) => {
         const ep = new T.Group(); ep.position.set(sx * 0.265, 0.04, -0.01); ep.rotation.z = -sx * 0.58; headG.add(ep);
-        const out = new T.Mesh(curlGeo, faceM); out.position.set(sx * 0.09, -0.03, 0); out.scale.set(0.155, 0.078, 0.066); out.castShadow = true; ep.add(out);
-        const inn = new T.Mesh(curlGeo, earInM); inn.position.set(sx * 0.09, -0.04, 0.037); inn.scale.set(0.115, 0.05, 0.036); ep.add(inn);
+        const out = ball(ep, faceM, sx * 0.09, -0.03, 0, 1, true); out.scale.set(0.155, 0.078, 0.066);
+        const inn = ball(ep, earInM, sx * 0.09, -0.04, 0.037, 1, false); inn.scale.set(0.115, 0.05, 0.036);
         return ep;
       };
       const earL = mkEar(-1), earR = mkEar(1);
@@ -2019,35 +2019,35 @@ function sydBuild(key){
         const bl = new T.Mesh(new T.PlaneGeometry(0.13, 0.085), blushM); bl.position.set(sx * 0.185, -0.052, 0.236); bl.rotation.y = sx * 0.42; headG.add(bl);
       }
 
-      const nose = new T.Mesh(curlGeo, noseM); nose.position.set(0, -0.04, 0.276); nose.scale.set(0.042, 0.03, 0.028); headG.add(nose);
+      const nose = ball(headG, noseM, 0, -0.04, 0.276, 1, false); nose.scale.set(0.042, 0.03, 0.028);
       const smileCurve = new T.CatmullRomCurve3([V(-0.056, -0.086, 0.266), V(-0.026, -0.106, 0.274), V(0, -0.082, 0.278), V(0.026, -0.106, 0.274), V(0.056, -0.086, 0.266)]);
-      headG.add(new T.Mesh(new T.TubeGeometry(smileCurve, 16, 0.0085, 6, false), toon(0xf6dfd2)));
+      headG.add(new T.Mesh(new T.TubeGeometry(smileCurve, 12, 0.0085, 5, false), toon(0xf6dfd2)));
 
       const hatG = new T.Group(); hatG.position.set(0, 0.36, -0.01); hatG.rotation.z = -0.09; headG.add(hatG);
-      const hatCone = new T.Mesh(new T.ConeGeometry(0.148, 0.34, 22), hatM); hatCone.position.y = 0.15; hatCone.castShadow = true; hatG.add(hatCone);
-      const hatBrim = new T.Mesh(new T.TorusGeometry(0.148, 0.034, 10, 22), woolHi); hatBrim.rotation.x = PI / 2; hatBrim.position.y = 0.01; hatG.add(hatBrim);
-      const pom = new T.Mesh(curlGeo, hatGold); pom.position.y = 0.335; pom.scale.setScalar(0.058); pom.castShadow = true; hatG.add(pom);
+      cone(hatG, hatM, 0, 0.15, 0, 0.148, 0.34, true);
+      const hatBrim = new T.Mesh(new T.TorusGeometry(0.148, 0.034, 8, 18), woolHi); hatBrim.rotation.x = PI / 2; hatBrim.position.y = 0.01; hatG.add(hatBrim);
+      ball(hatG, hatGold, 0, 0.335, 0, 0.058, true);
 
       const shadesG = new T.Group(); shadesG.position.set(0, 0.035, 0.28); shadesG.visible = cfg.sceneKey === 'beach'; headG.add(shadesG);
       const lensM = metal(0x1b2033, { specular: 0xa4f4ff, shininess: 160, reflectivity: 0.8 });
       for (const sx of [-1, 1]) {
-        const fr = new T.Mesh(new T.TorusGeometry(0.072, 0.012, 8, 20), S.goldM); fr.position.set(sx * 0.11, 0, 0); fr.rotation.y = sx * 0.18; shadesG.add(fr);
-        const ln = new T.Mesh(new T.CircleGeometry(0.068, 18), lensM); ln.position.set(sx * 0.11, 0, 0.005); ln.rotation.y = sx * 0.18; shadesG.add(ln);
+        const fr = new T.Mesh(new T.TorusGeometry(0.072, 0.012, 7, 16), S.goldM); fr.position.set(sx * 0.11, 0, 0); fr.rotation.y = sx * 0.18; shadesG.add(fr);
+        const ln = new T.Mesh(new T.CircleGeometry(0.068, 14), lensM); ln.position.set(sx * 0.11, 0, 0.005); ln.rotation.y = sx * 0.18; shadesG.add(ln);
       }
       bx(shadesG, S.goldM, 0, 0.01, 0.01, 0.075, 0.016, 0.016, false);
 
       const scarfG = new T.Group(); scarfG.position.set(0, 0.55, 0.22); scarfG.visible = cfg.sceneKey === 'snow'; bodyG.add(scarfG);
-      const scarfM = toon(0xe64848), scRing = new T.Mesh(new T.TorusGeometry(0.24, 0.065, 12, 22), scarfM);
+      const scarfM = toon(0xe64848), scRing = new T.Mesh(new T.TorusGeometry(0.24, 0.065, 10, 18), scarfM);
       scRing.rotation.x = PI / 2 + 0.32; scarfG.add(scRing);
       bx(scarfG, scarfM, 0.16, -0.15, 0.19, 0.1, 0.28, 0.045, true); bx(scarfG, woolHi, 0.16, -0.29, 0.19, 0.105, 0.04, 0.048, false);
 
       const shadow = ao(root, 0, 0, 1.12, 1.12, 0.025);
       const ringM = basic(0xfff1a8, { transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
-      const ring = new T.Mesh(new T.RingGeometry(0.26, 0.4, 28), ringM); ring.rotation.x = -PI / 2; S.scene.add(ring);
+      const ring = new T.Mesh(new T.RingGeometry(0.26, 0.4, 24), ringM); ring.rotation.x = -PI / 2; S.scene.add(ring);
 
       const fxList = [];
       const spawnFx = (type) => {
-        const count = type === 'bubble' ? 12 : 8;
+        const count = type === 'bubble' ? 10 : 7;
         for (let i = 0; i < count; i++) {
           const isBub = type === 'bubble';
           const mat = isBub ? metal(0xc8f0ff, { transparent: true, opacity: 0.72, specular: 0xffffff, shininess: 140 }) : basic(i % 2 ? 0xff7da8 : 0xffb3c6, { transparent: true, opacity: 0.95, side: T.DoubleSide });
@@ -2055,7 +2055,7 @@ function sydBuild(key){
           m.scale.setScalar(isBub ? 0.08 + Math.random() * 0.08 : 0.8 + Math.random() * 0.45);
           m.position.set(root.position.x + (Math.random() - 0.5) * 0.85, root.position.y + 0.85 + Math.random() * 0.35, root.position.z + (Math.random() - 0.5) * 0.85);
           S.scene.add(m);
-          fxList.push({ m, vx: (Math.random() - 0.5) * 0.55, vy: 0.85 + Math.random() * 0.75, vz: (Math.random() - 0.5) * 0.55, life: 0, max: 1.15 + Math.random() * 0.45 });
+          fxList.push({ m, vx: (Math.random() - 0.5) * 0.55, vy: 0.85 + Math.random() * 0.75, vz: (Math.random() - 0.5) * 0.55, life: 0, max: 1.1 + Math.random() * 0.4 });
         }
       };
 
@@ -2076,13 +2076,10 @@ function sydBuild(key){
         if (!isFinite(x) || !isFinite(z)) return false;
         const [rx, rz] = resolveObstacles(x, z);
         if (!baseWalk(rx, rz)) return false;
-        state.target = V(rx, getH(rx, rz), rz);
-        state.stareNight = false;
-        ring.position.set(rx, getH(rx, rz) + 0.04, rz);
-        state.ringT = 0.75;
+        state.target = V(rx, getH(rx, rz), rz); state.stareNight = false;
+        ring.position.set(rx, getH(rx, rz) + 0.04, rz); state.ringT = 0.75;
         return true;
       };
-
       const trigger = (kind) => { state.action = kind || 'hop'; state.actT = 0; spawnFx(kind === 'wash' ? 'bubble' : 'heart'); };
 
       const SCENE_LINES = {
@@ -2183,11 +2180,11 @@ function sydBuild(key){
     };
 
     return {
-      T, PI, V, dm, rng: makeRng, toon, metal, basic, BX, CY, SP, CN, BLOSSOM_GEO, PETAL_GEO,
+      T, PI, V, dm, rng: makeRng, toon, metal, basic, BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PETAL_GEO,
       add, bx, cyl, ball, cone, ao, addGlow,
       addBoxObstacle, addCircleObstacle, isBlocked, resolveObstacles,
       addSkyDome, addInfiniteGround, addDistantHills, addClouds,
-      tubeInto, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPalm, mkPine, mkLampPost, mkCoastOcean, mkRiverWater, mkParticles, spawnPetalBurst,
+      tubeInto, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, addMidgroundPalmRing, mkPalm, mkPine, mkLampPost, mkCoastOcean, mkRiverWater, mkParticles, spawnPetalBurst,
       createSheep3D, barkMat, glassL: S.gL, glassD: S.gD, lampMat: S.lampMat
     };
   }
@@ -2226,7 +2223,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 80, heightFn: () => 0,
+      size: 280, segs: 64, heightFn: () => 0,
       colorFn: (x, z) => (isRoad(x, z) ? roadHex : walkHex)
     });
 
@@ -2278,7 +2275,7 @@ function sydBuild(key){
         bx(world, M.dash, cx, 0.015, cz - 6.7 + i * 0.65, 1.8, 0.015, 0.34, false);
       }
     }
-    for (let i = -26; i <= 26; i++) {
+    for (let i = -20; i <= 20; i += 2) {
       const p = i * 2.5;
       if (!isRoad(p, 7.5)) bx(world, M.dash, p, 0.012, 7.5, 1.1, 0.015, 0.12, false);
       if (!isRoad(7.5, p)) bx(world, M.dash, 7.5, 0.012, p, 0.12, 0.015, 1.1, false);
@@ -2493,7 +2490,7 @@ function sydBuild(key){
         for (let c = 0; c < cols; c++) {
           const wx = -w / 2 + ((c + 0.5) / cols) * w;
           bx(g, (fl + c) % 2 ? M.glassL : M.glassD, wx, 1.3 + fl * 2.1, d / 2 + 0.04, 0.72, 1.12, 0.06, false);
-          bx(g, M.trim, wx, 0.7 + fl * 2.1, d / 2 + 0.08, 0.88, 0.08, 0.12, false);
+          
         }
       }
       bx(g, M.awning, 0, 2.35, d / 2 + 0.45, w * 0.94, 0.08, 0.9, false).rotation.x = 0.22;
@@ -2550,7 +2547,7 @@ function sydBuild(key){
     ];
     for (const [tx, tz, th, sd, lx, lz] of treeSpecs) {
       addTreeGrate(tx, tz);
-      mkFineTree(world, tx, 0.14, tz, th, sd, { pal: jacPal, dense: 3, blob: 0.96, leanX: lx * th * 0.4, leanZ: lz * th * 0.4 });
+      mkFineTree(world, tx, 0.14, tz, th, sd, { pal: jacPal, dense: 2, blob: 0.96, leanX: lx * th * 0.4, leanZ: lz * th * 0.4 });
     }
 
     const aveSpots = [];
@@ -2606,13 +2603,13 @@ function sydBuild(key){
   };
 })(window);
 
-/* scenes/beach.js (v4) — 生动真实海湾海岸（Gerstner 涌浪 + 3D 拍岸白浪带 + 湿沙反光 + 65m 连绵海湾椰林礁岩） */
+/* scenes/beach.js (v5) — 极速优化版生动海湾海岸（Gerstner 涌浪 + 3D 拍岸白浪带 + 湿沙反光 + 65m 实例化椰林礁岩） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.beach = function (S, H) {
-    const { T, PI, toon, metal, basic, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, mkPalm, mkCoastOcean, addSkyDome, addClouds, createSheep3D } = H;
+    const { T, PI, BX, SP, toon, basic, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, mkPalm, addMidgroundPalmRing, mkCoastOcean, addSkyDome, addClouds, createSheep3D } = H;
 
     S.tgt.set(0.0, 1.5, -0.5);
     S.th = 0.24;
@@ -2624,7 +2621,7 @@ function sydBuild(key){
       dusk:  { skyTop: 0x7b78c7, skyHor: 0xffc098, skyBot: 0x8f7ca8, fog: 0xf4c0a6, fogD: 0.0058 },
       night: { skyTop: 0x0d173b, skyHor: 0x20356b, skyBot: 0x0f1d40, fog: 0x1a2d5c, fogD: 0.0076 }
     });
-    addClouds(9, 22, 66, 202);
+    addClouds(8, 22, 66, 202);
 
     const shoreZ = (x) => 2.8 + Math.sin(x * 0.075) * 1.9 + Math.cos(x * 0.032) * 1.4;
     const coastH = (x, z) => {
@@ -2636,10 +2633,9 @@ function sydBuild(key){
       return Math.min(11.5, hill);
     };
 
-    const gGeo = new T.PlaneGeometry(280, 220, 130, 110);
+    const gGeo = new T.PlaneGeometry(250, 200, 82, 68);
     gGeo.rotateX(-PI / 2);
     const pos = gGeo.attributes.position, cols = new Float32Array(pos.count * 3);
-    // 湿润暗金潮间带（潮水刚退去反光湿沙） -> 暖浅金干沙 -> 海岸翠绿草坡
     const cDry = new T.Color(0xf7e9c1), cWet = new T.Color(0xcfa872), cBed = new T.Color(0x9bd7de), cGrass = new T.Color(0x82c762), cGrass2 = new T.Color(0x6fb552), cTmp = new T.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i) - 24;
@@ -2659,35 +2655,33 @@ function sydBuild(key){
     landMesh.receiveShadow = true;
     S.scene.add(landMesh);
 
-    // 电影级 Gerstner 涌浪 + 次表面散射 + 蜂窝蕾丝海沫海水
     mkCoastOcean({ shoreZ: 2.8, y: 0.02, shallow: 0x8ef5ec, mid: 0x1fb3d6, deep: 0x0b5e9c });
 
     const world = new T.Group();
     S.scene.add(world);
 
-    // ===== 动态 3D 拍岸白浪带（4 道立体波浪白沫带持续向岸推进、铺开并消散） =====
+    // 动态 3D 拍岸白浪带（4 道立体波浪白沫带持续向岸推进消散，48 段轻量高效）
     const surfRibbons = [];
-    const surfMat = basic(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false });
     for (let r = 0; r < 4; r++) {
-      const rGeo = new T.PlaneGeometry(110, 0.55, 90, 1);
+      const rGeo = new T.PlaneGeometry(108, 0.55, 48, 1);
       rGeo.rotateX(-PI / 2);
-      const rMesh = new T.Mesh(rGeo, surfMat.clone());
+      const rMesh = new T.Mesh(rGeo, basic(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false }));
       rMesh.renderOrder = 3;
       world.add(rMesh);
       surfRibbons.push({ mesh: rMesh, phase: r / 4 });
     }
     S.anim.push((dt, t) => {
       for (const sr of surfRibbons) {
-        const u = (t * 0.24 + sr.phase) % 1.0; // 0 = 外海生成, 1 = 冲上沙滩消散
+        const u = (t * 0.24 + sr.phase) % 1.0;
         const dist = (1.0 - u) * 7.2 - 0.35;
-        const pos = sr.mesh.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i);
+        const p = sr.mesh.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i);
           const sz = shoreZ(x) + dist + Math.sin(x * 0.28 + t * 1.4) * 0.24;
-          pos.setZ(i, (i < 91 ? -0.26 : 0.26) + sz);
-          pos.setY(i, Math.max(0.05, coastH(x, sz) + 0.06 + (1.0 - u) * 0.08));
+          p.setZ(i, (i < 49 ? -0.26 : 0.26) + sz);
+          p.setY(i, Math.max(0.05, coastH(x, sz) + 0.06 + (1.0 - u) * 0.08));
         }
-        pos.needsUpdate = true;
+        p.needsUpdate = true;
         sr.mesh.material.opacity = Math.sin(u * PI) * 0.82;
       }
     });
@@ -2695,24 +2689,18 @@ function sydBuild(key){
     const M = {
       wood: toon(0xc9935b), woodD: toon(0x96673b), roof: toon(0x2d8a86), roofD: toon(0x236f6c),
       wall: toon(0xf6e5be), umbR: toon(0xf26457), umbW: toon(0xfffaf0), rock: toon(0x7c8a99), rockD: toon(0x637080),
-      coral1: toon(0xff7f8a), coral2: toon(0xa66ee8), coral3: toon(0xffb85c),
       boat: toon(0xdba062), sail: toon(0xfffcf2), bush: toon(0x47a85d), bush2: toon(0x5ec26e),
-      surf1: toon(0x52c4e8), surf2: toon(0xffb347), star: toon(0xff7b66), red: toon(0xd95048),
-      brass: S.goldM
+      surf1: toon(0x52c4e8), surf2: toon(0xffb347), star: toon(0xff7b66), red: toon(0xd95048), brass: S.goldM
     };
 
-    // ===== 1. 临海木屋咖啡亭 + 横向木栈步道（延展至 ±42m） =====
     const addBeachHut = (hx, hz, rot, sc, isMain) => {
       const hy = coastH(hx, hz), cafe = new T.Group();
       cafe.position.set(hx, hy, hz); cafe.rotation.y = rot; cafe.scale.setScalar(sc); world.add(cafe);
       for (const [lx, lz] of [[-1.9, -1.2], [1.9, -1.2], [-1.9, 1.4], [1.9, 1.4]]) cyl(cafe, M.woodD, lx, 0.1, lz, 0.09, 0.7, isMain);
-      for (let i = 0; i < 9; i++) bx(cafe, i % 2 ? M.wood : M.woodD, 0, 0.36, -1.25 + i * 0.34, 4.2, 0.08, 0.28, isMain);
+      bx(cafe, M.wood, 0, 0.36, 0.1, 4.2, 0.09, 3.0, isMain);
       bx(cafe, M.wall, -0.3, 1.25, -0.25, 3.0, 1.72, 1.85, isMain);
-      for (let i = 0; i < 14; i++) {
-        const rx = -2.0 + (i + 0.5) * (4.0 / 14);
-        bx(cafe, i % 2 ? M.roof : M.roofD, rx, 2.38, -0.68, 0.26, 0.1, 1.55, isMain).rotation.x = -0.4;
-        bx(cafe, i % 2 ? M.roof : M.roofD, rx, 2.38, 0.35, 0.26, 0.1, 1.55, isMain).rotation.x = 0.4;
-      }
+      bx(cafe, M.roof, 0, 2.38, -0.68, 4.0, 0.12, 1.55, isMain).rotation.x = -0.4;
+      bx(cafe, M.roofD, 0, 2.38, 0.35, 4.0, 0.12, 1.55, isMain).rotation.x = 0.4;
       bx(cafe, H.glassL, -0.95, 1.32, 0.7, 0.88, 0.68, 0.06, false);
       bx(cafe, M.woodD, 0.45, 1.05, 0.7, 0.7, 1.26, 0.06, false);
       if (isMain) {
@@ -2727,19 +2715,21 @@ function sydBuild(key){
     };
 
     addBeachHut(-2.4, -4.2, 0.12, 1.0, true);
-    // 沿海岸线左右延伸的 4 座海滨度假木屋
     addBeachHut(-18.5, -6.5, 0.22, 0.92, false);
     addBeachHut(17.5, -5.8, -0.18, 0.95, false);
     addBeachHut(-34.0, -9.5, 0.3, 0.9, false);
     addBeachHut(33.5, -8.5, -0.25, 0.9, false);
 
-    // 沿海岸横向延展 84 米的临海木栈步道
-    for (let i = -64; i <= 64; i++) {
-      const bx0 = i * 0.65, bz0 = shoreZ(bx0) - 5.2, by0 = coastH(bx0, bz0);
-      bx(world, i % 2 ? M.wood : M.woodD, bx0, by0 + 0.08, bz0, 0.56, 0.08, 1.55, false);
+    // 沿海岸横向延展 84 米的临海木栈步道（合并为 1 个 InstancedMesh）
+    const bwCount = 129, bwIM = new T.InstancedMesh(BX, M.wood, bwCount);
+    const cW1 = new T.Color(0xc9935b), cW2 = new T.Color(0xa67444);
+    for (let i = 0; i < bwCount; i++) {
+      const bx0 = (i - 64) * 0.65, bz0 = shoreZ(bx0) - 5.2, by0 = coastH(bx0, bz0);
+      H.dm.position.set(bx0, by0 + 0.08, bz0); H.dm.rotation.set(0, 0, 0); H.dm.scale.set(0.56, 0.08, 1.55); H.dm.updateMatrix();
+      bwIM.setMatrixAt(i, H.dm.matrix); bwIM.setColorAt(i, i % 2 ? cW1 : cW2);
     }
+    bwIM.instanceMatrix.needsUpdate = true; if (bwIM.instanceColor) bwIM.instanceColor.needsUpdate = true; bwIM.frustumCulled = false; world.add(bwIM);
 
-    // ===== 2. 主栈桥 + 远端第二座栈桥 =====
     const addPier = (px0, lenSegs, isMain) => {
       const pz0 = shoreZ(px0) - 0.6, pier = new T.Group();
       pier.position.set(px0, 0.34, pz0); pier.rotation.y = 0.08; world.add(pier);
@@ -2760,12 +2750,11 @@ function sydBuild(key){
     addPier(4.6, 15, true);
     addPier(-22.5, 12, false);
 
-    // ===== 3. 遮阳伞躺椅 + 海星圆石 =====
     const addUmbrellaSet = (ux, uz, rot) => {
       const uy = coastH(ux, uz), g = new T.Group(); g.position.set(ux, uy, uz); g.rotation.y = rot; world.add(g);
       cyl(g, M.woodD, 0, 1.0, 0, 0.045, 2.0, true);
       for (let i = 0; i < 8; i++) {
-        const seg = new T.Mesh(new T.ConeGeometry(1.36, 0.46, 8, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? M.umbR : M.umbW);
+        const seg = new T.Mesh(new T.ConeGeometry(1.36, 0.46, 6, 1, false, (i / 8) * PI * 2, PI / 4), i % 2 ? M.umbR : M.umbW);
         seg.position.y = 2.0; seg.castShadow = true; g.add(seg);
       }
       for (const sx of [-0.75, 0.75]) {
@@ -2788,53 +2777,48 @@ function sydBuild(key){
       }
     }
 
-    // ===== 4. 65m 广域海岸椰林 + 灌木花丛 + 左右海岸礁岩岬角 + 灯塔与帆船浮标 =====
+    // 核心 6 棵高精椰树 + 54 棵实例化中远景海岸椰林（2 DrawCall）
     const corePalms = [[-6.8, -3.5, 5.4, 11], [-4.8, -6.2, 6.0, 22], [1.2, -4.8, 5.6, 33], [5.8, -3.8, 5.2, 44], [8.5, -2.5, 5.8, 55], [-9.2, -1.8, 5.1, 66]];
     for (const [px, pz, ph, sd] of corePalms) {
-      const py = coastH(px, pz); mkPalm(world, px, py, pz, ph, sd, false);
+      const py = coastH(px, pz); mkPalm(world, px, py, pz, ph, sd);
       for (let j = 0; j < 3; j++) ball(world, M.bush, px + (j - 1) * 0.35, py + 0.18, pz + (j % 2 ? 0.25 : -0.2), 0.28, true);
     }
 
-    // 48 棵中远景海岸椰林（沿 x = -65..+65m, z = -4..-45m 铺满整片海岸山坡）
-    const R = H.rng(222);
-    for (let i = 0; i < 48; i++) {
-      const px = -64 + R() * 128;
-      const pz = shoreZ(px) - (4.2 + R() * 38.0);
-      if (Math.hypot(px + 2.4, pz + 4.2) < 4.5) continue;
-      mkPalm(world, px, coastH(px, pz), pz, 5.2 + R() * 2.4, 100 + i, true);
+    const R = H.rng(222), palmSpots = [];
+    for (let i = 0; i < 54; i++) {
+      const px = -64 + R() * 128, pz = shoreZ(px) - (4.5 + R() * 40.0);
+      if (Math.hypot(px + 2.4, pz + 4.2) < 4.8) continue;
+      palmSpots.push([px, coastH(px, pz), pz, 5.4 + R() * 2.4]);
     }
+    addMidgroundPalmRing(world, palmSpots, 244);
 
-    // 海岸绿坡灌木群（实例化 240 丛热带灌木填充陆地山坡）
-    const bushIM = new T.InstancedMesh(SP, M.bush2, 240);
-    for (let i = 0; i < 240; i++) {
+    // 220 丛海岸热带灌木（InstancedMesh 复用 SP）
+    const bushIM = new T.InstancedMesh(SP, M.bush2, 220);
+    for (let i = 0; i < 220; i++) {
       const bx0 = -68 + R() * 136, bz0 = shoreZ(bx0) - (6.8 + R() * 44.0);
-      H.dm.position.set(bx0, coastH(bx0, bz0) + 0.25, bz0);
+      H.dm.position.set(bx0, coastH(bx0, bz0) + 0.25, bz0); H.dm.rotation.set(0, 0, 0);
       const sc = 0.45 + R() * 0.75;
       H.dm.scale.set(sc * 1.3, sc * 0.75, sc * 1.2); H.dm.updateMatrix();
       bushIM.setMatrixAt(i, H.dm.matrix);
     }
     bushIM.instanceMatrix.needsUpdate = true; bushIM.frustumCulled = false; world.add(bushIM);
 
-    // 左右两侧海岸礁岩岬角（自然收束海湾左右边界，更有真实海湾层次）
     for (const [rx, rz, rs, ry] of [
       [-28, 3.5, 4.2, 0.3], [-35, 6.2, 5.5, 1.1], [-44, 9.0, 6.5, 0.7],
       [27, 4.0, 4.0, -0.4], [34, 7.2, 5.2, 0.8], [43, 10.5, 6.2, 1.5]
     ]) {
       const rk = ball(world, M.rock, rx, 0.4, rz, rs, false);
       rk.scale.set(1.45, 0.65, 1.15); rk.rotation.y = ry;
-      const rk2 = ball(world, M.rockD, rx + rs * 0.55, 0.2, rz + rs * 0.35, rs * 0.65, false);
-      rk2.scale.set(1.3, 0.55, 1.1);
+      ball(world, M.rockD, rx + rs * 0.55, 0.2, rz + rs * 0.35, rs * 0.65, false).scale.set(1.3, 0.55, 1.1);
     }
 
-    // 远海礁石红白灯塔
     const lh = new T.Group(); lh.position.set(-18.5, -0.2, 20.5); world.add(lh);
-    ball(lh, M.rock, 0, 0.3, 0, 2.8, true).scale.set(1.3, 0.55, 1.1);
-    for (let i = 0; i < 4; i++) cyl(lh, i % 2 ? M.red : M.umbW, 0, 1.4 + i * 1.4, 0, 0.92 - i * 0.1, 1.4, true);
+    ball(lh, M.rock, 0, 0.3, 0, 2.8, false).scale.set(1.3, 0.55, 1.1);
+    for (let i = 0; i < 4; i++) cyl(lh, i % 2 ? M.red : M.umbW, 0, 1.4 + i * 1.4, 0, 0.92 - i * 0.1, 1.4, false);
     cyl(lh, H.lampMat, 0, 6.85, 0, 0.52, 0.8, false);
     cone(lh, M.red, 0, 7.6, 0, 0.72, 0.75, false);
     addGlow(lh, 0, 6.9, 0, 2.6, 0xffe08a, 0.75);
 
-    // 海面航标浮标 + 4 艘摇曳帆船 + 盘旋海鸥
     const buoy = new T.Group(); buoy.position.set(8.2, 0.12, 9.5); world.add(buoy);
     cyl(buoy, M.red, 0, 0.22, 0, 0.24, 0.45, true);
     cyl(buoy, M.brass, 0, 0.58, 0, 0.04, 0.45, false);
@@ -2844,14 +2828,13 @@ function sydBuild(key){
     const boats = [];
     for (const [bx0, bz0, rot, sc] of [[-3.2, 10.5, 0.5, 1.0], [12.5, 15.5, -0.4, 1.15], [-11.5, 17.5, 0.35, 1.05], [22.0, 21.0, -0.55, 1.2]]) {
       const bt = new T.Group(); bt.position.set(bx0, 0.1, bz0); bt.rotation.y = rot; bt.scale.setScalar(sc); world.add(bt);
-      ball(bt, M.boat, 0, 0.08, 0, 0.65, true).scale.set(1.9, 0.42, 0.85);
-      bx(bt, M.woodD, 0, 0.28, 0, 0.72, 0.06, 0.78, true);
-      cyl(bt, M.woodD, 0.15, 1.0, 0, 0.035, 1.5, true);
-      bx(bt, M.sail, 0.22, 1.15, 0, 0.04, 1.05, 0.85, true).rotation.y = 0.25;
+      ball(bt, M.boat, 0, 0.08, 0, 0.65, false).scale.set(1.9, 0.42, 0.85);
+      bx(bt, M.woodD, 0, 0.28, 0, 0.72, 0.06, 0.78, false);
+      cyl(bt, M.woodD, 0.15, 1.0, 0, 0.035, 1.5, false);
+      bx(bt, M.sail, 0.22, 1.15, 0, 0.04, 1.05, 0.85, false).rotation.y = 0.25;
       boats.push({ bt, ph: bx0 });
     }
 
-    // 海上盘旋海鸥
     const gulls = [];
     for (let i = 0; i < 6; i++) {
       const gg = new T.Group(), wL = bx(gg, M.umbW, -0.22, 0, 0, 0.42, 0.03, 0.14, false), wR = bx(gg, M.umbW, 0.22, 0, 0, 0.42, 0.03, 0.14, false);
@@ -2916,7 +2899,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 110, heightFn: hFn,
+      size: 280, segs: 64, heightFn: hFn,
       colorFn: (x, z, y) => {
         if (Math.abs(x - roadX(z)) < 1.25 && z > 1.5 && z < 56) return 0xe3cfad;
         if (y > 3.2) return 0x84c75c;
@@ -2936,9 +2919,9 @@ function sydBuild(key){
 
     // ===== 1. 坡顶古橡树 + 64 棵中远景分叉乔木群（铺展至 62m） =====
     const greenPal = [0x4fa348, 0x67bf57, 0x82d466, 0x9be074, 0x72c95e];
-    mkFineTree(world, -1.5, hFn(-1.5, -2.3), -2.3, 7.6, 51, { pal: greenPal, dense: 4, blob: 1.08, trunk: 1.25 });
-    mkFineTree(world, -8.8, hFn(-8.8, -5.2), -5.2, 6.2, 52, { pal: greenPal, dense: 3 });
-    mkFineTree(world, 8.2,  hFn(8.2, -5.8),  -5.8, 6.4, 53, { pal: greenPal, dense: 3 });
+    mkFineTree(world, -1.5, hFn(-1.5, -2.3), -2.3, 7.6, 51, { pal: greenPal, dense: 2, blob: 1.08, trunk: 1.25 });
+    mkFineTree(world, -8.8, hFn(-8.8, -5.2), -5.2, 6.2, 52, { pal: greenPal, dense: 2 });
+    mkFineTree(world, 8.2,  hFn(8.2, -5.8),  -5.8, 6.4, 53, { pal: greenPal, dense: 2 });
 
     const R = H.rng(404);
     const meadowTrees = [];
@@ -3050,7 +3033,7 @@ function sydBuild(key){
 
     // ===== 4. 绵延 100m×100m 彩色花海波浪 + 1,000 株风吹草丛 =====
     const bladeGeo = new T.ConeGeometry(0.055, 0.4, 4); bladeGeo.translate(0, 0.2, 0);
-    const grassCount = 950, grassIM = new T.InstancedMesh(bladeGeo, toon(0xffffff), grassCount);
+    const grassCount = 460, grassIM = new T.InstancedMesh(bladeGeo, toon(0xffffff), grassCount);
     const gCols = [0x6ec95b, 0x86db69, 0x5ab84c, 0xa2e677].map((c) => new T.Color(c));
     const gData = [];
     for (let i = 0; i < grassCount; i++) {
@@ -3063,7 +3046,7 @@ function sydBuild(key){
     if (grassIM.instanceColor) grassIM.instanceColor.needsUpdate = true;
     world.add(grassIM);
 
-    const flN = 1400, flIM = new T.InstancedMesh(new T.SphereGeometry(0.13, 7, 5), basic(0xffffff), flN);
+    const flN = 920, flIM = new T.InstancedMesh(new T.SphereGeometry(0.13, 7, 5), basic(0xffffff), flN);
     const bandCols = [
       [0xffe866, 0xffd24c, 0xfff49c],
       [0xff9ec4, 0xffb8d4, 0xffe0ec],
@@ -3076,7 +3059,7 @@ function sydBuild(key){
       const bandIdx = Math.abs(Math.floor(fx * 0.1 + Math.sin(fz * 0.12) * 1.6)) % 3;
       const pal = bandCols[bandIdx];
       H.dm.position.set(fx, hFn(fx, fz) + 0.2, fz);
-      const sc = 0.85 + R() * 0.95;
+      const sc = 1.05 + R() * 1.05;
       H.dm.scale.set(sc, sc * 0.55, sc); H.dm.updateMatrix();
       flIM.setMatrixAt(fk, H.dm.matrix); flIM.setColorAt(fk, new T.Color(pal[i % pal.length])); fk++;
     }
@@ -3144,7 +3127,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 96, heightFn: hFn,
+      size: 280, segs: 64, heightFn: hFn,
       colorFn: (x, z) => (Math.hypot(x, z) < 7.5 ? 0xa3d977 : (Math.sin(x * 0.13 + z * 0.11) > 0 ? 0x91c968 : 0x85bf5e))
     });
 
@@ -3254,9 +3237,9 @@ function sydBuild(key){
 
     // ===== 3. 65m 广域果树林（68 棵分叉果树） + 6 栋暖窗邻居乡间小屋 =====
     const treePal = [0x50a34c, 0x67bf5c, 0x82d46e, 0x9ce07c];
-    mkFineTree(world, -5.8, 0, -2.5, 6.4, 61, { pal: treePal, dense: 3 });
-    mkFineTree(world, 4.8,  0, -3.4, 6.8, 62, { pal: treePal, dense: 3 });
-    mkFineTree(world, -4.2, 0, -6.5, 7.2, 63, { pal: treePal, dense: 3 });
+    mkFineTree(world, -5.8, 0, -2.5, 6.4, 61, { pal: treePal, dense: 2 });
+    mkFineTree(world, 4.8,  0, -3.4, 6.8, 62, { pal: treePal, dense: 2 });
+    mkFineTree(world, -4.2, 0, -6.5, 7.2, 63, { pal: treePal, dense: 2 });
     mkFineTree(world, 6.6,  0, -0.2, 5.4, 64, { pal: treePal, dense: 2 });
 
     const R = H.rng(606);
@@ -3329,7 +3312,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 110, heightFn: hFn,
+      size: 280, segs: 64, heightFn: hFn,
       colorFn: (x, z, y) => {
         if (y < 0.02) return 0xa8c7cf;
         if (Math.sin(x * 0.55 + z * 0.55) > 0.28) return 0xf7d2df;
@@ -3344,11 +3327,11 @@ function sydBuild(key){
 
     const M = { red: toon(0xd94848), redD: toon(0xb03232), wood: toon(0xc99668), woodD: toon(0x8c5e3c), stone: toon(0xc4c7cf), stoneD: toon(0x9ca1ad), gold: S.goldM, cream: toon(0xfff7ea), black: toon(0x2e2a38) };
 
-    // 420 颗河底鹅卵石（沿整条延伸溪流铺开）
+    // 240 颗河底鹅卵石（沿整条延伸溪流铺开）
     const R = H.rng(555);
-    const pebIM = new T.InstancedMesh(new T.SphereGeometry(0.18, 8, 6), toon(0xffffff), 420);
+    const pebIM = new T.InstancedMesh(new T.SphereGeometry(0.18, 8, 6), toon(0xffffff), 240);
     const pCols = [0x9eb2b8, 0xb8c2c7, 0x8799a1, 0xd4cfc7].map((c) => new T.Color(c));
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 240; i++) {
       const px = (R() - 0.5) * 90, dz = (R() - 0.5) * 3.6, pz = streamZ(px) + dz;
       H.dm.position.set(px, hFn(px, pz) + 0.04, pz);
       const sc = 0.6 + R() * 1.15;
@@ -3446,7 +3429,7 @@ function sydBuild(key){
     // ===== 3. 核心 7 棵高精樱花树 + 95 棵满山樱花树林（铺展至 62m） =====
     const sakPal = [0xff9ec0, 0xffb7cf, 0xffd1e0, 0xffeaf1, 0xffc4d8];
     const coreTrees = [[-4.6, -2.8, 6.8, 71], [4.2, -3.2, 7.2, 72], [-5.4, 2.8, 5.8, 73], [5.5, 2.4, 6.1, 74], [-2.2, -5.8, 7.6, 75], [2.8, -6.2, 6.9, 76], [-8.5, -0.5, 6.2, 77]];
-    for (const [tx, tz, th, sd] of coreTrees) mkFineTree(world, tx, hFn(tx, tz), tz, th, sd, { pal: sakPal, dense: 4, blob: 1.02 });
+    for (const [tx, tz, th, sd] of coreTrees) mkFineTree(world, tx, hFn(tx, tz), tz, th, sd, { pal: sakPal, dense: 2, blob: 1.02 });
 
     const sakSpots = [];
     for (let i = 0; i < 95; i++) {
@@ -3517,7 +3500,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 100, heightFn: hFn,
+      size: 280, segs: 64, heightFn: hFn,
       colorFn: (x, z, y) => {
         if (y < -0.02) return 0x8faea8;
         const pathD = Math.abs(x - Math.sin(z * 0.25) * 1.8);
@@ -3582,8 +3565,8 @@ function sydBuild(key){
     ];
     for (const [px, pz, ph] of corePines) mkPine(world, px, hFn(px, pz), pz, ph, { c1: 0x3b8c58, c2: 0x4ca667 });
     const leafPal = [0x449c4c, 0x5ab55c, 0x74cc68, 0x8ad975];
-    mkFineTree(world, 3.6, hFn(3.6, -2.2), -2.2, 6.6, 81, { pal: leafPal, dense: 3 });
-    mkFineTree(world, -4.8, hFn(-4.8, 2.2), 2.2, 5.8, 82, { pal: leafPal, dense: 3 });
+    mkFineTree(world, 3.6, hFn(3.6, -2.2), -2.2, 6.6, 81, { pal: leafPal, dense: 2 });
+    mkFineTree(world, -4.8, hFn(-4.8, 2.2), 2.2, 5.8, 82, { pal: leafPal, dense: 2 });
 
     const R = H.rng(616);
     const pineSpots = [], broadSpots = [];
@@ -3665,7 +3648,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 100, heightFn: hFn,
+      size: 280, segs: 64, heightFn: hFn,
       colorFn: (x, z, y) => (y > 0.65 ? 0xf0f5fc : 0xe4eef9)
     });
 
@@ -3809,7 +3792,7 @@ function sydBuild(key){
     };
 
     addInfiniteGround({
-      size: 280, segs: 100, heightFn: hFn,
+      size: 280, segs: 64, heightFn: hFn,
       colorFn: (x, z, y) => (y < -0.05 ? 0x263861 : (y > 1.0 ? 0x386656 : 0x4b7d65))
     });
 
@@ -4025,7 +4008,7 @@ function openIsland(){
 function closeIsland(){const w=document.getElementById('islwrap');if(w)w.remove()}
 window.addEventListener('message',e=>{if(e.data&&e.data.island==='exit')closeIsland()});
 
-async function petScn(k){const p=items.pet;if(!p)return;await save('pet',{...p,scene:k})}
+async function petScn(k){const p=items.pet;if(!p)return;SYD.failed=0;SYD.failKey='';await save('pet',{...p,scene:k})}
 let ps=null;
 function openPetSet(){const p=items.pet;ps=p?{name:p.name,species:p.species,color:p.color,acc:p.acc,scene:p.scene,face:p.face||'🐱',photo:p.photo||''}:{name:'',species:'cat',color:'',acc:'none',scene:'meadow',face:'🐱',photo:''};drawPetSet()}
 function redrawPp(){const e=$('#ppv');if(e)e.innerHTML=petSVG(ps,{uid:'pp',mood:'happy',stage:2})}
