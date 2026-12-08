@@ -48,7 +48,7 @@
     const koiCols = [0xff5238, 0xfff8f0, 0xffa828, 0xff6b52];
     for (let i = 0; i < 8; i++) {
       const kg = new T.Group(), km = toon(koiCols[i % koiCols.length], { rim: true });
-      ball(kg, km, 0, 0, 0, 0.09, false).scale.set(2.3, 0.72, 0.85);
+      ball(kg, km, 0, 0, 0, 1, false).scale.set(0.20, 0.065, 0.075);
       const tail = cone(kg, km, -0.24, 0, 0, 0.065, 0.16, false); tail.rotation.z = -PI / 2;
       if (i % 2 === 0) ball(kg, basic(0xffffff), 0.04, 0.03, 0, 0.055, false);
       world.add(kg);
@@ -69,7 +69,7 @@
     // 溪中石块 + 入水波纹圈
     for (const [rx, lane] of [[-5.2, 0.65], [3.8, -0.75], [7.5, 0.45], [-9.2, -0.55]]) {
       const rz = streamZ(rx) + lane;
-      ball(world, M.stoneD, rx, -0.14, rz, 0.36, true).scale.set(1.3, 0.62, 1.0);
+      ball(world, M.stoneD, rx, -0.14, rz, 1, true).scale.set(0.46, 0.22, 0.36);
       addWaterRing(world, rx, -0.08, rz, 0.68);
     }
 

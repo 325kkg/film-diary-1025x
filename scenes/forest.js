@@ -114,8 +114,8 @@
     for (const [rx, rz, rs] of [[3.5, 2.4, 0.55], [-3.8, 1.0, 0.62], [4.2, 0.4, 0.48], [-9.5, 6.2, 0.85], [10.5, -4.5, 0.95]]) {
       const ry = hFn(rx, rz);
       ao(world, rx, rz, rs * 2.6, rs * 2.2, ry + 0.025);
-      ball(world, M.rock, rx, ry + rs * 0.38, rz, rs, true).scale.set(1.25, 0.75, 1.05);
-      ball(world, M.moss, rx, ry + rs * 0.72, rz, rs * 0.55, false).scale.set(1.1, 0.35, 0.9);
+      ball(world, M.rock, rx, ry + rs * 0.38, rz, 1, true).scale.set(rs * 1.25, rs * 0.75, rs * 1.05);
+      ball(world, M.moss, rx, ry + rs * 0.72, rz, 1, false).scale.set(rs * 0.60, rs * 0.20, rs * 0.50);
       if (Math.hypot(rx, rz) < 8) addCircleObstacle(rx, rz, rs, 0.25);
     }
     cyl(world, M.woodD, 2.2, hFn(2.2, 2.9) + 0.28, 2.9, 0.42, 0.56, true);

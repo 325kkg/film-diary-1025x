@@ -1,5 +1,5 @@
 /* ============================================================================
-   scenes/shared.js (v8) — 动漫电影级公共美术库
+   scenes/shared.js (v9) — 动漫电影级公共美术库
    v8 核心升级：
    1. 树叶回退原版 5 瓣星状细叶簇（mkBlossomGeo）+ 暗色内衬体积 + 2.2× 茂盛密度 + 5-6 主枝；松树/棕榈保留精模
    2. 玻璃海物理水深透明度衰减（0-6m 极清透、6-16m 翡翠绿、16m+ 深海蓝）+ 收薄细腻蕾丝白浪
@@ -72,13 +72,6 @@
         { ox: 0.32, oy: -0.1, oz: 0.22, rx: 0.75, rz: -0.4, s: 0.70 },
         { ox: -0.3, oy: -0.12, oz: -0.22, rx: -0.75, rz: 0.45, s: 0.68 }
       ], 3);
-
-      // 树冠暗色内衬体积几何体（填补枝杈中心空洞，让外层细叶簇更饱满茂盛）
-      C.INNER_CORE_GEO = (() => {
-        const g = new T.IcosahedronGeometry(0.62, 1);
-        g.scale(1.12, 0.78, 1.12);
-        return g;
-      })();
 
       // 锯齿枝杈精模松树层（保留 v7 精模）
       C.PINE_TIER_GEO = (() => {
@@ -250,11 +243,11 @@
       C.AO_GEO = new T.PlaneGeometry(1, 1); C.AO_GEO.rotateX(-PI / 2);
       C.FOOT_GEO = new T.CircleGeometry(0.11, 10); C.FOOT_GEO.rotateX(-PI / 2);
 
-      C.keepGeo = new Set([C.BX, C.CY, C.SP, C.CN, C.BLOSSOM_GEO, C.MID_BLOSSOM_GEO, C.INNER_CORE_GEO, C.PINE_TIER_GEO, C.FLOWER_GEO, C.ROOF_PRISM_GEO, C.PETAL_GEO, C.AO_GEO, C.FOOT_GEO]);
+      C.keepGeo = new Set([C.BX, C.CY, C.SP, C.CN, C.BLOSSOM_GEO, C.MID_BLOSSOM_GEO, C.PINE_TIER_GEO, C.FLOWER_GEO, C.ROOF_PRISM_GEO, C.PETAL_GEO, C.AO_GEO, C.FOOT_GEO]);
       C.keepTex = new Set([C.plasterTex, C.woodTex, C.roofTex, C.woolTex, C.aoTex, C.glowTex, C.zzzTex, C.hatTex, C.blushTex, E.gt, E.envT]);
     }
 
-    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, INNER_CORE_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, AO_GEO, FOOT_GEO, plasterTex, woodTex, roofTex, woolTex, aoTex, glowTex, zzzTex, hatTex, blushTex } = E.cache;
+    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, AO_GEO, FOOT_GEO, plasterTex, woodTex, roofTex, woolTex, aoTex, glowTex, zzzTex, hatTex, blushTex } = E.cache;
     const tex = { plaster: plasterTex, wood: woodTex, roof: roofTex, wool: woolTex };
 
     // ===== 三渲二核心着色：冷暖色偏阴影（蓝紫暗面） + 菲涅尔边缘光 + 世界空间防拉伸纹理 =====
@@ -712,13 +705,13 @@
 
     const barkMat = toon(0x4a3228, { map: woodTex, worldTex: 0.7 });
 
-    // ===== 分支 1（1A + 2A）：原版 5 瓣细叶簇 + 暗色内衬体积 + 2.2× 茂盛密度 + 5–6 根主枝 =====
+    // ===== 纯 5 瓣精细花叶簇茂盛树冠（零大圆球填充，靠 5-6 主枝 + 内深外浅双层细叶自然饱满） =====
     const mkFineTree = (par, x, y, z, Ht, seed, o) => {
       o = o || {};
-      const R0 = makeRng(seed), A = { P: [], N: [], I: [], vc: 0 }, FL = [], CORES = [];
+      const R0 = makeRng(seed), A = { P: [], N: [], I: [], vc: 0 }, FL = [];
       const palHex = o.pal || [0x6f57c9, 0x8d74e6, 0xa892f5, 0xc3b4fc, 0x7c64d8];
       const pal = palHex.map((c) => new T.Color(c)), np = pal.length;
-      const deepCol = pal[0].clone().multiplyScalar(0.84);
+      const deepPal = pal[0].clone().multiplyScalar(0.82);
       const tk = o.trunk || 1.0, bs = o.blob || 1.08;
       const leanX = o.leanX !== undefined ? o.leanX : (R0() - 0.5) * Ht * 0.16;
       const leanZ = o.leanZ !== undefined ? o.leanZ : (R0() - 0.5) * Ht * 0.16;
@@ -735,44 +728,43 @@
         tubeInto(A, [trunk.getPoint(0.1), V(Math.cos(ra) * Ht * 0.05, Ht * 0.02, Math.sin(ra) * Ht * 0.05), V(Math.cos(ra) * Ht * 0.09, -0.08, Math.sin(ra) * Ht * 0.09)], Ht * 0.022 * tk, Ht * 0.008 * tk, 3, 4);
       }
 
-      const addCluster = (p, count, spread, outer) => {
+      const addCluster = (p, count, spread, outer, sizeMul) => {
+        const sm = sizeMul || 1.0;
         for (let i = 0; i < count; i++) {
-          const droop = -R0() * spread * 0.34;
-          const ci = outer ? Math.min(np - 1, Math.floor(1 + R0() * (np - 1))) : Math.floor(R0() * Math.max(2, np - 1));
-          const sz = (0.36 + R0() * 0.28) * (Ht / 6.2) * bs;
-          FL.push([p.x + (R0() - 0.5) * spread, p.y + (R0() - 0.32) * spread * 0.58 + droop, p.z + (R0() - 0.5) * spread, sz, ci]);
+          const droop = -R0() * spread * 0.32;
+          const ci = outer ? Math.min(np - 1, Math.floor(1 + R0() * (np - 1))) : (R0() < 0.45 ? -1 : Math.floor(R0() * Math.max(2, np - 1)));
+          const sz = (0.36 + R0() * 0.27) * (Ht / 6.2) * bs * sm;
+          FL.push([p.x + (R0() - 0.5) * spread, p.y + (R0() - 0.34) * spread * 0.58 + droop, p.z + (R0() - 0.5) * spread, sz, ci]);
         }
       };
 
-      // 树冠顶心内衬 + 细叶封顶
-      const crownTop = trunk.getPoint(0.96);
-      CORES.push([crownTop.x, crownTop.y + Ht * 0.12, crownTop.z, Ht * 0.17 * bs]);
-      addCluster(V(crownTop.x, crownTop.y + Ht * 0.18, crownTop.z), 10, Ht * 0.24, true);
+      // 树冠顶心茂盛细叶封顶（无球体，纯分层细叶簇）
+      const crownTop = trunk.getPoint(0.95);
+      addCluster(V(crownTop.x, crownTop.y + Ht * 0.10, crownTop.z), 12, Ht * 0.26, false, 1.12);
+      addCluster(V(crownTop.x, crownTop.y + Ht * 0.19, crownTop.z), 12, Ht * 0.28, true, 1.02);
 
-      // 5–6 根主枝 + 2.2× 细叶簇
+      // 5–6 根主枝 + 丰富的二级/三级细枝与双层细叶簇
       const nl = o.limbs || (Ht > 6.4 ? 6 : 5), dn = o.dense || 2;
       for (let i = 0; i < nl; i++) {
         const p0 = trunk.getPoint(Math.min(0.95, 0.50 + (i / nl) * 0.38));
         const ang = (i / nl) * PI * 2 + (R0() - 0.5) * 0.42 + (o.angOff || 0);
         const dx = Math.cos(ang), dz = Math.sin(ang), out = Ht * (0.35 + R0() * 0.15), rise = Ht * (0.21 + R0() * 0.12);
         const lb = tubeInto(A, [p0, V(p0.x + dx * out * 0.36, p0.y + rise * 0.46, p0.z + dz * out * 0.36), V(p0.x + dx * out, p0.y + rise, p0.z + dz * out)], Ht * 0.018 * tk, Ht * 0.007 * tk, 5, 5);
-        const lpMid = lb.getPoint(0.82);
-        CORES.push([lpMid.x, lpMid.y + Ht * 0.04, lpMid.z, Ht * 0.135 * bs]);
+        addCluster(lb.getPoint(0.68), 5, Ht * 0.18, false, 1.1);
         for (let j = 0; j < 2; j++) {
           const so = lb.getPoint(0.42 + j * 0.46);
           const sa = ang + (j ? 0.66 : -0.66) + (R0() - 0.5) * 0.38, sl = Ht * (0.19 + R0() * 0.1);
           const sb = tubeInto(A, [so, V(so.x + Math.cos(sa) * sl * 0.5, so.y + sl * 0.42, so.z + Math.sin(sa) * sl * 0.5), V(so.x + Math.cos(sa) * sl, so.y + sl * (0.44 + R0() * 0.28), so.z + Math.sin(sa) * sl)], Ht * 0.008 * tk, Ht * 0.003 * tk, 4, 4);
-          const spTip = sb.getPoint(0.88);
-          CORES.push([spTip.x, spTip.y, spTip.z, Ht * 0.105 * bs]);
+          addCluster(sb.getPoint(0.62), 4, Ht * 0.15, false, 1.08);
           for (let q = 0; q < dn; q++) {
             const to = sb.getPoint(0.45 + R0() * 0.5), ta = sa + (R0() - 0.5) * 2.0, tl = Ht * (0.11 + R0() * 0.07);
             const tb = tubeInto(A, [to, V(to.x + Math.cos(ta) * tl, to.y + tl * (0.2 + R0() * 0.3), to.z + Math.sin(ta) * tl)], Ht * 0.0035 * tk, Ht * 0.0014 * tk, 2, 3);
-            addCluster(tb.getPoint(0.55), 3, Ht * 0.12, false);
-            addCluster(tb.getPoint(1.0), 5, Ht * 0.14, true);
+            addCluster(tb.getPoint(0.55), 3, Ht * 0.13, false, 1.04);
+            addCluster(tb.getPoint(1.0), 5, Ht * 0.14, true, 0.98);
           }
-          addCluster(sb.getPoint(1.0), 4, Ht * 0.12, true);
+          addCluster(sb.getPoint(1.0), 5, Ht * 0.14, true, 1.02);
         }
-        addCluster(lb.getPoint(1.0), 4, Ht * 0.13, true);
+        addCluster(lb.getPoint(1.0), 5, Ht * 0.14, true, 1.0);
       }
 
       const g = new T.Group(); g.position.set(x, y, z); par.add(g);
@@ -782,23 +774,12 @@
       bg.setIndex(A.I);
       const bm = new T.Mesh(bg, o.bark || barkMat); bm.castShadow = true; bm.receiveShadow = true; g.add(bm);
 
-      // 内部暗色体积内衬（消除树冠空洞感，同时保持外轮廓为原版细碎星叶）
-      const coreIM = new T.InstancedMesh(INNER_CORE_GEO, toon(deepCol), CORES.length);
-      coreIM.castShadow = true; coreIM.receiveShadow = true; coreIM.frustumCulled = false;
-      CORES.forEach((c, i) => {
-        dm.position.set(c[0], c[1], c[2]); dm.rotation.set(R0() * 3, R0() * 6, R0() * 3);
-        dm.scale.set(c[3], c[3], c[3]); dm.updateMatrix();
-        coreIM.setMatrixAt(i, dm.matrix);
-      });
-      coreIM.instanceMatrix.needsUpdate = true;
-      g.add(coreIM);
-
       const im = new T.InstancedMesh(BLOSSOM_GEO, o.mat || toon(0xffffff, { side: T.DoubleSide, rim: true }), FL.length);
       im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
       FL.forEach((f, i) => {
         dm.position.set(f[0], f[1], f[2]); dm.rotation.set(R0() * 6.28, R0() * 6.28, R0() * 6.28);
         dm.scale.set(f[3], f[3], f[3]); dm.updateMatrix();
-        im.setMatrixAt(i, dm.matrix); im.setColorAt(i, pal[f[4]]);
+        im.setMatrixAt(i, dm.matrix); im.setColorAt(i, f[4] < 0 ? deepPal : pal[f[4]]);
       });
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -813,24 +794,23 @@
       return tr;
     };
 
-    // ===== 中远景林带（每棵树 48 簇细叶 + 4 团暗色内衬，保持 3 次 drawcall 极致性能） =====
+    // ===== 中远景林带（纯细叶簇 56 簇/棵，零球体填充，2 次 drawcall） =====
     const addMidgroundTreeRing = (par, spots, palHex, seed) => {
       if (!spots || !spots.length) return;
-      const R0 = makeRng(seed || 888), A = { P: [], N: [], I: [], vc: 0 }, localFL = [], localCore = [];
+      const R0 = makeRng(seed || 888), A = { P: [], N: [], I: [], vc: 0 }, localFL = [];
       const tp = [V(0, -0.1, 0), V(0.18, 1.5, -0.12), V(-0.14, 3.2, 0.16), V(0.08, 4.6, -0.05)];
       const trunk = tubeInto(A, tp, 0.28, 0.11, 6, 4);
-      localCore.push([0.08, 5.15, -0.05, 1.25]);
+      // 树冠中心 6 簇深色细叶
+      for (let k = 0; k < 6; k++) localFL.push([0.08 + (R0() - 0.5) * 1.4, 5.1 + (R0() - 0.4) * 0.9, -0.05 + (R0() - 0.5) * 1.4, 0.78 + R0() * 0.26]);
       for (let i = 0; i < 5; i++) {
         const p0 = trunk.getPoint(0.52 + (i / 5) * 0.38), ang = (i / 5) * PI * 2 + 0.3;
         const dx = Math.cos(ang), dz = Math.sin(ang);
         const lb = tubeInto(A, [p0, V(p0.x + dx * 1.15, p0.y + 0.85, p0.z + dz * 1.15), V(p0.x + dx * 2.15, p0.y + 1.58, p0.z + dz * 2.15)], 0.11, 0.04, 4, 4);
-        const lTip = lb.getPoint(0.85);
-        if (i < 4) localCore.push([lTip.x, lTip.y, lTip.z, 0.92]);
         for (let j = 0; j < 2; j++) {
           const so = lb.getPoint(0.45 + j * 0.48), sa = ang + (j ? 0.65 : -0.65);
           const sb = tubeInto(A, [so, V(so.x + Math.cos(sa) * 1.1, so.y + 0.68, so.z + Math.sin(sa) * 1.1)], 0.045, 0.02, 2, 3);
           const tip = sb.getPoint(1.0);
-          for (let k = 0; k < 5; k++) localFL.push([tip.x + (R0() - 0.5) * 1.38, tip.y + (R0() - 0.38) * 0.92, tip.z + (R0() - 0.5) * 1.38, 0.64 + R0() * 0.28]);
+          for (let k = 0; k < 5; k++) localFL.push([tip.x + (R0() - 0.5) * 1.45, tip.y + (R0() - 0.38) * 0.95, tip.z + (R0() - 0.5) * 1.45, 0.68 + R0() * 0.28]);
         }
       }
       const trunkGeo = new T.BufferGeometry();
@@ -840,22 +820,14 @@
 
       const nTrees = spots.length;
       const pal = palHex.map((c) => new T.Color(c));
-      const deepCol = pal[0].clone().multiplyScalar(0.82);
       const trunkIM = new T.InstancedMesh(trunkGeo, barkMat, nTrees);
-      const coreIM = new T.InstancedMesh(INNER_CORE_GEO, toon(deepCol), nTrees * localCore.length);
       const crownIM = new T.InstancedMesh(MID_BLOSSOM_GEO, toon(0xffffff, { side: T.DoubleSide }), nTrees * localFL.length);
       const mTree = new T.Matrix4(), mSub = new T.Matrix4(), qSub = new T.Quaternion(), eSub = new T.Euler(), sSub = new T.Vector3(), pSub = new T.Vector3();
-      let ci = 0, ki = 0;
+      let ci = 0;
       for (let t = 0; t < nTrees; t++) {
         const [tx, ty, tz, th] = spots[t], sc = (th || 6.2) / 6.2;
         dm.position.set(tx, ty, tz); dm.rotation.set(0, R0() * PI * 2, 0); dm.scale.set(sc, sc, sc); dm.updateMatrix();
         mTree.copy(dm.matrix); trunkIM.setMatrixAt(t, mTree);
-        for (let c = 0; c < localCore.length; c++) {
-          const lc = localCore[c];
-          pSub.set(lc[0], lc[1], lc[2]); eSub.set(0, R0() * 6.28, 0); qSub.setFromEuler(eSub); sSub.setScalar(lc[3]);
-          mSub.compose(pSub, qSub, sSub).premultiply(mTree);
-          coreIM.setMatrixAt(ki++, mSub);
-        }
         for (let f = 0; f < localFL.length; f++) {
           const lf = localFL[f];
           pSub.set(lf[0], lf[1], lf[2]); eSub.set(R0() * 6.28, R0() * 6.28, R0() * 6.28); qSub.setFromEuler(eSub); sSub.setScalar(lf[3]);
@@ -863,10 +835,10 @@
           crownIM.setMatrixAt(ci, mSub); crownIM.setColorAt(ci, pal[(t + f) % pal.length]); ci++;
         }
       }
-      trunkIM.instanceMatrix.needsUpdate = true; coreIM.instanceMatrix.needsUpdate = true; crownIM.instanceMatrix.needsUpdate = true;
+      trunkIM.instanceMatrix.needsUpdate = true; crownIM.instanceMatrix.needsUpdate = true;
       if (crownIM.instanceColor) crownIM.instanceColor.needsUpdate = true;
-      trunkIM.frustumCulled = false; coreIM.frustumCulled = false; crownIM.frustumCulled = false;
-      par.add(trunkIM); par.add(coreIM); par.add(crownIM);
+      trunkIM.frustumCulled = false; crownIM.frustumCulled = false;
+      par.add(trunkIM); par.add(crownIM);
     };
 
     // ===== 锯齿枝杈精模松树（保留 v7 精模） =====
@@ -1234,19 +1206,19 @@
         for (const [lx, ly, lz] of legPos) {
           const pivot = new T.Group(); pivot.position.set(lx, ly, lz); procG.add(pivot);
           if (!isBird) {
-            // 上大腿过渡 + 细润小腿
-            ball(pivot, isSheep ? mainM : legMat, 0, -0.02, 0, 0.095, true).scale.set(1.0, 0.95, 1.0);
-            const shin = new T.Mesh(new T.CylinderGeometry(0.068, 0.056, 0.22, 12), legMat);
+            // 精致大腿毛簇过渡 + 细润锥形小腿（严格按真实半径缩放）
+            const thigh = ball(pivot, isSheep ? mainM : legMat, 0, -0.01, 0, 1, true);
+            thigh.scale.set(0.086, 0.082, 0.086);
+            const shin = new T.Mesh(new T.CylinderGeometry(0.064, 0.052, 0.22, 12), legMat);
             shin.position.set(0, -0.14, 0); shin.castShadow = true; pivot.add(shin);
             if (isSheep) {
-              // 分瓣小蹄（左右两瓣 + 轻微倒角质感）
-              for (const side of [-0.028, 0.028]) {
-                const toe = ball(pivot, hoofM, side, -0.27, 0.018, 1, true);
-                toe.scale.set(0.036, 0.048, 0.068);
+              for (const side of [-0.026, 0.026]) {
+                const toe = ball(pivot, hoofM, side, -0.265, 0.016, 1, true);
+                toe.scale.set(0.032, 0.044, 0.058);
               }
             } else {
               const paw = ball(pivot, hoofM, 0, -0.26, 0.015, 1, true);
-              paw.scale.set(0.074, 0.052, 0.088);
+              paw.scale.set(0.070, 0.048, 0.082);
             }
           } else {
             const foot = ball(pivot, hoofM, 0, -0.20, 0.06, 1, true);
@@ -1259,7 +1231,7 @@
       // ===== 2. Q 版圆润手办躯干 + 康康分层羊毛 =====
       const core = ball(procG, mainM, 0, isSlime ? 0.42 : (isBird ? 0.51 : 0.56), -0.02, 1, true);
       core.scale.set(isSlime ? 0.46 : (isBird ? 0.38 : 0.37), isSlime ? 0.38 : (isBird ? 0.42 : 0.33), isSlime ? 0.46 : (isBird ? 0.36 : 0.41));
-      addOutline(core, 0.042);
+      addOutline(core, 0.026);
 
       if (isSheep) {
         // 胸前围领绒毛 + 分层云朵羊毛簇（外层亮奶白、中层暖米、下缘柔灰）
@@ -1316,8 +1288,8 @@
 
       // ===== 4. Q 版潮玩手办头身比（更大更圆润的脸颊曲面 + 额头层次刘海） =====
       const headG = new T.Group();
-      headG.position.set(0, isSlime ? 0.45 : (isBird ? 0.90 : 0.78), isSlime ? 0.05 : (isBird ? 0.08 : 0.34));
-      headG.scale.setScalar(isSheep ? 1.16 : 1.08);
+      headG.position.set(0, isSlime ? 0.45 : (isBird ? 0.88 : 0.75), isSlime ? 0.05 : (isBird ? 0.08 : 0.36));
+      headG.scale.setScalar(isSheep ? 1.08 : 1.05);
       procG.add(headG);
 
       if (!isSlime) {
@@ -1331,7 +1303,7 @@
         }
         const headMesh = new T.Mesh(new T.LatheGeometry(headPts, 24), headMat);
         headMesh.scale.set(1.09, 1.0, 0.95); headMesh.castShadow = true; headMesh.receiveShadow = true; headG.add(headMesh);
-        addOutline(headMesh, 0.036);
+        addOutline(headMesh, 0.024);
 
         if (isSheep) {
           // 柔和颊腮 + 多层次额头云朵刘海
@@ -1370,7 +1342,7 @@
         if (isSheep) {
           ep.position.set(sx * 0.28, 0.045, -0.01); ep.rotation.z = -sx * 0.56;
           const outer = ball(ep, darkM, sx * 0.095, -0.03, 0, 1, true); outer.scale.set(0.165, 0.082, 0.068);
-          addOutline(outer, 0.05);
+          addOutline(outer, 0.028);
           ball(ep, earInM, sx * 0.095, -0.04, 0.042, 1, false).scale.set(0.12, 0.052, 0.035);
         } else if (sp === 'cat' || sp === 'shiba' || sp === 'fox' || sp === 'owl') {
           ep.position.set(sx * 0.18, 0.23, -0.02); ep.rotation.z = -sx * 0.24;
@@ -1752,7 +1724,7 @@
 
     return {
       T, PI, V, dm, rng: makeRng, toon, metal, basic, addOutline,
-      BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, INNER_CORE_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, tex,
+      BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, tex,
       add, bx, cyl, ball, cone, ao, addGlow, addWaterRing,
       addBoxObstacle, addCircleObstacle, isBlocked, resolveObstacles,
       addSkyDome, addInfiniteGround, addDistantHills, addClouds,

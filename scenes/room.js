@@ -103,8 +103,8 @@
     ao(world, 4.8, 2.4, 3.3, 2.4, 0.025);
     bx(veg, M.woodD, 0, 0.16, 0, 2.8, 0.32, 1.9, true); bx(veg, M.soil, 0, 0.28, 0, 2.55, 0.12, 1.65, false);
     for (let r = -1; r <= 1; r++) for (let c = -2; c <= 1; c++) ball(veg, M.veg, c * 0.52, 0.42, r * 0.48, 0.18, true);
-    ball(veg, M.pumpkin, 0.85, 0.48, 0.28, 0.24, true).scale.set(1.15, 0.85, 1.15);
-    ball(veg, M.pumpkin, 0.72, 0.42, -0.35, 0.18, true).scale.set(1.1, 0.85, 1.1);
+    ball(veg, M.pumpkin, 0.85, 0.48, 0.28, 1, true).scale.set(0.27, 0.20, 0.27);
+    ball(veg, M.pumpkin, 0.72, 0.42, -0.35, 1, true).scale.set(0.20, 0.15, 0.20);
     addBoxObstacle(3.3, 6.3, 1.4, 3.4, 0.35);
 
     for (const [hx0, hz0] of [[11.5, 9.5], [13.2, 10.2], [-12.5, 11.0], [-14.0, 12.2]]) {

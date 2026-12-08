@@ -53,7 +53,7 @@
     // 主角树脚与篱笆灌木丛过渡
     for (const [bx0, bz0, bs] of [[-2.4, -2.6, 0.55], [-0.4, -2.9, 0.48], [-2.1, -1.4, 0.42], [4.5, -0.4, 0.5], [-4.5, 3.6, 0.55], [4.6, 3.8, 0.5]]) {
       const by0 = hFn(bx0, bz0);
-      ball(world, M.vine, bx0, by0 + bs * 0.5, bz0, bs, true).scale.set(1.25, 0.78, 1.15);
+      ball(world, M.vine, bx0, by0 + bs * 0.5, bz0, 1, true).scale.set(bs * 1.25, bs * 0.78, bs * 1.15);
       ao(world, bx0, bz0, bs * 2.5, bs * 2.5, by0 + 0.02);
     }
 

@@ -62,7 +62,7 @@
 
     const bl = new T.Group(); bl.position.set(-0.2, 0.03, 1.8); bl.rotation.y = -0.25; world.add(bl);
     bx(bl, M.blanket1, 0, 0, 0, 2.4, 0.04, 1.8, false); bx(bl, M.blanket2, 0, 0.01, 0, 2.1, 0.04, 1.5, false); bx(bl, M.blanket1, 0, 0.02, 0, 1.75, 0.04, 1.15, false);
-    ball(bl, M.pillow, 0.65, 0.14, -0.45, 0.24, true).scale.set(1.2, 0.55, 0.9);
+    ball(bl, M.pillow, 0.65, 0.14, -0.45, 1, true).scale.set(0.29, 0.13, 0.22);
     cyl(bl, M.iron, -0.8, 0.22, -0.55, 0.12, 0.36, true); cyl(bl, H.lampMat, -0.8, 0.22, -0.55, 0.09, 0.22, false);
     const campL = new T.PointLight(0xffcb78, 0, 9, 1.5); campL.position.set(-0.8, 0.35, -0.55); bl.add(campL); S.lamps.push(campL);
     addGlow(bl, -0.8, 0.28, -0.55, 1.2, 0xffd280, 0.65);

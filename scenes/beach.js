@@ -1,4 +1,10 @@
-/* scenes/beach.js (v8) — 玻璃海与海洋生态（海底动态焦散光网 + 珊瑚海草 + 热带鱼群/魔鬼鱼/海龟 + 远海跃水海豚彩蛋） */
+/* scenes/beach.js (v9) — 精雕玻璃海与海洋生态
+   修复并升级：
+   1. 彻底修复所有 ball().scale.set() 尺寸放大 bug（珊瑚/热带鱼/魔鬼鱼/海龟/海豚/海鸥/礁石/冲浪板全按真实比例）
+   2. 精雕热带鱼（流线型旋转体机身 + 背鳍/胸鳍/分叉尾鳍 + 手绘条纹贴图：小丑鱼/蓝倒吊/蝴蝶鱼）
+   3. 精雕魔鬼鱼（菱形翼展挤出 + 头鳍 + 细鞭尾）、精雕海龟（六边形龟甲纹理 + 划水桨蹼）、精雕跃水海豚（流线吻部 + 镰状背鳍 + 水平尾叶）
+   4. 精致小巧的浅海分支鹿角珊瑚、扇珊瑚与摇曳海草
+   */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
@@ -27,7 +33,14 @@
     };
     S.getGroundH = coastH;
 
-    // ===== 真实海底地形 + 动态阳光焦散光网 + 海底沙波纹着色 =====
+    // 辅助函数：按真实半径比例缩放球体，杜绝 scale.set 覆盖 rad
+    const ell = (par, m, x, y, z, rx, ry, rz, cast) => {
+      const mesh = ball(par, m, x, y, z, 1, cast);
+      mesh.scale.set(rx, ry, rz);
+      return mesh;
+    };
+
+    // ===== 真实海底地形 + 动态阳光焦散光网 + 海底沙波纹 =====
     const uTime = { value: 0 }, uNight = { value: 0 };
     const gGeo = new T.PlaneGeometry(250, 200, 104, 84);
     gGeo.rotateX(-PI / 2);
@@ -49,7 +62,7 @@
     gGeo.computeVertexNormals();
 
     const landMat = toon(0xffffff, { vertexColors: true });
-    landMat.customProgramCacheKey = () => 'beach-seabed-caustics-v8';
+    landMat.customProgramCacheKey = () => 'beach-seabed-caustics-v9';
     const prevComp = landMat.onBeforeCompile;
     landMat.onBeforeCompile = (sh) => {
       if (prevComp) prevComp(sh);
@@ -106,8 +119,8 @@
     const world = new T.Group();
     S.scene.add(world);
 
-    // 收薄后的轻盈蕾丝白浪（保留浪感但不遮挡清澈浅海）
-    const surfGeo = new T.PlaneGeometry(116, 0.58, 88, 2); surfGeo.rotateX(-PI / 2);
+    // 轻盈蕾丝白浪
+    const surfGeo = new T.PlaneGeometry(116, 0.54, 88, 2); surfGeo.rotateX(-PI / 2);
     for (let r = 0; r < 3; r++) {
       const sMat = new T.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: { uTime, uPhase: { value: r / 3 }, uNight },
@@ -117,9 +130,9 @@
           float coastFn(float x, float z){ float d = z - shoreFn(x); return d > 0.0 ? -min(5.5, d * 0.21) : 0.1 + (-d) * 0.12; }
           void main(){
             vUv = uv; float u = fract(uTime * 0.22 + uPhase); vLife = u;
-            float dist = (1.0 - u) * 5.2 - 0.32; vec3 p = position;
+            float dist = (1.0 - u) * 5.0 - 0.30; vec3 p = position;
             float sz = shoreFn(p.x) + dist + sin(p.x * 0.26 + uTime * 1.4) * 0.24;
-            p.z += sz; p.y = max(0.05, coastFn(p.x, sz) + 0.05 + (1.0 - u) * 0.07); vXZ = p.xz;
+            p.z += sz; p.y = max(0.05, coastFn(p.x, sz) + 0.05 + (1.0 - u) * 0.06); vXZ = p.xz;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           }`,
         fragmentShader: `
@@ -132,7 +145,7 @@
             float n1 = vn(vXZ * 2.1 + vec2(uTime * 0.3, -uTime * 0.5));
             float n2 = vn(vXZ * 5.2 - vec2(uTime * 0.4, uTime * 0.6));
             float lace = smoothstep(0.36, 0.84, (1.0 - abs(n1 * 2.0 - 1.0)) * 0.65 + n2 * 0.55);
-            float alpha = edgeY * edgeX * lace * sin(vLife * 3.14159) * 0.64;
+            float alpha = edgeY * edgeX * lace * sin(vLife * 3.14159) * 0.60;
             if (alpha < 0.02) discard;
             gl_FragColor = vec4(vec3(0.98, 0.99, 1.0) * (1.0 - uNight * 0.38), alpha);
           }`
@@ -153,27 +166,29 @@
       bush: toon(0x47a85d), bush2: toon(0x5ec26e), surf1: toon(0x52c4e8), surf2: toon(0xffb347), star: toon(0xff7b66), red: toon(0xd95048, { rim: true }), brass: S.goldM
     };
 
-    // ===== 分支 2（2.2C）：浅海珊瑚礁、摇曳海草、水下卵石 =====
+    // ===== 1. 精致浅海珊瑚礁与摇曳海草（真实小巧比例 0.18–0.38m） =====
     const R = H.rng(222);
     const coralCols = [toon(0xff7d94, { rim: true }), toon(0xffa652, { rim: true }), toon(0xb586f7, { rim: true }), toon(0x4fd1b5, { rim: true })];
-    const coralSpots = [[3.2, 6.4], [5.8, 7.6], [1.4, 8.2], [-2.8, 7.4], [7.2, 5.8], [-5.2, 8.8], [4.5, 10.6], [-0.4, 9.6]];
+    const coralSpots = [[3.2, 6.8], [5.9, 8.0], [1.4, 8.6], [-2.8, 7.8], [7.2, 6.4], [-5.2, 9.2], [4.5, 11.0], [-0.4, 10.2]];
     coralSpots.forEach(([cx, cz], idx) => {
       const cy = coastH(cx, cz), cg = new T.Group(); cg.position.set(cx, cy, cz); world.add(cg);
-      ball(cg, M.rockD, 0, 0.08, 0, 0.46, false).scale.set(1.4, 0.55, 1.2);
+      // 小巧礁石底座（严格按 0.32m 半径）
+      ell(cg, M.rockD, 0, 0.04, 0, 0.36, 0.14, 0.30, false);
       const cm1 = coralCols[idx % coralCols.length], cm2 = coralCols[(idx + 1) % coralCols.length];
-      // 脑珊瑚圆丘 + 鹿角珊瑚分叉
-      ball(cg, cm1, -0.18, 0.24, 0.12, 0.24, false).scale.set(1.15, 0.85, 1.0);
+      // 小脑珊瑚圆丘
+      ell(cg, cm1, -0.14, 0.14, 0.08, 0.15, 0.11, 0.14, false);
+      // 精致鹿角珊瑚分枝
       for (let b = 0; b < 5; b++) {
-        const ang = (b / 5) * PI * 2 + idx, tilt = 0.28 + (b % 2) * 0.22;
-        const br = cyl(cg, cm2, Math.cos(ang) * 0.18, 0.34, Math.sin(ang) * 0.18, 0.045, 0.44, false);
+        const ang = (b / 5) * PI * 2 + idx, tilt = 0.28 + (b % 2) * 0.2;
+        const br = cyl(cg, cm2, Math.cos(ang) * 0.12, 0.18, Math.sin(ang) * 0.12, 0.026, 0.28, false);
         br.rotation.set(Math.sin(ang) * tilt, 0, -Math.cos(ang) * tilt);
-        ball(cg, cm2, Math.cos(ang) * 0.28, 0.54, Math.sin(ang) * 0.28, 0.055, false);
+        ball(cg, cm2, Math.cos(ang) * 0.19, 0.31, Math.sin(ang) * 0.19, 0.032, false);
       }
     });
 
     // GPU 摇曳海底海草
     const kelpMat = toon(0x2fa876, { side: T.DoubleSide });
-    kelpMat.customProgramCacheKey = () => 'beach-kelp-sway-v8';
+    kelpMat.customProgramCacheKey = () => 'beach-kelp-sway-v9';
     const prevKelp = kelpMat.onBeforeCompile;
     kelpMat.onBeforeCompile = (sh) => {
       if (prevKelp) prevKelp(sh);
@@ -183,87 +198,212 @@
         `#include <begin_vertex>
          #ifdef USE_INSTANCING
          vec2 _kw = instanceMatrix[3].xz;
-         transformed.x += sin(uKTime * 2.1 + _kw.x * 0.8 + transformed.y * 2.5) * transformed.y * 0.32;
-         transformed.z += cos(uKTime * 1.7 + _kw.y * 0.8 + transformed.y * 2.0) * transformed.y * 0.22;
+         transformed.x += sin(uKTime * 2.1 + _kw.x * 0.8 + transformed.y * 2.8) * transformed.y * 0.28;
+         transformed.z += cos(uKTime * 1.7 + _kw.y * 0.8 + transformed.y * 2.2) * transformed.y * 0.18;
          #endif`
       );
     };
-    const kelpGeo = new T.PlaneGeometry(0.11, 0.72, 1, 4);
-    kelpGeo.translate(0, 0.36, 0);
-    const kelpN = 96, kelpIM = new T.InstancedMesh(kelpGeo, kelpMat, kelpN);
+    const kelpGeo = new T.PlaneGeometry(0.065, 0.48, 1, 4);
+    kelpGeo.translate(0, 0.24, 0);
+    const kelpN = 90, kelpIM = new T.InstancedMesh(kelpGeo, kelpMat, kelpN);
     for (let i = 0; i < kelpN; i++) {
       const sp = coralSpots[i % coralSpots.length];
-      const kx = sp[0] + (R() - 0.5) * 3.4, kz = sp[1] + (R() - 0.5) * 3.0;
+      const kx = sp[0] + (R() - 0.5) * 2.8, kz = sp[1] + (R() - 0.5) * 2.4;
       const ky = coastH(kx, kz);
-      dm.position.set(kx, ky - 0.04, kz); dm.rotation.set(0, R() * PI, 0);
-      const sc = 0.65 + R() * 0.95; dm.scale.set(sc, sc, sc); dm.updateMatrix();
+      dm.position.set(kx, ky - 0.03, kz); dm.rotation.set(0, R() * PI, 0);
+      const sc = 0.65 + R() * 0.85; dm.scale.set(sc, sc, sc); dm.updateMatrix();
       kelpIM.setMatrixAt(i, dm.matrix);
     }
     kelpIM.instanceMatrix.needsUpdate = true; kelpIM.frustumCulled = false; world.add(kelpIM);
 
-    // ===== 热带鱼群（12 条小丑鱼 + 12 条蓝倒吊，共 24 条摆尾巡游） =====
-    const fishList = [];
-    const mkTropicalFish = (kind, cx, cz, radX, radZ, speed, ph) => {
-      const fg = new T.Group();
-      const bodyC = kind === 'clown' ? toon(0xff6b2b, { rim: true }) : toon(0x2b7fff, { rim: true });
-      const stripeC = kind === 'clown' ? basic(0xffffff) : toon(0xffe042, { rim: true });
-      const finC = kind === 'clown' ? basic(0x1f1918) : toon(0xffe042);
-      ball(fg, bodyC, 0, 0, 0, 0.085, false).scale.set(1.85, 1.15, 0.55);
+    // ===== 2. 精雕热带鱼群（流线型旋转体机身 + 背鳍/胸鳍/分叉尾鳍 + 手绘条纹贴图，小巧精致 0.24–0.32m） =====
+    const mkFishTex = (kind) => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const g = c.getContext('2d');
       if (kind === 'clown') {
-        cyl(fg, stripeC, 0.03, 0, 0, 0.088, 0.045, false).rotation.z = PI / 2;
-        cyl(fg, stripeC, -0.05, 0, 0, 0.072, 0.036, false).rotation.z = PI / 2;
+        g.fillStyle = '#ff6b2b'; g.fillRect(0, 0, 128, 64);
+        // 经典黑边白环带
+        for (const [x, w] of [[32, 16], [70, 18], [104, 10]]) {
+          g.fillStyle = '#1c1512'; g.fillRect(x - 3, 0, w + 6, 64);
+          g.fillStyle = '#fffdf8'; g.fillRect(x, 0, w, 64);
+        }
+      } else if (kind === 'tang') {
+        g.fillStyle = '#1e74f5'; g.fillRect(0, 0, 128, 64);
+        g.fillStyle = '#141e38'; g.beginPath(); g.ellipse(68, 22, 34, 16, 0, 0, PI * 2); g.fill();
+        g.fillStyle = '#ffe03d'; g.fillRect(102, 0, 26, 64);
       } else {
-        bx(fg, basic(0x142240), 0.01, 0.04, 0, 0.14, 0.04, 0.06, false);
+        g.fillStyle = '#ffdf4d'; g.fillRect(0, 0, 128, 64);
+        g.fillStyle = '#fff9df'; g.fillRect(36, 0, 56, 64);
+        g.fillStyle = '#24201c'; g.fillRect(20, 0, 10, 64); g.fillRect(96, 0, 10, 64);
       }
-      const tail = cone(fg, finC, -0.19, 0, 0, 0.075, 0.15, false); tail.rotation.z = -PI / 2;
-      world.add(fg);
-      fishList.push({ g: fg, tail, cx, cz, rx: radX, rz: radZ, sp: speed, ph, depthOff: 0.35 + (ph % 0.45) });
+      // 精致鱼眼
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(16, 26, 5.5, 0, PI * 2); g.fill();
+      g.fillStyle = '#111111'; g.beginPath(); g.arc(15, 26, 3.2, 0, PI * 2); g.fill();
+      const t = new T.CanvasTexture(c); t.needsUpdate = true; return t;
     };
-    for (let i = 0; i < 12; i++) mkTropicalFish('clown', 3.6 + (i % 3 - 1) * 1.4, 7.2 + (i % 2) * 1.3, 1.9 + (i % 4) * 0.45, 1.3 + (i % 3) * 0.35, 0.52 + (i % 3) * 0.08, i * 0.55);
-    for (let i = 0; i < 12; i++) mkTropicalFish('tang', -1.8 + (i % 3 - 1) * 1.6, 8.6 + (i % 2) * 1.5, 2.4 + (i % 4) * 0.5, 1.5 + (i % 3) * 0.4, -0.46 - (i % 3) * 0.07, i * 0.62);
 
-    // ===== 贴沙底滑翔的 2 只魔鬼鱼（蝠鲼） =====
+    // 流线型侧扁热带鱼身（沿 +X 为鱼头，-X 为鱼尾）
+    const fishBodyGeo = (() => {
+      const pts = [];
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14; // 0=tail, 1=nose
+        const y = (u - 0.5) * 0.24;
+        const r = Math.max(0.002, Math.sin(Math.pow(u, 0.72) * PI) * 0.068);
+        pts.push(new T.Vector2(r, y));
+      }
+      const g = new T.LatheGeometry(pts, 14);
+      g.rotateZ(-PI / 2); // +X = nose, -X = tail
+      g.scale(1.0, 1.15, 0.44); // 侧扁优雅体型
+      g.computeVertexNormals();
+      return g;
+    })();
+
+    // 分叉尾鳍（精致燕尾形状）
+    const tailFinGeo = (() => {
+      const s = new T.Shape();
+      s.moveTo(0, 0);
+      s.quadraticCurveTo(-0.04, 0.045, -0.095, 0.072);
+      s.quadraticCurveTo(-0.065, 0, -0.095, -0.072);
+      s.quadraticCurveTo(-0.04, -0.045, 0, 0);
+      const g = new T.ShapeGeometry(s, 4);
+      g.computeVertexNormals();
+      return g;
+    })();
+
+    // 背鳍
+    const dorsalFinGeo = (() => {
+      const s = new T.Shape();
+      s.moveTo(0.045, 0.04);
+      s.quadraticCurveTo(0.0, 0.115, -0.068, 0.082);
+      s.lineTo(-0.072, 0.03);
+      s.closePath();
+      const g = new T.ShapeGeometry(s, 4);
+      g.computeVertexNormals();
+      return g;
+    })();
+
+    const fishMats = {
+      clown: { body: toon(0xffffff, { map: mkFishTex('clown'), rim: true }), fin: toon(0xff7838, { side: T.DoubleSide }) },
+      tang:  { body: toon(0xffffff, { map: mkFishTex('tang'), rim: true }),  fin: toon(0xffe03d, { side: T.DoubleSide }) },
+      buttr: { body: toon(0xffffff, { map: mkFishTex('buttr'), rim: true }), fin: toon(0xffdf4d, { side: T.DoubleSide }) }
+    };
+
+    const fishList = [];
+    const mkTropicalFish = (kind, cx, cz, radX, radZ, speed, ph, sc) => {
+      const fg = new T.Group(), fm = fishMats[kind];
+      fg.add(new T.Mesh(fishBodyGeo, fm.body));
+      fg.add(new T.Mesh(dorsalFinGeo, fm.fin));
+      const tailPivot = new T.Group(); tailPivot.position.set(-0.11, 0, 0);
+      tailPivot.add(new T.Mesh(tailFinGeo, fm.fin));
+      fg.add(tailPivot);
+      fg.scale.setScalar(sc || 1.0);
+      world.add(fg);
+      fishList.push({ g: fg, tail: tailPivot, cx, cz, rx: radX, rz: radZ, sp: speed, ph, depthOff: 0.28 + (ph % 0.35) });
+    };
+
+    for (let i = 0; i < 9; i++) mkTropicalFish('clown', 3.6 + (i % 3 - 1) * 1.2, 7.2 + (i % 2) * 1.1, 1.8 + (i % 4) * 0.4, 1.2 + (i % 3) * 0.3, 0.56 + (i % 3) * 0.07, i * 0.68, 0.92 + (i % 3) * 0.14);
+    for (let i = 0; i < 9; i++) mkTropicalFish('tang', -1.8 + (i % 3 - 1) * 1.4, 8.6 + (i % 2) * 1.3, 2.3 + (i % 4) * 0.45, 1.4 + (i % 3) * 0.35, -0.50 - (i % 3) * 0.06, i * 0.72, 1.0 + (i % 3) * 0.14);
+    for (let i = 0; i < 6; i++) mkTropicalFish('buttr', 1.0 + (i % 2) * 1.8, 6.2 + (i % 3) * 0.8, 1.5 + (i % 3) * 0.35, 1.0 + (i % 2) * 0.3, 0.48 + (i % 2) * 0.08, i * 1.05, 0.88 + (i % 2) * 0.16);
+
+    // ===== 3. 精雕魔鬼鱼（优雅菱形蝠鲼翼展 0.88m + 头鳍 + 细鞭尾） =====
+    const rayWingGeo = (side) => {
+      const s = new T.Shape();
+      s.moveTo(0, 0.18);
+      s.quadraticCurveTo(side * 0.24, 0.12, side * 0.44, -0.02);
+      s.quadraticCurveTo(side * 0.22, -0.14, 0, -0.22);
+      s.closePath();
+      const g = new T.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 });
+      g.rotateX(-PI / 2);
+      g.computeVertexNormals();
+      return g;
+    };
+    const rayWLGeo = rayWingGeo(-1), rayWRGeo = rayWingGeo(1);
     const rays = [];
-    const rayMat = toon(0x3a4e6b, { rim: true }), rayBelly = toon(0xdcebf5);
+    const rayMat = toon(0x364d6e, { rim: true }), rayBelly = toon(0xdcebf5);
     for (let i = 0; i < 2; i++) {
       const rg = new T.Group();
-      ball(rg, rayMat, 0, 0, 0, 0.24, false).scale.set(1.4, 0.22, 1.5);
-      ball(rg, rayBelly, 0, -0.04, 0, 0.21, false).scale.set(1.25, 0.14, 1.3);
-      const wL = new T.Group(); wL.position.set(-0.22, 0, 0); rg.add(wL);
-      const wR = new T.Group(); wR.position.set(0.22, 0, 0); rg.add(wR);
-      cone(wL, rayMat, -0.32, 0, 0, 0.36, 0.72, false).rotation.z = PI / 2;
-      cone(wR, rayMat, 0.32, 0, 0, 0.36, 0.72, false).rotation.z = -PI / 2;
-      cyl(rg, rayMat, 0, 0, -0.52, 0.018, 0.68, false).rotation.x = PI / 2;
+      ell(rg, rayMat, 0, 0.015, 0, 0.13, 0.038, 0.24, false);
+      ell(rg, rayBelly, 0, -0.01, 0, 0.11, 0.024, 0.20, false);
+      // 标志性一对前头鳍
+      for (const sx of [-0.055, 0.055]) ell(rg, rayMat, sx, 0.005, 0.23, 0.018, 0.014, 0.065, false);
+      const wL = new T.Group(); wL.position.set(-0.08, 0, 0); wL.add(new T.Mesh(rayWLGeo, rayMat)); rg.add(wL);
+      const wR = new T.Group(); wR.position.set(0.08, 0, 0); wR.add(new T.Mesh(rayWRGeo, rayMat)); rg.add(wR);
+      cyl(rg, rayMat, 0, 0, -0.44, 0.009, 0.48, false).rotation.x = PI / 2;
       world.add(rg);
-      rays.push({ g: rg, wL, wR, cx: i === 0 ? 1.5 : -4.5, cz: i === 0 ? 9.8 : 11.4, rx: 4.2, rz: 2.2, sp: i === 0 ? 0.26 : -0.22, ph: i * 2.8 });
+      rays.push({ g: rg, wL, wR, cx: i === 0 ? 1.8 : -4.2, cz: i === 0 ? 9.8 : 11.4, rx: 4.0, rz: 2.0, sp: i === 0 ? 0.24 : -0.21, ph: i * 2.8 });
     }
 
-    // ===== 慢悠悠巡游的小海龟 =====
+    // ===== 4. 精雕小海龟（六边形龟甲纹理 + 划水长桨蹼，身长 ~0.52m） =====
+    const turtleTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#3c7548'; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = '#d4c37a'; g.lineWidth = 3;
+      for (let r = 0; r < 4; r++) for (let col = 0; col < 4; col++) {
+        const cx = col * 34 + (r % 2 ? 17 : 0), cy = r * 30 + 15;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * PI * 2;
+          const px = cx + Math.cos(a) * 14, py = cy + Math.sin(a) * 14;
+          if (k === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+        g.closePath(); g.fillStyle = '#4e915b'; g.fill(); g.stroke();
+      }
+      return new T.CanvasTexture(c);
+    })();
     const turtle = new T.Group();
-    const tShellM = toon(0x4b8756, { rim: true }), tSkinM = toon(0x7cb86e, { rim: true });
-    ball(turtle, tShellM, 0, 0.04, 0, 0.28, false).scale.set(1.0, 0.56, 1.24);
-    ball(turtle, tSkinM, 0, 0.02, 0.38, 0.11, false).scale.set(0.85, 0.75, 1.1);
+    const tShellM = toon(0xffffff, { map: turtleTex, rim: true }), tSkinM = toon(0x78b56c, { rim: true });
+    ell(turtle, tShellM, 0, 0.03, 0, 0.19, 0.095, 0.24, false);
+    ell(turtle, toon(0xdcc88c), 0, -0.02, 0, 0.16, 0.035, 0.21, false);
+    ell(turtle, tSkinM, 0, 0.015, 0.28, 0.055, 0.048, 0.075, false);
+    for (const sx of [-0.036, 0.036]) ball(turtle, basic(0x181412), sx, 0.03, 0.32, 0.012, false);
     const tFlips = [];
-    for (const [fx, fz, sc] of [[-0.26, 0.16, 1.0], [0.26, 0.16, 1.0], [-0.20, -0.22, 0.65], [0.20, -0.22, 0.65]]) {
+    for (const [fx, fz, sc] of [[-0.17, 0.11, 1.0], [0.17, 0.11, 1.0], [-0.14, -0.17, 0.6], [0.14, -0.17, 0.6]]) {
       const fp = new T.Group(); fp.position.set(fx, 0, fz); turtle.add(fp);
-      ball(fp, tSkinM, fx > 0 ? 0.14 * sc : -0.14 * sc, 0, 0, 0.16 * sc, false).scale.set(1.2, 0.24, 0.52);
+      ell(fp, tSkinM, fx > 0 ? 0.11 * sc : -0.11 * sc, 0, -0.02, 0.13 * sc, 0.018 * sc, 0.055 * sc, false);
       tFlips.push({ fp, side: fx > 0 ? 1 : -1, front: fz > 0 });
     }
     world.add(turtle);
 
-    // ===== 远海跃水海豚彩蛋（2 只海豚定时跃水 + 点击海面/海豚立刻触发跃水溅水花！） =====
-    const dolpM = toon(0x6c9cc4, { rim: true }), dolpBelly = toon(0xdff2fc);
+    // ===== 5. 精雕跃水海豚（流线型纺锤体 + 吻部 + 镰状背鳍 + 胸鳍 + 水平尾叶，身长 ~1.45m） =====
+    const dolpBodyGeo = (() => {
+      const pts = [];
+      for (let i = 0; i <= 18; i++) {
+        const u = i / 18; // 0=tail, 1=rostrum tip
+        const y = (u - 0.5) * 1.42;
+        let r;
+        if (u > 0.86) r = 0.042 * Math.sin(((1 - u) / 0.14) * PI * 0.5); // 细长海豚吻部
+        else r = 0.165 * Math.sin(Math.pow(u / 0.86, 0.72) * PI);
+        pts.push(new T.Vector2(Math.max(0.002, r), y));
+      }
+      const g = new T.LatheGeometry(pts, 16);
+      g.rotateX(PI / 2); // +Z = nose, -Z = tail
+      g.scale(0.88, 1.0, 1.0);
+      g.computeVertexNormals();
+      return g;
+    })();
+    const dolpFinGeo = (() => {
+      const s = new T.Shape();
+      s.moveTo(0.14, 0); s.quadraticCurveTo(0.02, 0.22, -0.14, 0.18); s.quadraticCurveTo(-0.06, 0.08, -0.10, 0); s.closePath();
+      const g = new T.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false });
+      g.translate(0, 0, -0.01); g.rotateY(PI / 2); g.computeVertexNormals(); return g;
+    })();
+    const dolpM = toon(0x6394bf, { rim: true }), dolpBelly = toon(0xe2f4fc);
     const dolphins = [];
     let dolpTrigger = 0;
     for (let i = 0; i < 2; i++) {
       const dg = new T.Group();
-      ball(dg, dolpM, 0, 0, 0, 0.28, true).scale.set(0.72, 0.78, 2.55);
-      ball(dg, dolpBelly, 0, -0.09, 0.05, 0.22, false).scale.set(0.65, 0.45, 2.1);
-      cone(dg, dolpM, 0, -0.03, 0.78, 0.09, 0.32, true).rotation.x = PI / 2;
-      cone(dg, dolpM, 0, 0.28, -0.05, 0.12, 0.28, true).rotation.x = -0.35;
-      bx(dg, dolpM, 0, 0, -0.74, 0.56, 0.05, 0.24, true);
+      const dBody = new T.Mesh(dolpBodyGeo, dolpM); dBody.castShadow = true; dg.add(dBody);
+      ell(dg, dolpBelly, 0, -0.065, 0.08, 0.11, 0.075, 0.42, false);
+      const dFin = new T.Mesh(dolpFinGeo, dolpM); dFin.position.set(0, 0.13, -0.04); dg.add(dFin);
+      // 胸鳍与水平尾叶
+      for (const sx of [-1, 1]) {
+        const pf = ell(dg, dolpM, sx * 0.15, -0.05, 0.18, 0.14, 0.018, 0.065, false);
+        pf.rotation.set(0, sx * -0.45, sx * -0.35);
+      }
+      ell(dg, dolpM, 0, 0, -0.68, 0.24, 0.018, 0.10, true);
       world.add(dg);
-      const dObj = { g: dg, x0: i === 0 ? -4.5 : -2.6, z0: i === 0 ? 15.8 : 17.4, phase: i * 0.45, splashedIn: false, splashedOut: false };
+      const dObj = { g: dg, x0: i === 0 ? -4.5 : -2.4, z0: i === 0 ? 16.2 : 17.8, phase: i * 0.42, splashedIn: false, splashedOut: false };
       dolphins.push(dObj);
       S.clickables.push({ mesh: dg, onClick: () => triggerDolphinJump() });
     }
@@ -281,6 +421,7 @@
       }
     });
 
+    // ===== 6. 海岸小屋、木栈道、栈桥、遮阳伞、棕榈林 =====
     const addBeachHut = (hx, hz, rot, sc, isMain) => {
       const hy = coastH(hx, hz), cafe = new T.Group();
       cafe.position.set(hx, hy, hz); cafe.rotation.y = rot; cafe.scale.setScalar(sc); world.add(cafe);
@@ -294,8 +435,8 @@
       ao(world, hx, hz, 4.8 * sc, 3.6 * sc, hy + 0.03);
       if (isMain) {
         bx(cafe, M.woodD, 1.6, 0.9, 0.1, 0.1, 1.1, 1.2, true);
-        ball(cafe, M.surf1, 1.65, 1.15, 0.3, 0.34, true).scale.set(0.14, 2.2, 0.55);
-        ball(cafe, M.surf2, 1.72, 1.08, -0.15, 0.32, true).scale.set(0.14, 2.0, 0.52);
+        ell(cafe, M.surf1, 1.65, 1.15, 0.3, 0.048, 0.75, 0.19, true);
+        ell(cafe, M.surf2, 1.72, 1.08, -0.15, 0.045, 0.64, 0.17, true);
         const cafeL = new T.PointLight(0xffcb78, 0, 11, 1.5); cafeL.position.set(0, 1.75, 1.4); cafe.add(cafeL); S.lamps.push(cafeL);
         addBoxObstacle(hx - 2.3, hx + 2.3, hz - 1.7, hz + 1.7, 0.4);
       }
@@ -375,13 +516,13 @@
     bushIM.instanceMatrix.needsUpdate = true; bushIM.frustumCulled = false; world.add(bushIM);
 
     for (const [rx, rz, rs, ry] of [[-28, 3.5, 4.2, 0.3], [-35, 6.2, 5.5, 1.1], [-44, 9.0, 6.5, 0.7], [27, 4.0, 4.0, -0.4], [34, 7.2, 5.2, 0.8], [43, 10.5, 6.2, 1.5]]) {
-      const rk = ball(world, M.rock, rx, 0.4, rz, rs, false); rk.scale.set(1.45, 0.65, 1.15); rk.rotation.y = ry;
-      ball(world, M.rockD, rx + rs * 0.55, 0.2, rz + rs * 0.35, rs * 0.65, false).scale.set(1.3, 0.55, 1.1);
+      const rk = ell(world, M.rock, rx, 0.4, rz, rs * 1.45, rs * 0.65, rs * 1.15, false); rk.rotation.y = ry;
+      ell(world, M.rockD, rx + rs * 0.55, 0.2, rz + rs * 0.35, rs * 0.84, rs * 0.36, rs * 0.72, false);
       addWaterRing(world, rx, 0.14, rz, rs * 1.65);
     }
 
     const lh = new T.Group(); lh.position.set(-18.5, -0.2, 20.5); world.add(lh);
-    ball(lh, M.rock, 0, 0.3, 0, 2.8, false).scale.set(1.3, 0.55, 1.1);
+    ell(lh, M.rock, 0, 0.3, 0, 3.6, 1.5, 3.1, false);
     addWaterRing(world, -18.5, 0.12, 20.5, 4.2);
     for (let i = 0; i < 4; i++) cyl(lh, i % 2 ? M.red : M.umbW, 0, 1.4 + i * 1.4, 0, 0.92 - i * 0.1, 1.4, false);
     cyl(lh, H.lampMat, 0, 6.85, 0, 0.52, 0.8, false);
@@ -414,7 +555,7 @@
     for (const [bx0, bz0, rot, sc] of [[-3.2, 10.5, 0.5, 1.0], [12.5, 15.5, -0.4, 1.15], [-11.5, 17.5, 0.35, 1.05], [22.0, 21.0, -0.55, 1.2]]) {
       const bt = new T.Group(); bt.position.set(bx0, 0.14, bz0); bt.rotation.y = rot; bt.scale.setScalar(sc); world.add(bt);
       const hull = new T.Mesh(hullGeo, M.boat); hull.position.y = 0.24; hull.castShadow = true; bt.add(hull);
-      addOutline(hull, 0.03);
+      addOutline(hull, 0.025);
       bx(bt, M.umbW, -0.25, 0.36, 0, 0.72, 0.24, 0.52, true);
       cyl(bt, M.woodD, 0.18, 1.12, 0, 0.036, 1.82, true);
       const mainSail = new T.Mesh(sailGeo, M.sail); mainSail.position.set(-0.22, 1.18, 0.04); mainSail.castShadow = true; bt.add(mainSail);
@@ -425,15 +566,15 @@
       S.clickables.push({ mesh: bt, onClick: () => { bObj.rock = 1.2; spawnPetalBurst(V(bx0, 0.9, bz0), [0xffffff, 0x8ef5ec, 0x52c4e8], 18); if (S.focus) S.focus(V(bx0 * 0.7, 1.5, bz0 * 0.75), 18, 1.15, 1.5); if (global.sydBubbleSay) global.sydBubbleSay('扬帆起航，去海盗惊鱼岛探险吗 ⛵'); } });
     }
 
-    // 精模海鸥
+    // 精模海鸥（真实比例 ~0.25m 躯干）
     const gulls = [];
     for (let i = 0; i < 6; i++) {
       const gg = new T.Group();
-      ball(gg, M.umbW, 0, 0, 0, 0.12, false).scale.set(0.85, 0.75, 2.1);
-      cone(gg, M.surf2, 0, -0.01, 0.28, 0.035, 0.12, false).rotation.x = PI / 2;
+      ell(gg, M.umbW, 0, 0, 0, 0.095, 0.085, 0.24, false);
+      cone(gg, M.surf2, 0, -0.01, 0.28, 0.032, 0.11, false).rotation.x = PI / 2;
       const wLG = new T.Group(); gg.add(wLG); const wRG = new T.Group(); gg.add(wRG);
-      bx(wLG, M.umbW, -0.26, 0, -0.03, 0.52, 0.028, 0.16, false).rotation.y = 0.22;
-      bx(wRG, M.umbW, 0.26, 0, -0.03, 0.52, 0.028, 0.16, false).rotation.y = -0.22;
+      bx(wLG, M.umbW, -0.26, 0, -0.03, 0.52, 0.026, 0.15, false).rotation.y = 0.22;
+      bx(wRG, M.umbW, 0.26, 0, -0.03, 0.52, 0.026, 0.15, false).rotation.y = -0.22;
       world.add(gg); gulls.push({ gg, wL: wLG, wR: wRG, cx: (i - 2.5) * 7, cz: 9 + (i % 3) * 4, r: 4.5 + i * 0.8, h: 4.5 + (i % 3) * 1.1, ph: i * 1.1 });
     }
 
@@ -455,48 +596,48 @@
         const flap = Math.sin(t * 6.5 + g.ph) * 0.42; g.wL.rotation.z = flap; g.wR.rotation.z = -flap;
       }
 
-      // 热带鱼群游动
+      // 热带鱼群灵动巡游
       for (const f of fishList) {
         const a = t * f.sp + f.ph;
         const fx = f.cx + Math.cos(a) * f.rx, fz = f.cz + Math.sin(a) * f.rz;
         const dx = -Math.sin(a) * f.rx * f.sp, dz = Math.cos(a) * f.rz * f.sp;
-        const fy = Math.min(-0.22, coastH(fx, fz) + f.depthOff + Math.sin(t * 2.0 + f.ph) * 0.08);
+        const fy = Math.min(-0.20, coastH(fx, fz) + f.depthOff + Math.sin(t * 2.1 + f.ph) * 0.07);
         f.g.position.set(fx, fy, fz);
         f.g.rotation.y = Math.atan2(-dz, dx);
-        f.tail.rotation.y = Math.sin(t * 13.0 + f.ph) * 0.48;
+        f.tail.rotation.y = Math.sin(t * 14.0 + f.ph) * 0.48;
       }
 
-      // 魔鬼鱼贴底滑翔
+      // 魔鬼鱼优雅拍翼滑翔
       for (const r of rays) {
         const a = t * r.sp + r.ph;
         const rx = r.cx + Math.cos(a) * r.rx, rz = r.cz + Math.sin(a) * r.rz;
         const dx = -Math.sin(a) * r.rx * r.sp, dz = Math.cos(a) * r.rz * r.sp;
-        r.g.position.set(rx, Math.min(-0.45, coastH(rx, rz) + 0.34), rz);
+        r.g.position.set(rx, Math.min(-0.38, coastH(rx, rz) + 0.32), rz);
         r.g.rotation.y = Math.atan2(dx, dz);
         const w = Math.sin(t * 2.8 + r.ph) * 0.28; r.wL.rotation.z = w; r.wR.rotation.z = -w;
       }
 
-      // 小海龟慢游
+      // 小海龟悠然划水
       const ta = t * 0.18;
-      const tx = 1.2 + Math.cos(ta) * 3.8, tz = 7.4 + Math.sin(ta) * 2.0;
+      const tx = 1.2 + Math.cos(ta) * 3.8, tz = 7.6 + Math.sin(ta) * 2.0;
       const tdx = -Math.sin(ta) * 3.8, tdz = Math.cos(ta) * 2.0;
-      turtle.position.set(tx, Math.min(-0.26, coastH(tx, tz) + 0.42 + Math.sin(t * 1.2) * 0.06), tz);
+      turtle.position.set(tx, Math.min(-0.24, coastH(tx, tz) + 0.38 + Math.sin(t * 1.2) * 0.05), tz);
       turtle.rotation.y = Math.atan2(tdx, tdz);
       for (const fl of tFlips) {
         fl.fp.rotation.y = Math.sin(t * 2.6 + (fl.front ? 0 : 1.5)) * 0.42 * fl.side;
         fl.fp.rotation.z = Math.cos(t * 2.6) * 0.18 * fl.side;
       }
 
-      // 远海跃水海豚（每 8 秒自然跃一次，或点击立即跃水）
+      // 远海跃水海豚
       if (dolpTrigger > 0) dolpTrigger = Math.max(0, dolpTrigger - dt);
       for (const d of dolphins) {
         const cycle = dolpTrigger > 0 ? Math.max(0, 1 - dolpTrigger / 2.6 - d.phase * 0.25) : ((t * 0.125 + d.phase) % 1);
         const jumpWindow = dolpTrigger > 0 ? 0.65 : 0.24;
         if (cycle > 0 && cycle < jumpWindow) {
-          const u = cycle / jumpWindow; // 0..1
+          const u = cycle / jumpWindow;
           const x = d.x0 + (u - 0.5) * 6.8;
-          const y = -0.65 + Math.sin(u * PI) * 2.55;
-          const dy = Math.cos(u * PI) * 2.55;
+          const y = -0.65 + Math.sin(u * PI) * 2.45;
+          const dy = Math.cos(u * PI) * 2.45;
           d.g.visible = true;
           d.g.position.set(x, y, d.z0);
           d.g.rotation.set(-Math.atan2(dy, 6.8) * 1.15, PI / 2, 0);
