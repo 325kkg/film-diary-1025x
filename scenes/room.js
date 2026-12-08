@@ -98,7 +98,7 @@
     cyl(house, M.wood, 0, 3.65, 2.08, 0.45, 0.1, false).rotation.x = PI / 2;
     cyl(house, H.glassL, 0, 3.65, 2.11, 0.36, 0.06, false).rotation.x = PI / 2;
 
-    for (let i = 0; i < 36; i++) { const sz = 2.4 + i * 1.15, sx = -1.2 + Math.sin(i * 0.25) * 2.4; cyl(world, M.stone, sx, hFn(sx, sz) + 0.03, sz, 0.46, 0.06, false).scale.set(1.2, 1, 0.85); }
+    for (let i = 0; i < 36; i++) { const sz = 2.4 + i * 1.15, sx = -1.2 + Math.sin(i * 0.25) * 2.4; cyl(world, M.stone, sx, hFn(sx, sz) + 0.03, sz, 1, 1, false).scale.set(0.54, 0.06, 0.39); }
     const addStoneWall = (x0, z0, x1, z1, segs) => {
       for (let i = 0; i <= segs; i++) { const u = i / segs, wx = x0 + (x1 - x0) * u, wz = z0 + (z1 - z0) * u; bx(world, i % 2 ? M.stone : M.stoneD, wx, hFn(wx, wz) + 0.36, wz, 0.88, 0.72, 0.36, true); }
     };

@@ -1,4 +1,4 @@
-/* scenes/sydney.js (v11) — 悉尼蓝花楹历史街区（坡屋顶精模洋楼合批 + 世界空间防拉伸灰泥 + 彩蛋特写） */
+/* scenes/sydney.js (v12) — 悉尼蓝花楹历史街区（坡屋顶精模洋楼合批 + 世界空间防拉伸灰泥 + 彩蛋特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
@@ -352,7 +352,33 @@
     for (const sx of [-6.5, -2.5, 2.2, 6.2]) addGlow(opG, sx, 3.5, 3.2, 6.5, 0xffd28a, 0.42);
 
 
-    // ===== #10 澳洲红邮筒、街角路牌与主楼露天咖啡座 =====
+    // ===== 主转角楼底商：JACARANDA CAFÉ（手绘店招横幅 + 铁艺侧挂牌 + 暖色条纹雨篷 + 橱窗甜品柜） =====
+    const mkShopSignTex = (title, sub, bgHex, txtHex, accentHex) => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 72;
+      const g = c.getContext('2d');
+      g.fillStyle = bgHex; g.fillRect(0, 0, 256, 72);
+      g.strokeStyle = accentHex; g.lineWidth = 4; g.strokeRect(5, 5, 246, 62);
+      g.fillStyle = txtHex; g.font = 'bold 25px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(title, 128, 30);
+      g.fillStyle = accentHex; g.font = '600 13px sans-serif';
+      g.fillText(sub, 128, 53);
+      const t = new T.CanvasTexture(c); t.needsUpdate = true; return t;
+    };
+
+    // 主楼正立面底商招牌与咖啡雨篷
+    const mainSign = new T.Mesh(BX, toon(0xffffff, { map: mkShopSignTex('JACARANDA CAFÉ', 'COFFEE · PATISSERIE', '#382a4d', '#fff8ee', '#e8c27a') }));
+    mainSign.position.set(-1.25, 2.02, 2.80); mainSign.scale.set(2.85, 0.56, 0.12); mainSign.castShadow = true; bldg.add(mainSign);
+    addGlow(bldg, -1.25, 2.02, 2.95, 1.8, 0xffe09c, 0.45);
+    // 复古悬挑铁艺侧挂招牌（Blade Sign）
+    bx(bldg, M.iron, 2.86, 2.05, 2.38, 0.55, 0.04, 0.04, false).rotation.y = -PI / 4;
+    const blade = new T.Mesh(BX, toon(0xffffff, { map: mkShopSignTex('CAFÉ', 'OPEN', '#382a4d', '#fff8ee', '#e8c27a') }));
+    blade.position.set(3.05, 1.82, 2.58); blade.rotation.y = -PI / 4; blade.scale.set(0.56, 0.36, 0.05); bldg.add(blade);
+    // 主楼底商条纹遮阳篷
+    for (let i = 0; i < 8; i++) {
+      bx(bldg, toon(i % 2 ? 0x6d57c2 : 0xfff8ee), -2.5 + (i + 0.5) * 0.36, 1.76, 3.05, 0.35, 0.04, 0.72, true).rotation.x = 0.36;
+    }
+
+    // ===== #10 澳洲红邮筒、街角路牌与露天咖啡遮阳伞座 =====
     const postbox = new T.Group(); postbox.position.set(3.45, 0.14, 3.35); world.add(postbox);
     cyl(postbox, toon(0xd63c36, { rim: true }), 0, 0.52, 0, 0.22, 1.04, true);
     ball(postbox, toon(0xc22e28), 0, 1.04, 0, 0.23, true);
@@ -365,74 +391,132 @@
     bx(signP, toon(0x284b7a), 0, 2.34, -0.36, 0.04, 0.16, 0.76, true);
     addCircleObstacle(3.85, 3.85, 0.22, 0.2);
 
-    // 露天咖啡圆桌与法式藤椅（转角咖啡馆外摆）
-    const addCafeTable = (tx, tz, clothHex) => {
+    const addCafeTable = (tx, tz, clothHex, umbHex) => {
       const cg = new T.Group(); cg.position.set(tx, 0.14, tz); world.add(cg);
       cyl(cg, M.iron, 0, 0.36, 0, 0.03, 0.72, true);
       cyl(cg, M.iron, 0, 0.03, 0, 0.24, 0.04, false);
-      cyl(cg, toon(clothHex || 0xfff8ee, { rim: true }), 0, 0.73, 0, 0.42, 0.05, true);
-      // 桌上的咖啡杯与小花瓶
+      cyl(cg, toon(clothHex || 0xfff8ee, { rim: true }), 0, 0.73, 0, 0.44, 0.05, true);
       cyl(cg, M.cream, -0.14, 0.80, 0.08, 0.04, 0.09, false);
       cyl(cg, M.cream, 0.15, 0.80, -0.06, 0.04, 0.09, false);
       cyl(cg, M.pot, 0, 0.82, 0, 0.045, 0.12, false);
       ball(cg, M.flP, 0, 0.91, 0, 0.055, false);
+      if (umbHex) {
+        cyl(cg, M.woodD, 0, 1.38, 0, 0.028, 1.35, true);
+        for (let i = 0; i < 6; i++) {
+          const seg = new T.Mesh(new T.ConeGeometry(1.05, 0.34, 4, 1, false, (i / 6) * PI * 2, PI / 3), toon(i % 2 ? umbHex : 0xfffaf0, { rim: true }));
+          seg.position.y = 2.08; seg.castShadow = true; cg.add(seg);
+        }
+      }
       for (const sx of [-0.62, 0.62]) {
         const ch = new T.Group(); ch.position.set(sx, 0, 0); ch.rotation.y = sx < 0 ? PI / 2 : -PI / 2; cg.add(ch);
         bx(ch, M.wood, 0, 0.42, 0, 0.38, 0.045, 0.38, true);
         bx(ch, M.wood, 0, 0.68, -0.17, 0.36, 0.48, 0.04, true);
         for (const [lx, lz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]]) cyl(ch, M.iron, lx, 0.21, lz, 0.018, 0.42, false);
       }
-      ao(world, tx, tz, 1.5, 1.1, 0.148);
+      ao(world, tx, tz, 1.6, 1.2, 0.148);
     };
-    addCafeTable(-6.6, 2.75, 0xfff4e6);
-    addCafeTable(-9.6, 2.75, 0xfce4ec);
-    addCafeTable(12.2, -3.2, 0xe8f5e9);
+    addCafeTable(-6.8, 2.75, 0xfff4e6, 0xe86b6b);
+    addCafeTable(-9.8, 2.75, 0xfce4ec, 0x7a64c9);
+    addCafeTable(12.4, -3.0, 0xe8f5e9, 0x4ca372);
+    addCafeTable(-4.5, 11.4, 0xfff4e6, 0xf2a649);
 
-    // ===== 沿街多样化特色商铺（甜品烘焙店、鲜花店、独立书店、冰淇淋店） =====
-    const addShopFront = (x, z, rotY, w, awning1, awning2, signHex, kind) => {
+    // ===== 沿街 8 间完整实体商铺（独立配色外墙围框 + 手绘店招 + 玻璃门 + 橱窗陈列 + 悬挑挂牌） =====
+    const addShopFront = (x, z, rotY, w, cfg) => {
       const sg = new T.Group(); sg.position.set(x, 0.14, z); sg.rotation.y = rotY; world.add(sg);
-      // 精致店招门头 + 暖色灯箱
-      bx(sg, toon(signHex, { rim: true }), 0, 2.52, 0.06, w * 0.84, 0.46, 0.12, true);
-      bx(sg, M.trim, 0, 2.52, 0.13, w * 0.68, 0.14, 0.03, false);
-      addGlow(sg, 0, 2.52, 0.25, 1.6, 0xffd890, 0.52);
+      const frameM = toon(cfg.frame, { rim: true });
+      // 一楼独立木质/彩漆商铺外立面边框（打破千篇一律的洋楼墙面！）
+      bx(sg, frameM, 0, 1.28, 0.06, w * 0.92, 2.56, 0.16, true);
+      // 精致手绘文字店招
+      const sTex = mkShopSignTex(cfg.title, cfg.sub, cfg.signBg, '#fffaf0', cfg.accent);
+      const signM = new T.Mesh(BX, toon(0xffffff, { map: sTex }));
+      signM.position.set(0, 2.38, 0.16); signM.scale.set(w * 0.80, 0.48, 0.08); sg.add(signM);
+      addGlow(sg, 0, 2.38, 0.28, 1.7, 0xffdc96, 0.52);
+      // 悬挑小侧挂牌
+      bx(sg, M.iron, w * 0.45, 2.32, 0.36, 0.04, 0.04, 0.45, false);
+      bx(sg, toon(cfg.signBg), w * 0.45, 2.12, 0.48, 0.04, 0.32, 0.36, false);
+
       // 彩色条纹遮阳篷
       for (let i = 0; i < 8; i++) {
         const sx = -w * 0.42 + (i + 0.5) * (w * 0.84 / 8);
-        bx(sg, toon(i % 2 ? awning1 : awning2), sx, 2.15, 0.52, (w * 0.84 / 8) * 0.96, 0.05, 0.95, true).rotation.x = 0.34;
+        bx(sg, toon(i % 2 ? cfg.aw1 : cfg.aw2), sx, 2.02, 0.54, (w * 0.84 / 8) * 0.96, 0.045, 0.92, true).rotation.x = 0.34;
       }
-      // 明亮大橱窗
-      bx(sg, M.trim, 0, 1.15, 0.05, w * 0.78, 1.68, 0.1, false);
-      bx(sg, M.glassL, 0, 1.15, 0.08, w * 0.70, 1.50, 0.05, false);
-      addLampPool(sg, 0, 0.02, 0.95, 2.0, 0xffd584, 0.32);
 
-      if (kind === 'florist') {
-        // 阶梯花架 + 缤纷花束桶
-        bx(sg, M.wood, 0, 0.24, 0.65, w * 0.68, 0.48, 0.48, true);
+      // 左侧玻璃店门 + 右侧宽大明亮陈列橱窗
+      bx(sg, M.trim, -w * 0.27, 0.98, 0.14, 1.04, 1.88, 0.06, false);
+      bx(sg, M.glassL, -w * 0.27, 1.12, 0.16, 0.84, 1.32, 0.04, false);
+      bx(sg, frameM, -w * 0.27, 0.34, 0.165, 0.86, 0.44, 0.03, false);
+      cyl(sg, M.gold, -w * 0.27 + 0.32, 0.95, 0.20, 0.018, 0.16, false);
+
+      bx(sg, M.trim, w * 0.14, 1.10, 0.14, w * 0.48, 1.48, 0.06, false);
+      bx(sg, M.glassL, w * 0.14, 1.10, 0.16, w * 0.44, 1.32, 0.04, false);
+      bx(sg, M.cream2, w * 0.14, 0.34, 0.22, w * 0.48, 0.12, 0.22, true);
+      addLampPool(sg, 0, 0.02, 1.0, 2.1, 0xffd584, 0.34);
+
+      if (cfg.kind === 'florist') {
+        bx(sg, M.wood, w * 0.14, 0.24, 0.68, w * 0.52, 0.46, 0.48, true);
         const fCols = [0xff8fab, 0xffe066, 0x9c7ef0, 0xff7b54, 0xffffff];
         for (let k = 0; k < 5; k++) {
-          const fx = -w * 0.26 + k * (w * 0.13);
-          cyl(sg, M.pot, fx, 0.58, 0.65, 0.13, 0.24, true);
-          ball(sg, toon(fCols[k], { rim: true }), fx, 0.78, 0.65, 0.18, false);
+          const fx = w * 0.14 - w * 0.20 + k * (w * 0.10);
+          cyl(sg, M.pot, fx, 0.56, 0.68, 0.11, 0.22, true);
+          ball(sg, toon(fCols[k], { rim: true }), fx, 0.74, 0.68, 0.16, false);
         }
-      } else if (kind === 'bakery') {
-        // 烘焙面包展示架 + 黑板菜单
-        bx(sg, M.woodD, -w * 0.28, 0.48, 0.62, 0.52, 0.78, 0.08, true).rotation.x = -0.18;
-        bx(sg, toon(0x2a2f36), -w * 0.28, 0.50, 0.67, 0.42, 0.54, 0.03, false).rotation.x = -0.18;
-        bx(sg, M.wood, w * 0.18, 0.42, 0.58, 1.05, 0.84, 0.44, true);
-        for (let k = -1; k <= 1; k++) ball(sg, toon(0xe6a154), w * 0.18 + k * 0.28, 0.90, 0.58, 0.11, false);
-      } else if (kind === 'bookshop') {
-        // 独立书店户外木书车
-        bx(sg, M.wood, 0, 0.40, 0.64, 1.55, 0.72, 0.44, true);
+      } else if (cfg.kind === 'bakery') {
+        bx(sg, M.woodD, -w * 0.36, 0.46, 0.68, 0.48, 0.72, 0.07, true).rotation.x = -0.18;
+        bx(sg, toon(0x282d36), -w * 0.36, 0.48, 0.72, 0.38, 0.50, 0.03, false).rotation.x = -0.18;
+        bx(sg, M.wood, w * 0.14, 0.40, 0.58, 1.25, 0.78, 0.44, true);
+        for (let k = -1; k <= 1; k++) ball(sg, toon(0xe6a154), w * 0.14 + k * 0.34, 0.85, 0.58, 0.11, false);
+      } else if (cfg.kind === 'bookshop') {
+        bx(sg, M.wood, w * 0.14, 0.38, 0.64, 1.55, 0.68, 0.42, true);
         const bCols = [0xd9534f, 0x428bca, 0x5cb85c, 0xf0ad4e, 0x9b59b6];
-        for (let k = 0; k < 8; k++) bx(sg, toon(bCols[k % 5]), -0.56 + k * 0.16, 0.84, 0.64, 0.09, 0.22, 0.18, false);
+        for (let k = 0; k < 8; k++) bx(sg, toon(bCols[k % 5]), w * 0.14 - 0.56 + k * 0.16, 0.80, 0.64, 0.09, 0.22, 0.18, false);
+      } else if (cfg.kind === 'gelato') {
+        bx(sg, toon(0xfffaf0), w * 0.14, 0.46, 0.64, 1.35, 0.82, 0.52, true);
+        for (let k = -1; k <= 1; k++) ball(sg, toon([0xff9ec4, 0x98e6c4, 0xffe066][k + 1]), w * 0.14 + k * 0.32, 0.94, 0.64, 0.12, false);
+      } else if (cfg.kind === 'grocer') {
+        for (let k = 0; k < 3; k++) {
+          const gx = w * 0.14 + (k - 1) * 0.56;
+          bx(sg, M.wood, gx, 0.28, 0.66, 0.48, 0.34, 0.42, true).rotation.x = 0.22;
+          const fc = [0xff8c42, 0xe84848, 0xffd24c][k];
+          for (let j = -1; j <= 1; j++) ball(sg, toon(fc), gx + j * 0.12, 0.48, 0.66, 0.075, false);
+        }
+      } else {
+        for (const sx of [-w * 0.38, w * 0.38]) { cyl(sg, M.pot, sx, 0.22, 0.55, 0.16, 0.34, true); ball(sg, M.leaf, sx, 0.52, 0.55, 0.22, false); }
       }
     };
-    addShopFront(-11.2, 0.44, 0, 5.4, 0xe86b6b, 0xfff8ee, 0xc95248, 'bakery');
-    addShopFront(-17.8, 0.12, 0, 5.2, 0x5aa86e, 0xfffaf0, 0x3b7a57, 'florist');
-    addShopFront(12.2, -4.5, -PI / 2, 5.6, 0x4a78a8, 0xfff8ee, 0x2c4e75, 'bookshop');
-    addShopFront(-4.5, 12.6, PI, 5.8, 0xf2a649, 0xfff8ee, 0xd47d2a, 'bakery');
 
-    // ===== 路边停靠的 2 辆复古莫兰迪色小轿车（真实街区感） =====
+    addShopFront(-11.2, 0.44, 0, 5.8, { title: 'SWEET BAKERY', sub: 'FRESH CROISSANTS', frame: 0x8c3c36, signBg: 0xb8463e, accent: 0xffe09c, aw1: 0xe86b6b, aw2: 0xfff8ee, kind: 'bakery' });
+    addShopFront(-17.8, 0.12, 0, 5.6, { title: 'BLOOM FLORIST', sub: 'FRESH FLOWERS', frame: 0x356b4c, signBg: 0x2d5e42, accent: 0xffe2a8, aw1: 0x5aa86e, aw2: 0xfffaf0, kind: 'florist' });
+    addShopFront(12.2, -4.5, -PI / 2, 6.2, { title: 'HARBOUR BOOKS', sub: 'RARE & COFFEE', frame: 0x2c486b, signBg: 0x223854, accent: 0xf2d08a, aw1: 0x4a78a8, aw2: 0xfff8ee, kind: 'bookshop' });
+    addShopFront(12.6, -13.0, -PI / 2, 6.0, { title: 'GELATO BAR', sub: 'ARTISAN ICE CREAM', frame: 0x529e8d, signBg: 0x3d8273, accent: 0xffd2dc, aw1: 0xff9eb5, aw2: 0xfffaf0, kind: 'gelato' });
+    addShopFront(-4.5, 12.6, PI, 6.6, { title: 'VINYL & BREW', sub: 'RECORDS · ESPRESSO', frame: 0x8c5630, signBg: 0x4a3122, accent: 0xf5b962, aw1: 0xf2a649, aw2: 0xfff8ee, kind: 'bakery' });
+    addShopFront(-12.8, 12.6, PI, 6.2, { title: 'CORNER GROCER', sub: 'ORGANIC MARKET', frame: 0x5b7a44, signBg: 0x466332, accent: 0xffe885, aw1: 0xe6b84c, aw2: 0xfffaf0, kind: 'grocer' });
+    addShopFront(12.2, 14.5, -PI / 2, 6.0, { title: 'ART GALLERY', sub: 'SYDNEY STUDIO', frame: 0x593a6b, signBg: 0x422852, accent: 0xe6c8f5, aw1: 0x7c5ca8, aw2: 0xfffaf0, kind: 'gallery' });
+    addShopFront(12.6, 22.5, -PI / 2, 5.8, { title: 'TEA HOUSE', sub: 'MATCHA & SWEETS', frame: 0x7c5c42, signBg: 0x5c422c, accent: 0xd8ebba, aw1: 0x6ea66c, aw2: 0xfffaf0, kind: 'gallery' });
+
+    // ===== 街角意式冰淇淋小推车（红白条纹棚） + 夜间暖色街景串灯 =====
+    const gCart = new T.Group(); gCart.position.set(11.4, 0.14, 1.4); gCart.rotation.y = -PI / 2; world.add(gCart);
+    bx(gCart, toon(0xfff5e8, { rim: true }), 0, 0.56, 0, 1.25, 0.68, 0.66, true);
+    bx(gCart, toon(0xff9eb5), 0, 0.92, 0, 1.32, 0.08, 0.72, true);
+    for (const sx of [-0.56, 0.56]) {
+      cyl(gCart, M.woodD, sx, 1.35, -0.28, 0.025, 0.95, true);
+      cyl(gCart, M.woodD, sx, 1.35,  0.28, 0.025, 0.95, true);
+      cyl(gCart, M.iron, sx * 0.7, 0.24, 0.34, 0.22, 0.06, true).rotation.x = PI / 2;
+      cyl(gCart, M.iron, sx * 0.7, 0.24, -0.34, 0.22, 0.06, true).rotation.x = PI / 2;
+    }
+    for (let i = 0; i < 6; i++) bx(gCart, toon(i % 2 ? 0xff7b89 : 0xfffaf0), -0.58 + (i + 0.5) * 0.23, 1.85, 0, 0.22, 0.06, 0.92, true);
+    addGlow(gCart, 0, 1.62, 0, 1.3, 0xffd890, 0.55);
+
+    // 街道暖色串灯（挂在主街行道树与商铺之间）
+    const sBulbM = basic(0xffeaa8);
+    for (const [a, b] of [[V(-4.6, 3.8, 2.3), V(-11.2, 3.6, 0.6)], [V(-11.2, 3.6, 0.6), V(-17.8, 3.6, 0.3)], [V(3.5, 3.8, -3.6), V(12.0, 3.6, -4.5)]]) {
+      for (let i = 1; i <= 6; i++) {
+        const u = i / 7, p = a.clone().lerp(b, u); p.y -= Math.sin(u * PI) * 0.42;
+        ball(world, sBulbM, p.x, p.y, p.z, 0.048, false);
+        addGlow(world, p.x, p.y, p.z, 0.62, 0xffe08a, 0.45);
+      }
+    }
+
+    // ===== 路边停靠的 2 辆复古莫兰迪色小轿车 =====
     const addRetroCar = (cx, cz, rotY, bodyHex) => {
       const car = new T.Group(); car.position.set(cx, 0.02, cz); car.rotation.y = rotY; world.add(car);
       const bm = toon(bodyHex, { rim: true }), roofM = toon(0xfffaf0, { rim: true });
@@ -450,26 +534,26 @@
     addRetroCar(5.55, -8.5, 0, 0x82b3b8);
     addRetroCar(-8.8, 5.55, PI / 2, 0xe8b27c);
 
-    // ===== 热闹的悉尼街区人物（漫步路人、咖啡客、蓝花楹拍照游客、遛狗人+柴犬、逛书店/花店顾客） =====
-    // 1. 人行道漫步路人（循环巡游，提购物袋/拿咖啡）
-    mkNPC(world, { mode: 'walk', y: 0.14, speed: 1.05, path: [[-16, 3.1], [2.8, 3.1], [2.8, -12], [2.8, 3.1]], u0: 0.15, top: 0xe67e73, bot: 0x3b4861, hair: 0x2e211b, hairStyle: 'long', prop: 'bag', bagCol: 0xf4c266 });
-    mkNPC(world, { mode: 'walk', y: 0.14, speed: 0.95, path: [[11.6, 12], [11.6, -15], [11.6, 12]], u0: 0.35, top: 0x5c85b8, bot: 0xd9ccb8, hair: 0x4a3525, prop: 'coffee' });
-    mkNPC(world, { mode: 'walk', y: 0.14, speed: 1.12, path: [[-18, 11.6], [12, 11.6], [-18, 11.6]], u0: 0.22, top: 0x7cb588, outfit: 'dress', hair: 0x5c3c28, hairStyle: 'bun', prop: 'bag', bagCol: 0xff9eb5 });
-    // 2. 遛狗人 + 跟着跑的迷你小柴犬
-    const dogPath = [[2.2, -14], [2.2, 2.9], [-13, 2.9], [2.2, 2.9]];
-    mkNPC(world, { mode: 'walk', y: 0.14, speed: 1.02, path: dogPath, u0: 0.0, top: 0xdba058, bot: 0x4a5568, hair: 0x362820, hairStyle: 'hat', hatCol: 0x526b96 });
-    mkCuteDog(world, dogPath, 0.14, 1.02);
-    // 3. 露天咖啡座聊天的顾客
-    mkNPC(world, { mode: 'sit', x: -7.22, y: 0.14, z: 2.75, rotY: PI / 2, top: 0x9b7ed8, bot: 0x3a3f54, hair: 0x382820, hairStyle: 'bun', prop: 'coffee' });
-    mkNPC(world, { mode: 'sit', x: -5.98, y: 0.14, z: 2.75, rotY: -PI / 2, top: 0xf2c06b, bot: 0x4a5a6e, hair: 0x523b2c });
-    mkNPC(world, { mode: 'sit', x: 11.58, y: 0.14, z: -3.2, rotY: PI / 2, top: 0x6ca898, bot: 0x3b4252, hair: 0x2a201b, prop: 'coffee' });
-    // 4. 在蓝花楹树下举相机拍照的游客
+    // ===== 热闹的悉尼街区人物（平滑曲线漫步 + 驻足逛橱窗 + 咖啡客 + 拍照游客 + 遛狗人） =====
+    mkNPC(world, { mode: 'walk', y: 0.14, speed: 1.05, path: [[-18, 3.0], [-9, 3.1], [2.6, 3.1], [2.7, -4], [2.7, -13], [3.5, -13], [3.5, 3.6], [-9, 3.6], [-18, 3.5]], u0: 0.12, top: 0xe67e73, bot: 0x3b4861, hair: 0x2e211b, hairStyle: 'long', prop: 'bag', bagCol: 0xf4c266 });
+    mkNPC(world, { mode: 'walk', y: 0.14, speed: 0.95, path: [[11.2, 15], [11.2, 2], [11.2, -14], [11.9, -14], [11.9, 2], [11.9, 15]], u0: 0.35, top: 0x5c85b8, bot: 0xd9ccb8, hair: 0x4a3525, prop: 'coffee' });
+    mkNPC(world, { mode: 'walk', y: 0.14, speed: 1.08, path: [[-18, 11.2], [-4, 11.2], [12, 11.2], [12, 12.0], [-4, 12.0], [-18, 12.0]], u0: 0.22, top: 0x7cb588, outfit: 'dress', hair: 0x5c3c28, hairStyle: 'bun', prop: 'bag', bagCol: 0xff9eb5 });
+    const dogPath = [[2.3, -13], [2.3, 2.8], [-12, 2.8], [-12, 3.4], [2.9, 3.4], [2.9, -13]];
+    mkNPC(world, { mode: 'walk', y: 0.14, speed: 1.0, path: dogPath, u0: 0.0, top: 0xdba058, bot: 0x4a5568, hair: 0x362820, hairStyle: 'hat', hatCol: 0x526b96 });
+    mkCuteDog(world, dogPath, 0.14, 1.0);
+    // 露天遮阳伞咖啡座聊天的顾客
+    mkNPC(world, { mode: 'sit', x: -7.42, y: 0.14, z: 2.75, rotY: PI / 2, top: 0x9b7ed8, bot: 0x3a3f54, hair: 0x382820, hairStyle: 'bun', prop: 'coffee' });
+    mkNPC(world, { mode: 'sit', x: -6.18, y: 0.14, z: 2.75, rotY: -PI / 2, top: 0xf2c06b, bot: 0x4a5a6e, hair: 0x523b2c });
+    mkNPC(world, { mode: 'sit', x: 11.78, y: 0.14, z: -3.0, rotY: PI / 2, top: 0x6ca898, bot: 0x3b4252, hair: 0x2a201b, prop: 'coffee' });
+    mkNPC(world, { mode: 'sit', x: -5.12, y: 0.14, z: 11.4, rotY: PI / 2, top: 0xe68a7c, outfit: 'dress', hair: 0x4a3224, hairStyle: 'long', prop: 'coffee' });
+    // 蓝花楹树下拍照游客（带偶尔快门闪光）
     mkNPC(world, { mode: 'photo', x: -1.8, y: 0.14, z: 3.35, rotY: 2.45, top: 0xff9eb5, outfit: 'dress', hair: 0x3d2a22, hairStyle: 'long', prop: 'camera' });
     mkNPC(world, { mode: 'photo', x: 11.4, y: 0.14, z: 2.6, rotY: -2.2, top: 0x6b9bd2, bot: 0xe6dcc8, hair: 0x2c221d, prop: 'camera' });
-    // 5. 在花店、烘焙店和书店门口逛街的顾客
+    // 逛花店、烘焙店、书店与冰淇淋车的顾客
     mkNPC(world, { mode: 'stand', x: -17.6, y: 0.14, z: 1.55, rotY: PI, top: 0xf2a2b8, outfit: 'dress', hair: 0x4f3524, hairStyle: 'hat', hatCol: 0xf5e3c4 });
     mkNPC(world, { mode: 'stand', x: -11.6, y: 0.14, z: 1.65, rotY: PI - 0.3, top: 0x7a96c9, bot: 0x3e4554, hair: 0x2e2420, prop: 'bag', bagCol: 0xe68a5c });
     mkNPC(world, { mode: 'stand', x: 11.1, y: 0.14, z: -4.6, rotY: PI / 2, top: 0x85b378, bot: 0x454e5e, hair: 0x3b2c26 });
+    mkNPC(world, { mode: 'stand', x: 10.65, y: 0.14, z: 1.4, rotY: PI / 2, top: 0xffb366, bot: 0x4a5568, hair: 0x3b2c26, hairStyle: 'beanie', hatCol: 0x6d57c2 });
 
     createSheep3D({ sceneKey: 'sydney', sheepSpawn: [-0.25, 0.14, 3.15], sheepScale: 0.92, getHeight: (x, z) => (!isRoad(x, z) ? 0.14 : 0.02), isWalkable: (x, z) => Math.hypot(x, z) < 9.2 });
   };

@@ -1,5 +1,5 @@
 /* ============================================================================
-   scenes/shared.js (v11) — 动漫电影级公共美术库
+   scenes/shared.js (v12) — 动漫电影级公共美术库
    v8 核心升级：
    1. 树叶回退原版 5 瓣星状细叶簇（mkBlossomGeo）+ 暗色内衬体积 + 2.2× 茂盛密度 + 5-6 主枝；松树/棕榈保留精模
    2. 玻璃海物理水深透明度衰减（0-6m 极清透、6-16m 翡翠绿、16m+ 深海蓝）+ 收薄细腻蕾丝白浪
@@ -1338,89 +1338,177 @@
 
 
 
-    // ===== 动漫风精雕场景人物（路人/咖啡客/拍照游客/和服游人/垂钓者/画家/雪地孩童等） =====
+    // ===== 动漫风精雕手办级场景人物（圆润肩颈 + 分层发型 + 立体眉眼腮红 + 关节屈膝 + 曲线漫步与驻足张望） =====
+    const npcHeadGeo = (() => {
+      const pts = [];
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14, ang = u * PI;
+        const r = Math.sin(u * PI) * (0.165 + 0.022 * Math.sin(Math.pow(u, 0.72) * PI));
+        pts.push(new T.Vector2(Math.max(0.002, r), -Math.cos(ang) * 0.175));
+      }
+      const g = new T.LatheGeometry(pts, 18); g.scale(1.04, 1.0, 0.96); g.computeVertexNormals(); return g;
+    })();
+    const npcDressGeo = (() => {
+      // 圆润双肩 + 微收腰 + 优雅微张裙摆（彻底告别尖顶圆锥！）
+      const pts = [
+        new T.Vector2(0.002, 0.34), new T.Vector2(0.068, 0.335), new T.Vector2(0.145, 0.295),
+        new T.Vector2(0.155, 0.21), new T.Vector2(0.125, 0.07), new T.Vector2(0.165, -0.08),
+        new T.Vector2(0.225, -0.26), new T.Vector2(0.245, -0.34), new T.Vector2(0.002, -0.34)
+      ];
+      const g = new T.LatheGeometry(pts, 16); g.scale(1.0, 1.0, 0.84); g.computeVertexNormals(); return g;
+    })();
+    const npcJacketGeo = (() => {
+      // 圆润肩颈 + 休闲外套/毛衣躯干
+      const pts = [
+        new T.Vector2(0.002, 0.26), new T.Vector2(0.072, 0.255), new T.Vector2(0.168, 0.215),
+        new T.Vector2(0.172, 0.11), new T.Vector2(0.152, -0.06), new T.Vector2(0.162, -0.23),
+        new T.Vector2(0.145, -0.26), new T.Vector2(0.002, -0.26)
+      ];
+      const g = new T.LatheGeometry(pts, 16); g.scale(1.0, 1.0, 0.78); g.computeVertexNormals(); return g;
+    })();
+
     const mkNPC = (par, o) => {
       o = o || {};
       const g = new T.Group();
-      const sc = o.scale || 0.92;
-      const skinM = toon(o.skin || 0xfde1c8, { rim: true });
+      const sc = o.scale || 0.94;
+      const skinM = toon(o.skin || 0xfde2cc, { rim: true });
       const hairM = toon(o.hair || 0x3b2c26, { rim: true });
       const topM = toon(o.top || 0x5c80bc, { rim: true });
-      const botM = toon(o.bot || 0x3b4252);
-      const shoeM = toon(o.shoe || 0x2c2420);
-      const eyeM = basic(0x1f1714);
+      const collarM = toon(o.collar || 0xfffaf2);
+      const botM = toon(o.bot || 0x3b4252, { rim: true });
+      const shoeM = toon(o.shoe || 0x362a24, { rim: true });
+      const soleM = toon(0xf5f0e8);
+      const scleraM = basic(0xfffdf8), irisM = basic(0x231713), catchM = basic(0xffffff);
+      const blushM = new T.MeshBasicMaterial({ map: blushTex, transparent: true, depthWrite: false });
 
-      // 头部 + 发型 + 精致五官
-      const headG = new T.Group(); headG.position.set(0, 1.38, 0); g.add(headG);
-      const hd = ball(headG, skinM, 0, 0, 0, 1, true); hd.scale.set(0.18, 0.19, 0.175);
-      // 头发主帽冠
-      const hr = ball(headG, hairM, 0, 0.045, -0.025, 1, true); hr.scale.set(0.195, 0.185, 0.195);
+      const bodyRoot = new T.Group(); g.add(bodyRoot);
+
+      // 1. 雕塑级躯干 + 精致脖子与衣领
+      const isDress = o.outfit === 'dress' || o.outfit === 'kimono';
+      const torso = new T.Group(); torso.position.set(0, 0.94, 0); bodyRoot.add(torso);
+      const tMesh = new T.Mesh(isDress ? npcDressGeo : npcJacketGeo, topM);
+      tMesh.position.y = isDress ? -0.02 : 0.02; tMesh.castShadow = true; tMesh.receiveShadow = true; torso.add(tMesh);
+
+      // 脖子与衣领过渡
+      cyl(torso, skinM, 0, 0.30, 0, 0.056, 0.12, true);
+      const colRing = new T.Mesh(new T.TorusGeometry(0.082, 0.024, 7, 14), o.outfit === 'kimono' ? collarM : (o.scarf ? toon(o.scarf, { rim: true }) : collarM));
+      colRing.rotation.x = PI / 2; colRing.position.y = 0.27; torso.add(colRing);
+
+      if (o.outfit === 'kimono') {
+        const obiM = toon(o.obi || 0xe85d75, { rim: true });
+        const obi = new T.Mesh(new T.CylinderGeometry(0.145, 0.152, 0.14, 14), obiM);
+        obi.scale.set(1.0, 1.0, 0.86); obi.position.y = 0.02; torso.add(obi);
+        bx(torso, obiM, 0, 0.03, -0.145, 0.17, 0.13, 0.08, true);
+      } else if (o.outfit === 'dress') {
+        const beltM = toon(o.obi || 0xfff5e4);
+        const belt = new T.Mesh(new T.TorusGeometry(0.126, 0.022, 6, 16), beltM);
+        belt.rotation.x = PI / 2; belt.scale.set(1.0, 0.86, 1.0); belt.position.y = 0.05; torso.add(belt);
+      } else {
+        // 外套门襟与小纽扣
+        bx(torso, collarM, 0, 0.02, 0.13, 0.042, 0.42, 0.02, false);
+        for (const by of [0.14, 0.03, -0.08]) ball(torso, shoeM, 0, by, 0.142, 0.012, false);
+        if (o.scarf) {
+          bx(torso, toon(o.scarf, { rim: true }), 0.07, 0.16, 0.14, 0.065, 0.22, 0.032, true).rotation.z = -0.12;
+        }
+        if (o.backpack) {
+          const bp = bx(torso, toon(0xb56d3b, { rim: true }), 0, 0.02, -0.165, 0.23, 0.30, 0.13, true);
+          bx(torso, toon(0x8c5228), 0, 0.11, -0.225, 0.19, 0.08, 0.03, false);
+        }
+      }
+
+      // 2. 雕塑头部 + 立体五官 + 精致分层动漫发型
+      const headG = new T.Group(); headG.position.set(0, 0.44, 0); torso.add(headG);
+      const hd = new T.Mesh(npcHeadGeo, skinM); hd.castShadow = true; hd.receiveShadow = true; headG.add(hd);
+      // 小耳朵
+      for (const sx of [-1, 1]) ball(headG, skinM, sx * 0.168, -0.015, 0, 0.034, false);
+
+      // 立体眼睛（眼白 + 深色虹膜 + 珍珠高光 + 腮红 + 浅笑弧）
+      for (const sx of [-1, 1]) {
+        const ew = new T.Group(); ew.position.set(sx * 0.064, -0.006, 0.152); ew.rotation.y = sx * 0.22; headG.add(ew);
+        const scl = ball(ew, scleraM, 0, 0, 0, 1, false); scl.scale.set(0.032, 0.036, 0.018);
+        const irs = ball(ew, irisM, 0, -0.002, 0.012, 1, false); irs.scale.set(0.024, 0.028, 0.014);
+        ball(ew, catchM, -0.008, 0.011, 0.023, 0.007, false);
+        const bl = new T.Mesh(new T.PlaneGeometry(0.072, 0.044), blushM);
+        bl.position.set(sx * 0.098, -0.048, 0.148); bl.rotation.y = sx * 0.42; headG.add(bl);
+      }
+      const smC = new T.CatmullRomCurve3([V(-0.028, -0.064, 0.156), V(0, -0.074, 0.162), V(0.028, -0.064, 0.156)]);
+      headG.add(new T.Mesh(new T.TubeGeometry(smC, 6, 0.005, 5, false), toon(0xb56b5e)));
+
+      // 立体发型：主发冠 + 前额错落刘海 + 两侧贴颊鬓发 + 圆润后发/丸子头/帽子
+      const hrTop = ball(headG, hairM, 0, 0.042, -0.022, 1, true); hrTop.scale.set(0.186, 0.172, 0.184);
+      for (const [bx0, by0, bz0, brx, bry, rz] of [
+        [-0.088, 0.085, 0.125, 0.055, 0.068, 0.28], [0, 0.102, 0.142, 0.062, 0.058, 0], [0.088, 0.085, 0.125, 0.055, 0.068, -0.28],
+        [-0.145, -0.02, 0.065, 0.046, 0.11, 0.12], [0.145, -0.02, 0.065, 0.046, 0.11, -0.12]
+      ]) {
+        const b = ball(headG, hairM, bx0, by0, bz0, 1, false); b.scale.set(brx, bry, 0.052); b.rotation.z = rz;
+      }
       if (o.hairStyle === 'bun') {
-        ball(headG, hairM, 0, 0.18, -0.11, 0.085, true);
+        ball(headG, hairM, 0, 0.175, -0.11, 0.078, true);
+        const tie = new T.Mesh(new T.TorusGeometry(0.052, 0.015, 6, 12), toon(o.obi || 0xff8fab));
+        tie.position.set(0, 0.152, -0.092); tie.rotation.x = 0.8; headG.add(tie);
       } else if (o.hairStyle === 'long') {
-        const backH = bx(headG, hairM, 0, -0.14, -0.12, 0.30, 0.32, 0.11, true);
-        backH.rotation.x = 0.08;
+        // 圆润分层长发束（彻底取代方盒子！）
+        for (const [hx, hz, hr] of [[-0.095, -0.105, 0.072], [0, -0.125, 0.082], [0.095, -0.105, 0.072]]) {
+          const st = ball(headG, hairM, hx, -0.115, hz, 1, true); st.scale.set(hr, 0.185, 0.068);
+        }
       } else if (o.hairStyle === 'hat' || o.hairStyle === 'beanie') {
         const hCol = toon(o.hatCol || 0xd96b52, { rim: true });
         if (o.hairStyle === 'beanie') {
-          const bn = ball(headG, hCol, 0, 0.10, -0.01, 1, true); bn.scale.set(0.20, 0.16, 0.20);
-          ball(headG, toon(0xfffaf0), 0, 0.27, -0.01, 0.052, false);
+          const bn = ball(headG, hCol, 0, 0.095, -0.01, 1, true); bn.scale.set(0.192, 0.155, 0.192);
+          const cuff = new T.Mesh(new T.TorusGeometry(0.172, 0.032, 7, 16), hCol); cuff.rotation.x = PI / 2; cuff.position.y = 0.065; headG.add(cuff);
+          ball(headG, toon(0xfffaf0), 0, 0.255, -0.01, 0.048, false);
         } else {
-          cyl(headG, hCol, 0, 0.12, 0, 0.29, 0.03, true);
-          cyl(headG, hCol, 0, 0.19, 0, 0.17, 0.13, true);
-        }
-      }
-      for (const sx of [-0.062, 0.062]) ball(headG, eyeM, sx, -0.01, 0.158, 0.02, false);
-
-      // 躯干（外套 / 连衣裙 / 和服）
-      const torso = new T.Group(); torso.position.set(0, 0.94, 0); g.add(torso);
-      if (o.outfit === 'dress' || o.outfit === 'kimono') {
-        cone(torso, topM, 0, -0.08, 0, 0.24, 0.68, true);
-        if (o.outfit === 'kimono') {
-          const obiM = toon(o.obi || 0xe85d75, { rim: true });
-          cyl(torso, obiM, 0, -0.02, 0, 0.17, 0.15, false);
-          bx(torso, obiM, 0, -0.02, -0.17, 0.18, 0.14, 0.08, false);
-        }
-      } else {
-        const body = cyl(torso, topM, 0, 0.02, 0, 0.165, 0.48, true);
-        body.scale.set(1.0, 1.0, 0.78);
-        if (o.scarf) {
-          const scM = toon(o.scarf, { rim: true });
-          const scR = new T.Mesh(new T.TorusGeometry(0.14, 0.042, 7, 14), scM);
-          scR.rotation.x = PI / 2; scR.position.y = 0.24; torso.add(scR);
-        }
-        if (o.backpack) {
-          bx(torso, toon(0xb56d3b), 0, 0.02, -0.17, 0.24, 0.32, 0.14, true);
+          cyl(headG, hCol, 0, 0.125, 0, 0.285, 0.028, true);
+          cyl(headG, hCol, 0, 0.185, 0, 0.162, 0.115, true);
+          const rib = new T.Mesh(new T.TorusGeometry(0.164, 0.014, 6, 16), toon(0x3b2c26)); rib.rotation.x = PI / 2; rib.position.y = 0.145; headG.add(rib);
         }
       }
 
-      // 手臂关节 + 可选手持道具
-      const armL = new T.Group(); armL.position.set(-0.20, 1.12, 0); g.add(armL);
-      const armR = new T.Group(); armR.position.set(0.20, 1.12, 0); g.add(armR);
-      cyl(armL, topM, 0, -0.16, 0, 0.048, 0.34, true); ball(armL, skinM, 0, -0.35, 0, 0.046, false);
-      cyl(armR, topM, 0, -0.16, 0, 0.048, 0.34, true); ball(armR, skinM, 0, -0.35, 0, 0.046, false);
+      // 3. 无缝衔接两段式手臂（圆润肩帽 + 上臂 + 手肘关节 + 前臂 + 小手）
+      const mkArm = (side) => {
+        const shP = new T.Group(); shP.position.set(side * 0.168, 0.20, 0); torso.add(shP);
+        ball(shP, topM, 0, 0, 0, 0.056, true);
+        const up = new T.Mesh(new T.CylinderGeometry(0.048, 0.042, 0.17, 10), topM); up.position.y = -0.085; up.castShadow = true; shP.add(up);
+        const elP = new T.Group(); elP.position.y = -0.17; shP.add(elP);
+        ball(elP, topM, 0, 0, 0, 0.040, false);
+        const lo = new T.Mesh(new T.CylinderGeometry(0.040, 0.034, 0.16, 10), topM); lo.position.y = -0.08; lo.castShadow = true; elP.add(lo);
+        ball(elP, skinM, 0, -0.17, 0, 0.038, false);
+        return { sh: shP, el: elP };
+      };
+      const armL = mkArm(-1), armR = mkArm(1);
 
+      let flashSp = null;
       if (o.prop === 'bag') {
-        bx(armR, toon(o.bagCol || 0xe89c54), 0.03, -0.46, 0.02, 0.14, 0.18, 0.07, true);
+        const bagG = new T.Group(); bagG.position.set(0.02, -0.22, 0.02); armR.el.add(bagG);
+        bx(bagG, toon(o.bagCol || 0xe89c54, { rim: true }), 0, -0.08, 0, 0.15, 0.18, 0.07, true);
+        const bH = new T.Mesh(new T.TorusGeometry(0.045, 0.01, 5, 10, PI), toon(0x7c5334)); bH.position.y = 0.02; bagG.add(bH);
       } else if (o.prop === 'coffee') {
-        cyl(armR, toon(0xfffaf0), 0, -0.35, 0.06, 0.035, 0.10, false);
-        armR.rotation.x = -0.85;
+        cyl(armR.el, toon(0xfffaf0), 0, -0.17, 0.055, 0.034, 0.10, false);
+        cyl(armR.el, toon(0xb57b48), 0, -0.17, 0.055, 0.036, 0.04, false);
+        armR.sh.rotation.x = -0.45; armR.el.rotation.x = -0.85;
       } else if (o.prop === 'camera') {
-        bx(armR, toon(0x282832), -0.14, -0.26, 0.14, 0.14, 0.09, 0.07, false);
-        cyl(armR, S.silverM, -0.14, -0.26, 0.19, 0.03, 0.04, false).rotation.x = PI / 2;
-        armR.rotation.x = -1.35; armL.rotation.x = -1.25;
+        bx(armR.el, toon(0x282832), -0.14, -0.16, 0.08, 0.13, 0.085, 0.065, false);
+        cyl(armR.el, S.silverM, -0.14, -0.16, 0.13, 0.028, 0.04, false).rotation.x = PI / 2;
+        flashSp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+        flashSp.position.set(-0.14, -0.14, 0.18); flashSp.scale.set(0.55, 0.55, 1); armR.el.add(flashSp);
+        armR.sh.rotation.x = -0.95; armR.el.rotation.x = -0.75; armL.sh.rotation.x = -0.88; armL.el.rotation.x = -0.72;
       } else if (o.prop === 'rod') {
-        cyl(armR, toon(0x6b4c35), 0, -0.32, 0.72, 0.015, 1.55, false).rotation.x = PI / 2 - 0.35;
-        armR.rotation.x = -0.75;
+        cyl(armR.el, toon(0x6b4c35), 0, -0.16, 0.72, 0.014, 1.55, false).rotation.x = PI / 2 - 0.32;
+        armR.sh.rotation.x = -0.48; armR.el.rotation.x = -0.42;
       }
 
-      // 双腿关节
-      const legL = new T.Group(); legL.position.set(-0.085, 0.64, 0); g.add(legL);
-      const legR = new T.Group(); legR.position.set(0.085, 0.64, 0); g.add(legR);
-      cyl(legL, botM, 0, -0.28, 0, 0.056, 0.56, true);
-      cyl(legR, botM, 0, -0.28, 0, 0.056, 0.56, true);
-      bx(legL, shoeM, 0, -0.58, 0.03, 0.09, 0.07, 0.16, false);
-      bx(legR, shoeM, 0, -0.58, 0.03, 0.09, 0.07, 0.16, false);
+      // 4. 两段式屈膝双腿（大腿 + 膝盖关节 + 小腿 + 圆润小皮鞋配白鞋底）
+      const mkLeg = (side) => {
+        const hip = new T.Group(); hip.position.set(side * 0.082, 0.65, 0); bodyRoot.add(hip);
+        const legM = isDress ? skinM : botM;
+        const th = new T.Mesh(new T.CylinderGeometry(0.056, 0.046, 0.28, 10), isDress ? botM : botM); th.position.y = -0.14; th.castShadow = true; hip.add(th);
+        const kn = new T.Group(); kn.position.y = -0.28; hip.add(kn);
+        const shn = new T.Mesh(new T.CylinderGeometry(0.044, 0.038, 0.28, 10), legM); shn.position.y = -0.14; shn.castShadow = true; kn.add(shn);
+        const shoe = ball(kn, shoeM, 0, -0.295, 0.025, 1, true); shoe.scale.set(0.048, 0.042, 0.088);
+        bx(kn, soleM, 0, -0.33, 0.025, 0.088, 0.018, 0.16, false);
+        return { hip, kn };
+      };
+      const legL = mkLeg(-1), legR = mkLeg(1);
 
       g.scale.setScalar(sc);
       const gh = o.getH || S.getGroundH || (() => 0);
@@ -1431,47 +1519,104 @@
       par.add(g);
 
       if (o.mode === 'sit') {
-        legL.rotation.x = -1.42; legR.rotation.x = -1.42;
-        g.position.y = y0 - 0.14 * sc;
+        // 自然 90° 屈膝坐姿（告别僵直伸腿！）
+        legL.hip.rotation.x = -1.42; legR.hip.rotation.x = -1.42;
+        legL.kn.rotation.x = 1.32; legR.kn.rotation.x = 1.32;
+        bodyRoot.position.y = -0.14;
       }
 
+      // 5. 平滑 Catmull-Rom 曲线轨迹 + 自然停驻张望状态机
       const ph = o.ph || (x0 * 1.7 + z0 * 2.3);
-      const path = o.path || null;
-      let seg = 0, u = o.u0 || 0;
-      const spd = o.speed || 1.05;
+      let curve = null, curveLen = 1, u = o.u0 || 0, curSpd = o.speed || 1.05;
+      const maxSpd = o.speed || 1.05;
+      if (o.mode === 'walk' && o.path && o.path.length >= 2) {
+        const pts = o.path.map((p) => V(p[0], 0, p[1]));
+        // 若首尾相同则去重以防 CatmullRom 尖点
+        if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.2) pts.pop();
+        if (pts.length === 2) {
+          const mid = pts[0].clone().lerp(pts[1], 0.5);
+          const dir = pts[1].clone().sub(pts[0]), perp = V(-dir.z, 0, dir.x).normalize().multiplyScalar(0.55);
+          curve = new T.CatmullRomCurve3([pts[0], mid.clone().add(perp), pts[1], mid.clone().sub(perp)], true, 'catmullrom', 0.5);
+        } else {
+          curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.45);
+        }
+        curveLen = Math.max(1, curve.getLength());
+      }
+
+      let walkTimer = 4.5 + (Math.abs(Math.sin(ph)) * 5.0), pauseTimer = 0, lookDir = 1, gaitPhase = ph;
+      const tmpPt = new T.Vector3(), tmpTan = new T.Vector3();
 
       S.anim.push((dt, t) => {
-        if (o.mode === 'walk' && path && path.length >= 2) {
-          const a = path[seg], b = path[(seg + 1) % path.length];
-          const dist = Math.max(0.1, Math.hypot(b[0] - a[0], b[1] - a[1]));
-          u += (spd * dt) / dist;
-          if (u >= 1) { u -= 1; seg = (seg + 1) % path.length; }
-          const pA = path[seg], pB = path[(seg + 1) % path.length];
-          const nx = pA[0] + (pB[0] - pA[0]) * u, nz = pA[1] + (pB[1] - pA[1]) * u;
-          g.position.set(nx, o.y !== undefined ? o.y : gh(nx, nz), nz);
-          const wantY = Math.atan2(pB[0] - pA[0], pB[1] - pA[1]);
+        if (o.mode === 'walk' && curve) {
+          if (pauseTimer > 0) {
+            pauseTimer -= dt;
+            curSpd += (0 - curSpd) * Math.min(1, dt * 4.5);
+          } else {
+            walkTimer -= dt;
+            curSpd += (maxSpd - curSpd) * Math.min(1, dt * 3.5);
+            if (walkTimer <= 0) {
+              pauseTimer = 2.2 + (Math.abs(Math.cos(t + ph)) * 2.4);
+              walkTimer = 5.5 + (Math.abs(Math.sin(t * 1.3 + ph)) * 5.5);
+              lookDir = Math.sin(t * 3.1 + ph) >= 0 ? 1 : -1;
+            }
+          }
+          const spdRatio = curSpd / Math.max(0.1, maxSpd);
+          u = (u + (curSpd * dt) / curveLen) % 1;
+          curve.getPointAt(u, tmpPt); curve.getTangentAt(u, tmpTan);
+          g.position.set(tmpPt.x, o.y !== undefined ? o.y : gh(tmpPt.x, tmpPt.z), tmpPt.z);
+
+          const wantY = Math.atan2(tmpTan.x, tmpTan.z);
           let diff = wantY - g.rotation.y;
           while (diff > PI) diff -= PI * 2; while (diff < -PI) diff += PI * 2;
-          g.rotation.y += diff * Math.min(1, dt * 8);
-          const sw = Math.sin(t * 6.8 + ph);
-          legL.rotation.x = sw * 0.45; legR.rotation.x = -sw * 0.45;
-          if (o.prop !== 'coffee' && o.prop !== 'camera') { armL.rotation.x = -sw * 0.38; armR.rotation.x = sw * 0.38; }
-          torso.position.y = 0.94 + Math.abs(sw) * 0.025;
+          g.rotation.y += diff * Math.min(1, dt * 6.5);
+
+          gaitPhase += dt * (2.5 + 5.2 * spdRatio);
+          const sw = Math.sin(gaitPhase) * spdRatio, cs = Math.cos(gaitPhase) * spdRatio;
+          // 拟真屈膝步态 + 迈步躯干弹跳 + 轻微扭肩
+          legL.hip.rotation.x = sw * 0.48;
+          legR.hip.rotation.x = -sw * 0.48;
+          legL.kn.rotation.x = Math.max(0, -cs) * 0.52 * spdRatio;
+          legR.kn.rotation.x = Math.max(0, cs) * 0.52 * spdRatio;
+          if (o.prop !== 'coffee' && o.prop !== 'camera') {
+            armL.sh.rotation.x = -sw * 0.36; armL.el.rotation.x = -0.18 - Math.max(0, sw) * 0.28;
+            armR.sh.rotation.x = sw * 0.36;  armR.el.rotation.x = -0.18 - Math.max(0, -sw) * 0.28;
+          }
+          torso.position.y = 0.94 + Math.abs(sw) * 0.032 + Math.sin(t * 2.2 + ph) * 0.008;
+          torso.rotation.y = sw * 0.08;
+          torso.rotation.z = -sw * 0.03;
+          // 停驻时自然转头左顾右盼欣赏街景/橱窗
+          const wantHeadY = pauseTimer > 0 ? lookDir * (0.48 + Math.sin(t * 1.4 + ph) * 0.22) : Math.sin(t * 0.8 + ph) * 0.14;
+          headG.rotation.y += (wantHeadY - headG.rotation.y) * Math.min(1, dt * 4.5);
         } else if (o.mode === 'sit') {
-          headG.rotation.y = Math.sin(t * 0.9 + ph) * 0.22;
-          if (o.prop === 'coffee') armR.rotation.x = -0.85 + Math.sin(t * 1.3 + ph) * 0.14;
+          headG.rotation.y = Math.sin(t * 0.85 + ph) * 0.26;
+          torso.position.y = 0.94 + Math.sin(t * 1.8 + ph) * 0.008;
+          if (o.prop === 'coffee') {
+            const sip = Math.pow(Math.max(0, Math.sin(t * 0.65 + ph)), 6);
+            armR.sh.rotation.x = -0.45 - sip * 0.52; armR.el.rotation.x = -0.85 - sip * 0.35;
+          } else {
+            armL.el.rotation.x = -0.45 + Math.sin(t * 1.3 + ph) * 0.1;
+            armR.el.rotation.x = -0.45 + Math.cos(t * 1.1 + ph) * 0.1;
+          }
         } else if (o.mode === 'photo') {
-          headG.rotation.x = -0.22 + Math.sin(t * 1.1 + ph) * 0.06;
-          headG.rotation.y = Math.sin(t * 0.7 + ph) * 0.25;
+          const snap = (t * 0.28 + ph) % 1;
+          headG.rotation.x = -0.18 + Math.sin(t * 0.9 + ph) * 0.08;
+          headG.rotation.y = Math.sin(t * 0.65 + ph) * 0.30;
+          if (flashSp) flashSp.material.opacity = snap < 0.04 ? (1 - snap / 0.04) * 0.95 : 0;
         } else {
-          headG.rotation.y = Math.sin(t * 1.0 + ph) * 0.24;
-          if (o.wave) armL.rotation.z = -2.4 + Math.sin(t * 5.2 + ph) * 0.28;
+          headG.rotation.y = Math.sin(t * 0.95 + ph) * 0.28;
+          torso.position.y = 0.94 + Math.sin(t * 2.0 + ph) * 0.009;
+          if (o.wave) {
+            armL.sh.rotation.z = -2.35 + Math.sin(t * 5.0 + ph) * 0.25;
+            armL.el.rotation.z = -0.35 + Math.sin(t * 5.0 + ph) * 0.18;
+          } else {
+            armL.el.rotation.x = -0.16; armR.el.rotation.x = -0.16;
+          }
         }
       });
       return g;
     };
 
-    // 路人牵着的迷你小柴犬
+    // 路人牵着的迷你小柴犬（同步平滑曲线轨道与欢快小跑）
     const mkCuteDog = (par, path, yFixed, speed) => {
       const dg = new T.Group(), fur = toon(0xe6a15c, { rim: true }), cream = toon(0xfff2dc);
       const b = ball(dg, fur, 0, 0.24, 0, 1, true); b.scale.set(0.14, 0.13, 0.22);
@@ -1479,19 +1624,28 @@
       ball(dg, cream, 0, 0.33, 0.29, 0.065, false);
       for (const sx of [-0.07, 0.07]) cone(dg, fur, sx, 0.47, 0.18, 0.038, 0.09, false);
       const tail = ball(dg, fur, 0, 0.34, -0.22, 0.055, false);
-      for (const [lx, lz] of [[-0.07, 0.11], [0.07, 0.11], [-0.07, -0.11], [0.07, -0.11]]) cyl(dg, fur, lx, 0.11, lz, 0.028, 0.20, true);
+      const dLegs = [];
+      for (const [lx, lz] of [[-0.07, 0.11], [0.07, 0.11], [-0.07, -0.11], [0.07, -0.11]]) {
+        const lp = new T.Group(); lp.position.set(lx, 0.20, lz); dg.add(lp);
+        cyl(lp, fur, 0, -0.09, 0, 0.026, 0.18, true); dLegs.push(lp);
+      }
       par.add(dg);
-      let seg = 0, u = 0.08;
+      const pts = path.map((p) => V(p[0], 0, p[1]));
+      if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.2) pts.pop();
+      const curve = new T.CatmullRomCurve3(pts, true, 'catmullrom', 0.45);
+      const cLen = Math.max(1, curve.getLength());
+      let u = 0.04;
+      const tp = new T.Vector3(), tt = new T.Vector3();
       S.anim.push((dt, t) => {
-        const a = path[seg], c = path[(seg + 1) % path.length];
-        const dist = Math.max(0.1, Math.hypot(c[0] - a[0], c[1] - a[1]));
-        u += ((speed || 1.05) * dt) / dist;
-        if (u >= 1) { u -= 1; seg = (seg + 1) % path.length; }
-        const pA = path[seg], pB = path[(seg + 1) % path.length];
-        const nx = pA[0] + (pB[0] - pA[0]) * u, nz = pA[1] + (pB[1] - pA[1]) * u;
-        dg.position.set(nx, (yFixed !== undefined ? yFixed : 0) + Math.abs(Math.sin(t * 11)) * 0.03, nz);
-        dg.rotation.y = Math.atan2(pB[0] - pA[0], pB[1] - pA[1]);
-        tail.position.x = Math.sin(t * 12) * 0.03;
+        u = (u + ((speed || 1.02) * dt) / cLen) % 1;
+        curve.getPointAt(u, tp); curve.getTangentAt(u, tt);
+        dg.position.set(tp.x, (yFixed !== undefined ? yFixed : 0) + Math.abs(Math.sin(t * 11)) * 0.035, tp.z);
+        const wantY = Math.atan2(tt.x, tt.z);
+        let diff = wantY - dg.rotation.y;
+        while (diff > PI) diff -= PI * 2; while (diff < -PI) diff += PI * 2;
+        dg.rotation.y += diff * Math.min(1, dt * 8);
+        dLegs.forEach((lp, i) => { lp.rotation.x = Math.sin(t * 13 + (i % 2 ? PI : 0)) * 0.5; });
+        tail.position.x = Math.sin(t * 14) * 0.035;
       });
       return dg;
     };
@@ -1805,8 +1959,8 @@
         // 委屈/饿肚子挑眉 + 泪滴
         const br = bx(eWrap, lashM, 0, 0.088, 0.036, 0.095, 0.018, 0.014, false);
         br.rotation.z = sx * 0.36; br.visible = false; brows.push(br);
-        const tr = ball(eWrap, tearM, sx * 0.035, -0.055, 0.044, 0.018, false);
-        tr.scale.set(0.85, 1.35, 0.85); tr.visible = false; tears.push(tr);
+        const tr = ball(eWrap, tearM, sx * 0.035, -0.055, 0.044, 1, false);
+        tr.scale.set(0.015, 0.024, 0.015); tr.visible = false; tears.push(tr);
 
         // 腮红
         const bl = new T.Mesh(new T.PlaneGeometry(0.145, 0.095), blushM);

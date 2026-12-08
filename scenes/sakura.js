@@ -210,7 +210,7 @@
     // #18 红拱桥下游天然青石汀步石（附带入水波纹圈）+ 摇曳翠竹丛
     for (let i = 0; i < 6; i++) {
       const sx = 5.6 + (i % 2 ? 0.28 : -0.22), sz = streamZ(5.6) - 1.5 + i * 0.60;
-      cyl(world, M.stoneD, sx, -0.10, sz, 0.30, 0.16, true).scale.set(1.15, 1, 0.88);
+      cyl(world, M.stoneD, sx, -0.10, sz, 1, 1, true).scale.set(0.35, 0.16, 0.26);
       addWaterRing(world, sx, -0.08, sz, 0.48);
     }
     const bamM = toon(0x4ea358, { rim: true }), bamL = toon(0x6ec96b, { side: T.DoubleSide });
