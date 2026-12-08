@@ -857,7 +857,7 @@ const Sim=(function(){
 })();
 
 /* ===== 他的家 · 极速懒加载全景三渲二 3D 引擎 v6（CDN 竞速 + 按需加载 scenes/ + LRU 缓存 + 动态降档 + 合成白噪音 + 真实地形拾取） ===== */
-const SYD_VER='10';
+const SYD_VER='11';
 const SYD_CDN=['https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js','https://cdn.staticfile.net/three.js/r128/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 const SYD_KEYS=['meadow','beach','forest','snow','night','sakura','room','sydney'];
 const SYD_DEF={night:'night'};
@@ -1059,6 +1059,7 @@ function sydMount(){
   h.style.background=sydBg(k);h.innerHTML='';h.appendChild(SYD.S.r.domElement);
   SYD.S.sig='';sydSize();requestAnimationFrame(sydSize);sydLoop();
   SYD_AUDIO.setScene(key);
+  if(!SYD._pre){SYD._pre=1;const _ix=SYD_KEYS.indexOf(key),_nx=[SYD_KEYS[(_ix+1)%SYD_KEYS.length],SYD_KEYS[(_ix+SYD_KEYS.length-1)%SYD_KEYS.length]];const _go=()=>_nx.forEach(k=>{if(!SCN[k])loadScriptOnce('scenes/'+k+'.js?v='+SYD_VER).catch(()=>{})});if(window.requestIdleCallback)requestIdleCallback(_go,{timeout:2500});else setTimeout(_go,1200);}
   return;
  }
  if(SYD.failed&&SYD.failKey===key){sydTag(h,'3D 没加载出来，点这里重试',1);return}
@@ -1066,7 +1067,7 @@ function sydMount(){
  sydTag(h,'3D 场景加载中…');
  if(SYD.busy)return;SYD.busy=1;
  const fade=document.getElementById('sydfade');
- if(fade)fade.style.opacity='0.85';
+ if(fade){const _ft=key==='night'?'night':sydTodNow(key);fade.style.background=_ft==='night'?'#161b40':(_ft==='dusk'?'#d8b4c8':'#f4f0f5');fade.style.opacity='0.85';}
  sydLoadScene(key)
   .then(()=>{
    requestAnimationFrame(()=>setTimeout(()=>{

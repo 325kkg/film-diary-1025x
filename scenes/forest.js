@@ -1,10 +1,10 @@
-/* scenes/forest.js (v10) — 静谧密林谷地树屋（动态太阳角度丁达尔光束 + 锯齿精模松林 + 溪石波纹） */
+/* scenes/forest.js (v11) — 静谧密林谷地树屋（动态太阳角度丁达尔光束 + 锯齿精模松林 + 溪石波纹） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.forest = function (S, H) {
-    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, addCamCollider, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+    const { T, PI, V, dm, toon, basic, addOutline, bx, cyl, ball, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, addCamCollider, mkNPC, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.4, 0.2);
     S.th = 0.55; S.ph = 1.15; S.dB = 20.8;
@@ -71,6 +71,16 @@
     cyl(lad, M.woodD, -0.26, 1.25, 0, 0.045, 2.55, true); cyl(lad, M.woodD, 0.26, 1.25, 0, 0.045, 2.55, true);
     for (let i = 0; i < 6; i++) bx(lad, M.wood, 0, 0.35 + i * 0.38, 0, 0.56, 0.06, 0.07, true);
     for (let i = 0; i < 7; i++) { const u = i / 6; bx(deck, M.wood, 1.9 + u * 2.6, 2.2 - Math.sin(u * PI) * 0.28, -0.4, 0.32, 0.06, 0.95, true); }
+    // #23 悬索桥两侧下垂麻绳护栏与竖向吊绳
+    const ropeM = toon(0xd4b684);
+    for (const sz of [-0.88, 0.08]) {
+      const rCurve = new T.CatmullRomCurve3([V(1.72, 3.02, sz), V(3.2, 2.66, sz), V(4.62, 3.05, sz)]);
+      deck.add(new T.Mesh(new T.TubeGeometry(rCurve, 12, 0.024, 5, false), ropeM));
+      for (let i = 1; i < 6; i++) {
+        const u = i / 6, px = 1.9 + u * 2.6, pyBot = 2.2 - Math.sin(u * PI) * 0.28, pyTop = rCurve.getPoint(u).y;
+        cyl(deck, ropeM, px, (pyBot + pyTop) * 0.5, sz, 0.012, pyTop - pyBot, false);
+      }
+    }
 
     const chime = new T.Group(); chime.position.set(-1.35, 3.6, 1.15); deck.add(chime);
     for (let i = -1; i <= 1; i++) cyl(chime, M.mStem, i * 0.09, -0.25, 0, 0.02, 0.36 + (i === 0 ? 0.1 : 0), false);
@@ -162,6 +172,47 @@
       step(p, dt, t) { p.x += Math.sin(t * 0.9 + p.ph) * 0.45 * dt; p.y += Math.cos(t * 1.1 + p.ph) * 0.25 * dt; p.z += Math.cos(t * 0.8 + p.ph) * 0.45 * dt; p.s = 0.55 + Math.abs(Math.sin(t * 2.5 + p.ph)) * 0.75; }
     });
     S.hooks.push((cur) => { ffMat.opacity = Math.min(0.95, cur.lamp * 0.65 + chimeBoost * 0.5); });
+
+
+    // #23 大树树根发光暖黄树洞
+    const holG = new T.Group(); holG.position.set(3.6, hFn(3.6, -2.2), -2.2); world.add(holG);
+    const hol = ball(holG, H.lampMat, -0.18, 0.45, 0.28, 1, false); hol.scale.set(0.16, 0.24, 0.10);
+    addGlow(holG, -0.22, 0.45, 0.36, 1.2, 0xffd27d, 0.55);
+
+    // #24 林间弯叶蕨类灌丛 + 树根暖棕/金黄落叶斑点
+    const fernGeo = new T.PlaneGeometry(0.18, 0.58, 1, 3);
+    const fp = fernGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) { const y = fp.getY(i) + 0.29, u = y / 0.58; fp.setXYZ(i, fp.getX(i) * (1.0 - u * 0.8), y, u * u * 0.28); }
+    fernGeo.computeVertexNormals();
+    const fernIM = new T.InstancedMesh(fernGeo, toon(0x3f8f4e, { side: T.DoubleSide }), 180);
+    let fi = 0;
+    for (let c = 0; c < 36; c++) {
+      const fx = (R() - 0.5) * 26, fz = (R() - 0.5) * 24;
+      if (Math.abs(fz - creekZ(fx)) < 1.8) continue;
+      const fy = hFn(fx, fz);
+      for (let k = 0; k < 5 && fi < 180; k++) {
+        dm.position.set(fx, fy, fz); dm.rotation.set(0.28, (k / 5) * PI * 2 + c, 0);
+        const sc = 0.75 + R() * 0.65; dm.scale.setScalar(sc); dm.updateMatrix();
+        fernIM.setMatrixAt(fi++, dm.matrix);
+      }
+    }
+    fernIM.count = fi; fernIM.instanceMatrix.needsUpdate = true; world.add(fernIM);
+
+    const leafGeo = new T.CircleGeometry(0.11, 5); leafGeo.rotateX(-PI / 2);
+    const fallIM = new T.InstancedMesh(leafGeo, toon(0xffffff), 160);
+    const fallCols = [0xc97b42, 0xe0a64c, 0x9c5a32, 0xd48e48].map((c) => new T.Color(c));
+    for (let i = 0; i < 160; i++) {
+      const lx = (R() - 0.5) * 24, lz = (R() - 0.5) * 24;
+      if (Math.abs(lz - creekZ(lx)) < 1.6) continue;
+      dm.position.set(lx, hFn(lx, lz) + 0.025, lz); dm.rotation.set(0, R() * 6.28, 0);
+      dm.scale.set(0.7 + R() * 0.9, 1, 0.7 + R() * 0.9); dm.updateMatrix();
+      fallIM.setMatrixAt(i, dm.matrix); fallIM.setColorAt(i, fallCols[i % 4]);
+    }
+    fallIM.instanceMatrix.needsUpdate = true; if (fallIM.instanceColor) fallIM.instanceColor.needsUpdate = true; world.add(fallIM);
+
+    // 森林探险人物：背着登山包走过溪桥的旅人 + 树桩旁观察蘑菇的伙伴
+    mkNPC(world, { mode: 'walk', speed: 0.85, path: [[0.5, 1.8], [0.5, 6.2], [0.5, 1.8]], u0: 0.35, top: 0xd98a4a, bot: 0x4a5c46, hair: 0x3b2c26, hairStyle: 'hat', hatCol: 0x6b533b, backpack: true, getH: (x, z) => (Math.abs(z - creekZ(0.5)) < 1.5 ? 0.24 : hFn(x, z)) });
+    mkNPC(world, { mode: 'sit', x: 2.2, y: hFn(2.2, 2.9) + 0.42, z: 2.9, rotY: -0.6, top: 0x5c946e, bot: 0x3b4252, hair: 0x2e211b, hairStyle: 'bun', prop: 'coffee' });
 
     createSheep3D({ sceneKey: 'forest', sheepSpawn: [0.3, hFn(0.3, 1.8), 1.8], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 8.5 && z < creekZ(x) - 1.5 });
   };

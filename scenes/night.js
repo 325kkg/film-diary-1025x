@@ -1,10 +1,10 @@
-/* scenes/night.js (v10) — 山顶星空露营地（360° 球面无死角银河 + 有机连绵山脊 + 银河倒影镜湖 + 望远镜特写） */
+/* scenes/night.js (v11) — 山顶星空露营地（360° 球面无死角银河 + 有机连绵山脊 + 银河倒影镜湖 + 望远镜特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.night = function (S, H) {
-    const { T, PI, V, toon, metal, basic, bx, cyl, ball, cone, ao, addGlow, addCircleObstacle, addMidgroundPineRing, mkPine, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+    const { T, PI, V, toon, metal, basic, bx, cyl, ball, cone, ao, addGlow, addCircleObstacle, mkNPC, addMidgroundPineRing, mkPine, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.0, 0.2);
     S.th = 0.48; S.ph = 1.14; S.dB = 20.5;
@@ -100,6 +100,8 @@
           vec3 col = mix(vec3(0.08, 0.14, 0.36), vec3(0.20, 0.26, 0.58), smoothstep(-0.4, 0.8, rip));
           float mwDist = abs(p.y * 0.85 - p.x * 0.45 + rip * 0.04);
           col += vec3(0.32, 0.24, 0.58) * exp(-mwDist * 4.5) * 0.85;
+          float aurR = exp(-abs(p.y + 0.35 + sin(p.x * 4.0 + uT * 0.7) * 0.14) * 5.0);
+          col += mix(vec3(0.14, 0.78, 0.56), vec3(0.54, 0.32, 0.88), 0.5 + 0.5 * sin(p.x * 3.0 - uT * 0.5)) * aurR * 0.42;
           col *= mix(1.0, 0.58, smoothstep(0.62, 0.96, r));
           float spark = pow(max(0.0, sin(p.x * 31.0 + uT) * cos(p.y * 33.0 - uT * 1.5)), 12.0);
           col += vec3(1.0, 0.92, 0.72) * spark * 1.4;
@@ -150,6 +152,43 @@
       sMat.opacity = Math.min(0.95, cur.lamp * 0.72);
       M.tentGlow.emissiveIntensity = cur.win * 0.65; M.tent2.emissiveIntensity = cur.win * 0.55;
     });
+
+
+    // #27 高空流动极光幕帘着色器（青绿/淡紫半透明丝带，夜晚温柔绽放）
+    const uAurT = { value: 0 }, uAurOp = { value: 0.72 };
+    const aurGeo = new T.CylinderGeometry(74, 74, 24, 48, 4, true, PI * 0.78, PI * 0.85);
+    const aurMat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false,
+      uniforms: { uT: uAurT, uOp: uAurOp },
+      vertexShader: `
+        uniform float uT; varying vec2 vUv;
+        void main(){
+          vUv = uv; vec3 p = position;
+          p.x += sin(uv.x * 12.0 + uT * 0.65) * 3.8;
+          p.z += cos(uv.x * 9.0 - uT * 0.55) * 3.8;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }`,
+      fragmentShader: `
+        uniform float uT, uOp; varying vec2 vUv;
+        void main(){
+          float fadeX = sin(vUv.x * 3.14159);
+          float fadeY = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+          float curtain = 0.55 + 0.45 * sin(vUv.x * 26.0 + uT * 0.9 + sin(vUv.x * 9.0 - uT * 0.4) * 2.0);
+          float bands = smoothstep(0.2, 0.92, curtain);
+          vec3 col = mix(vec3(0.16, 0.92, 0.66), vec3(0.58, 0.38, 0.96), vUv.y * 0.85 + 0.15 * sin(vUv.x * 8.0 + uT));
+          float a = fadeX * fadeY * bands * uOp * 0.46;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(col, a);
+        }`
+    });
+    const aurora = new T.Mesh(aurGeo, aurMat);
+    aurora.position.set(0, 28, 0); S.scene.add(aurora);
+    S.anim.push((dt, t) => { uAurT.value = t; });
+    S.hooks.push((cur) => { uAurOp.value = Math.min(0.88, cur.lamp * 0.68); });
+
+    // 星空露营观星人物：毛毯上裹围巾观星的旅人 + 望远镜旁的观星伙伴
+    mkNPC(world, { mode: 'sit', x: -0.55, y: 0.06, z: 2.15, rotY: 2.6, top: 0x5c7aa8, bot: 0x2c334a, hair: 0x2a201b, hairStyle: 'beanie', hatCol: 0xe8a85c, scarf: 0xe66a6a });
+    mkNPC(world, { mode: 'stand', x: 1.25, z: 0.15, rotY: -1.1, top: 0x8a6db8, bot: 0x363b52, hair: 0x3b2c26, hairStyle: 'long', scarf: 0xfff0c2 });
 
     createSheep3D({ sceneKey: 'night', sheepSpawn: [-0.1, 0.05, 1.85], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 8.5 });
   };

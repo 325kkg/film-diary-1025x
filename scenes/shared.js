@@ -1,5 +1,5 @@
 /* ============================================================================
-   scenes/shared.js (v10) — 动漫电影级公共美术库
+   scenes/shared.js (v11) — 动漫电影级公共美术库
    v8 核心升级：
    1. 树叶回退原版 5 瓣星状细叶簇（mkBlossomGeo）+ 暗色内衬体积 + 2.2× 茂盛密度 + 5-6 主枝；松树/棕榈保留精模
    2. 玻璃海物理水深透明度衰减（0-6m 极清透、6-16m 翡翠绿、16m+ 深海蓝）+ 收薄细腻蕾丝白浪
@@ -55,9 +55,15 @@
             pushTri(base, p1, p2);
           }
         }
+        // 球面平滑法线重塑（Stylized Normals）：让花叶簇呈现宫崎骏动画般的柔和体积明暗
+        const SN = [];
+        for (let i = 0; i < P.length; i += 3) {
+          const v = V(P[i], P[i + 1] + 0.18, P[i + 2]).normalize();
+          SN.push(v.x * 0.72 + N[i] * 0.28, v.y * 0.72 + N[i + 1] * 0.28, v.z * 0.72 + N[i + 2] * 0.28);
+        }
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
-        g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+        g.setAttribute('normal', new T.Float32BufferAttribute(SN, 3));
         return g;
       };
 
@@ -139,11 +145,13 @@
       })();
 
       // 程序化手绘微纹理（灰泥、木纹、屋瓦、手办绒毛）
+      const maxAniso = (E.r && E.r.capabilities && E.r.capabilities.getMaxAnisotropy) ? Math.min(4, E.r.capabilities.getMaxAnisotropy()) : 1;
       const mkTex = (drawFn) => {
         const c = document.createElement('canvas'); c.width = c.height = 128;
         drawFn(c.getContext('2d'));
         const t = new T.CanvasTexture(c);
         t.wrapS = t.wrapT = T.RepeatWrapping;
+        t.anisotropy = maxAniso;
         return t;
       };
       C.plasterTex = mkTex((g) => {
@@ -175,6 +183,22 @@
             const x = c * 16 + (r % 2 ? 8 : 0);
             g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke();
           }
+        }
+      });
+      C.paveTex = mkTex((g) => {
+        g.fillStyle = '#f2ede4'; g.fillRect(0, 0, 128, 128);
+        const R = makeRng(47);
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const v = 232 + Math.floor(R() * 18);
+            g.fillStyle = `rgb(${v},${v - 4},${v - 10})`;
+            g.fillRect(c * 32 + 1, r * 32 + 1, 30, 30);
+          }
+        }
+        g.strokeStyle = 'rgba(110, 96, 82, 0.24)'; g.lineWidth = 2;
+        for (let i = 0; i <= 128; i += 32) {
+          g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke();
+          g.beginPath(); g.moveTo(0, i); g.lineTo(128, i); g.stroke();
         }
       });
       // 手绘毛绒/羊毛微纹理（用于康康手办质感）
@@ -285,18 +309,20 @@
       C.FOOT_GEO = new T.CircleGeometry(0.11, 10); C.FOOT_GEO.rotateX(-PI / 2);
 
       C.keepGeo = new Set([C.BX, C.CY, C.SP, C.CN, C.BLOSSOM_GEO, C.MID_BLOSSOM_GEO, C.PINE_TIER_GEO, C.FLOWER_GEO, C.ROOF_PRISM_GEO, C.PETAL_GEO, C.AO_GEO, C.FOOT_GEO]);
-      C.keepTex = new Set([C.plasterTex, C.woodTex, C.roofTex, C.woolTex, C.winLitTex, C.winDarkTex, C.aoTex, C.glowTex, C.zzzTex, C.hatTex, C.blushTex, E.gt, E.envT]);
+      C.keepTex = new Set([C.plasterTex, C.woodTex, C.roofTex, C.paveTex, C.woolTex, C.winLitTex, C.winDarkTex, C.aoTex, C.glowTex, C.zzzTex, C.hatTex, C.blushTex, E.gt, E.envT]);
     }
 
-    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, AO_GEO, FOOT_GEO, plasterTex, woodTex, roofTex, woolTex, winLitTex, winDarkTex, aoTex, glowTex, zzzTex, hatTex, blushTex } = E.cache;
-    const tex = { plaster: plasterTex, wood: woodTex, roof: roofTex, wool: woolTex };
+    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, AO_GEO, FOOT_GEO, plasterTex, woodTex, roofTex, paveTex, woolTex, winLitTex, winDarkTex, aoTex, glowTex, zzzTex, hatTex, blushTex } = E.cache;
+    const tex = { plaster: plasterTex, wood: woodTex, roof: roofTex, pave: paveTex, wool: woolTex };
 
     // ===== 三渲二核心着色：冷暖色偏阴影（蓝紫暗面） + 菲涅尔边缘光 + 世界空间防拉伸纹理 =====
     const toonU = {
       uRimCol: { value: new T.Color(0xfff5e0) },
       uRimStr: { value: 0.22 },
       uShadTint: { value: new T.Color(0x6e6ba8) },
-      uShadAmt: { value: 0.22 }
+      uShadAmt: { value: 0.22 },
+      uMistStr: { value: 0.0 },
+      uMistCol: { value: new T.Color(0xeef2f8) }
     };
     const rimTgt = new T.Color(0xfff5e0), shadTgt = new T.Color(0x6e6ba8);
     let rimStrTgt = 0.22, shadAmtTgt = 0.22;
@@ -315,40 +341,47 @@
       toonU.uRimStr.value += (rimStrTgt - toonU.uRimStr.value) * k;
       toonU.uShadTint.value.lerp(shadTgt, k);
       toonU.uShadAmt.value += (shadAmtTgt - toonU.uShadAmt.value) * k;
+      const _mTgt = S.weather === 'mist' ? 0.58 : (S.weather === 'rain' ? 0.22 : 0.0);
+      toonU.uMistStr.value += (_mTgt - toonU.uMistStr.value) * k;
+      if (S.scene.fog) toonU.uMistCol.value.copy(S.scene.fog.color);
     });
 
     const toon = (color, opts) => {
       const o = Object.assign({ color, gradientMap: E.gt }, opts || {});
       const useRim = !!o.rim;
+      const useRootAO = !!o.rootAO;
       const worldScale = o.worldTex ? (typeof o.worldTex === 'number' ? o.worldTex : 0.42) : 0;
       const wMap = worldScale ? o.map : null;
       delete o.rim;
+      delete o.rootAO;
       delete o.worldTex;
       if (worldScale) delete o.map;
 
       const m = new T.MeshToonMaterial(o);
-      const cacheKey = `toon-v8-r${useRim ? 1 : 0}-w${worldScale ? 1 : 0}`;
+      const cacheKey = `toon-v11-r${useRim ? 1 : 0}-w${worldScale ? 1 : 0}-a${useRootAO ? 1 : 0}`;
       m.customProgramCacheKey = () => cacheKey;
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uRimCol = toonU.uRimCol;
         sh.uniforms.uRimStr = toonU.uRimStr;
         sh.uniforms.uShadTint = toonU.uShadTint;
         sh.uniforms.uShadAmt = toonU.uShadAmt;
+        sh.uniforms.uMistStr = toonU.uMistStr;
+        sh.uniforms.uMistCol = toonU.uMistCol;
+        sh.vertexShader = 'varying vec3 vWPos7;\nvarying vec3 vWNrm7;\n' + sh.vertexShader.replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+           vec4 _wp7 = vec4(transformed, 1.0);
+           #ifdef USE_INSTANCING
+           _wp7 = instanceMatrix * _wp7;
+           #endif
+           _wp7 = modelMatrix * _wp7;
+           vWPos7 = _wp7.xyz;
+           vWNrm7 = normalize(mat3(modelMatrix) * objectNormal);`
+        );
         if (worldScale && wMap) {
           sh.uniforms.uWMap = { value: wMap };
           sh.uniforms.uWScale = { value: worldScale };
-          sh.vertexShader = 'varying vec3 vWPos7;\nvarying vec3 vWNrm7;\n' + sh.vertexShader.replace(
-            '#include <worldpos_vertex>',
-            `#include <worldpos_vertex>
-             vec4 _wp7 = vec4(transformed, 1.0);
-             #ifdef USE_INSTANCING
-             _wp7 = instanceMatrix * _wp7;
-             #endif
-             _wp7 = modelMatrix * _wp7;
-             vWPos7 = _wp7.xyz;
-             vWNrm7 = normalize(mat3(modelMatrix) * objectNormal);`
-          );
-          sh.fragmentShader = 'uniform sampler2D uWMap;\nuniform float uWScale;\nvarying vec3 vWPos7;\nvarying vec3 vWNrm7;\n' + sh.fragmentShader.replace(
+          sh.fragmentShader = 'uniform sampler2D uWMap;\nuniform float uWScale;\n' + sh.fragmentShader.replace(
             '#include <map_fragment>',
             `#include <map_fragment>
              vec3 _an7 = abs(vWNrm7);
@@ -356,14 +389,19 @@
              diffuseColor.rgb *= mix(vec3(1.0), texture2D(uWMap, _wuv7 * uWScale).rgb, 0.85);`
           );
         }
-        sh.fragmentShader = 'uniform vec3 uRimCol;\nuniform float uRimStr;\nuniform vec3 uShadTint;\nuniform float uShadAmt;\n' + sh.fragmentShader.replace(
+        sh.fragmentShader = 'varying vec3 vWPos7;\nvarying vec3 vWNrm7;\nuniform vec3 uRimCol;\nuniform float uRimStr;\nuniform vec3 uShadTint;\nuniform float uShadAmt;\nuniform float uMistStr;\nuniform vec3 uMistCol;\n' + sh.fragmentShader.replace(
           '#include <dithering_fragment>',
           `float _lum7 = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
            float _shM7 = smoothstep(0.58, 0.12, _lum7);
            gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * uShadTint * 1.42, _shM7 * uShadAmt);
+           ${useRootAO ? `float _rAO = smoothstep(0.0, 0.85, max(0.0, vWPos7.y - 0.12)); gl_FragColor.rgb *= mix(0.76, 1.0, _rAO);` : ''}
            ${useRim ? `vec3 _rN = normalize(vNormal); vec3 _rV = normalize(vViewPosition);
            float _rF = pow(1.0 - clamp(abs(dot(_rN, _rV)), 0.0, 1.0), 3.0);
            gl_FragColor.rgb += uRimCol * _rF * uRimStr;` : ''}
+           if (uMistStr > 0.01) {
+             float _hMist = exp(-max(0.0, vWPos7.y) * 0.24) * smoothstep(6.0, 48.0, length(vWPos7.xz));
+             gl_FragColor.rgb = mix(gl_FragColor.rgb, uMistCol, clamp(_hMist * uMistStr, 0.0, 0.72));
+           }
            #include <dithering_fragment>`
         );
       };
@@ -488,6 +526,18 @@
       return sp;
     };
 
+    // 路灯/石灯笼地面暖光斑（无点光源的远景灯柱夜晚脚下也有暖黄光池）
+    const addLampPool = (par, x, y, z, radius, color, maxOp) => {
+      const mat = new T.MeshBasicMaterial({ map: glowTex, color: color || 0xffcf78, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+      const m = new T.Mesh(AO_GEO, mat);
+      m.position.set(x, y, z);
+      m.scale.set(radius * 2, 1, radius * 2);
+      m.renderOrder = 1;
+      par.add(m);
+      S.glows.push({ mat, max: maxOp !== undefined ? maxOp : 0.42 });
+      return m;
+    };
+
     // ===== 水岸互动波纹圈 =====
     const uRipTime = { value: 0 };
     const ripMat = new T.ShaderMaterial({
@@ -544,6 +594,10 @@
             float h = d.y;
             vec3 col = h >= 0.0 ? mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.55)) : mix(uHor, uBot, clamp(-h * 3.0, 0.0, 1.0));
             float sDot = max(dot(d, normalize(uSunDir)), 0.0);
+            // 太阳方位霞光带（向阳暖金橘、背阳清冷蓝紫）
+            float horBand = exp(-max(0.0, h) * 4.8);
+            float aziGlow = pow(sDot, 2.2) * horBand * 0.42;
+            col += mix(uSunCol, vec3(1.0, 0.56, 0.34), 0.45) * aziGlow * (1.0 - uNight * 0.92);
             float sunHalo = pow(sDot, 12.0) * 0.28 + pow(sDot, 160.0) * 0.95;
             float sunDisc = smoothstep(0.9972, 0.9988, sDot);
             col += uSunCol * (sunHalo + sunDisc * 1.1) * (1.0 - uNight * 0.92);
@@ -619,7 +673,39 @@
         geo.setAttribute('color', new T.BufferAttribute(cols, 3));
         geo.computeVertexNormals();
         const gMat = toon(0xffffff, { vertexColors: true });
-        if (opts.caustics) {
+        const uGTime = { value: 0 }, uGNight = { value: 0 }, uGCam = { value: S.cam.position };
+        S.anim.push((dt, t) => { uGTime.value = t; });
+        S.hooks.push((cur) => { uGNight.value = Math.max(0, Math.min(1, (1 - cur.pet) * 1.7)); });
+        const useCaustics = !!opts.caustics, useSparkle = !!opts.snowSparkle;
+        gMat.customProgramCacheKey = () => `ground-v11-c${useCaustics ? 1 : 0}-s${useSparkle ? 1 : 0}`;
+        const prevGC = gMat.onBeforeCompile;
+        gMat.onBeforeCompile = (shd) => {
+          if (prevGC) prevGC(shd);
+          shd.uniforms.uGT = uGTime; shd.uniforms.uGN = uGNight; shd.uniforms.uGCam = uGCam;
+          shd.fragmentShader = 'uniform float uGT, uGN;\nuniform vec3 uGCam;\n' + shd.fragmentShader.replace(
+            '#include <dithering_fragment>',
+            `// 地表缓慢流动云影（微风掠过的动态光影层次）
+             vec2 _cuv = vWPos7.xz * 0.042 + vec2(uGT * 0.032, uGT * 0.018);
+             float _cld = sin(_cuv.x * 2.1 + sin(_cuv.y * 1.7)) * cos(_cuv.y * 2.3 - cos(_cuv.x * 1.5));
+             float _cShad = smoothstep(0.28, 0.88, _cld) * 0.11 * (1.0 - uGN * 0.85);
+             gl_FragColor.rgb *= (1.0 - _cShad);
+             ${useCaustics ? `if (vWPos7.y < 0.03) {
+               float mask = smoothstep(0.03, -0.06, vWPos7.y);
+               vec2 q = vWPos7.xz * 1.15;
+               float c1 = sin(q.x * 2.5 - uGT * 2.1 + sin(q.y * 2.3 + uGT * 1.3));
+               float c2 = cos(q.y * 2.7 - uGT * 1.7 + cos(q.x * 2.1 - uGT * 1.5));
+               float net = pow(clamp(1.0 - abs(c1 + c2) * 0.55, 0.0, 1.0), 3.8);
+               gl_FragColor.rgb += vec3(0.36, 0.58, 0.56) * net * mask * (1.0 - uGN * 0.78);
+             }` : ''}
+             ${useSparkle ? `vec3 _sv = normalize(uGCam - vWPos7);
+             vec2 _spCell = floor(vWPos7.xz * 7.5);
+             float _spRnd = fract(sin(dot(_spCell, vec2(127.1, 311.7))) * 43758.5453);
+             float _spGlint = pow(max(0.0, sin(_spRnd * 62.8 + _sv.x * 18.0 + _sv.z * 18.0)), 26.0);
+             gl_FragColor.rgb += vec3(0.55, 0.72, 0.95) * _spGlint * step(0.84, _spRnd) * (1.0 - uGN * 0.65);` : ''}
+             #include <dithering_fragment>`
+          );
+        };
+        if (false) {
           const uCT = { value: 0 }, uCN = { value: 0 };
           S.anim.push((dt, t) => { uCT.value = t; });
           S.hooks.push((cur) => { uCN.value = Math.max(0, Math.min(1, (1 - cur.pet) * 1.7)); });
@@ -916,7 +1002,7 @@
       }
       trunkIM.instanceMatrix.needsUpdate = true; crownIM.instanceMatrix.needsUpdate = true;
       if (crownIM.instanceColor) crownIM.instanceColor.needsUpdate = true;
-      trunkIM.frustumCulled = false; crownIM.frustumCulled = false;
+      trunkIM.boundingSphere = new T.Sphere(V(0, 3, 0), 85); crownIM.boundingSphere = new T.Sphere(V(0, 5, 0), 85); trunkIM.frustumCulled = true; crownIM.frustumCulled = true;
       par.add(trunkIM); par.add(crownIM);
     };
 
@@ -944,7 +1030,7 @@
           }
         }
       }
-      [trunkIM, c1IM, c2IM, snowIM].forEach((m) => { if (m) { m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; par.add(m); } });
+      [trunkIM, c1IM, c2IM, snowIM].forEach((m) => { if (m) { m.instanceMatrix.needsUpdate = true; m.boundingSphere = new T.Sphere(V(0, 4, 0), 85); m.frustumCulled = true; par.add(m); } });
     };
 
     const mkPine = (par, x, y, z, Ht, o) => {
@@ -1008,7 +1094,7 @@
         trunkIM.setMatrixAt(i, dm.matrix); leafIM.setMatrixAt(i, dm.matrix);
       }
       trunkIM.instanceMatrix.needsUpdate = true; leafIM.instanceMatrix.needsUpdate = true;
-      trunkIM.frustumCulled = false; leafIM.frustumCulled = false;
+      trunkIM.boundingSphere = new T.Sphere(V(0, 3, 0), 88); leafIM.boundingSphere = new T.Sphere(V(0, 5, 0), 88); trunkIM.frustumCulled = true; leafIM.frustumCulled = true;
       par.add(trunkIM); par.add(leafIM);
     };
 
@@ -1063,6 +1149,7 @@
         ao(par, x, z, 0.65, 0.65, (y || 0) + 0.018);
       }
       addGlow(g, 0, H0 + 0.12, 0, noLight ? 1.0 : 1.35, 0xffcf7a, 0.62);
+      addLampPool(par, x, (y || 0) + 0.025, z, noLight ? 2.1 : 2.6, 0xffcf78, noLight ? 0.34 : 0.42);
       return g;
     };
 
@@ -1250,6 +1337,165 @@
     };
 
 
+
+    // ===== 动漫风精雕场景人物（路人/咖啡客/拍照游客/和服游人/垂钓者/画家/雪地孩童等） =====
+    const mkNPC = (par, o) => {
+      o = o || {};
+      const g = new T.Group();
+      const sc = o.scale || 0.92;
+      const skinM = toon(o.skin || 0xfde1c8, { rim: true });
+      const hairM = toon(o.hair || 0x3b2c26, { rim: true });
+      const topM = toon(o.top || 0x5c80bc, { rim: true });
+      const botM = toon(o.bot || 0x3b4252);
+      const shoeM = toon(o.shoe || 0x2c2420);
+      const eyeM = basic(0x1f1714);
+
+      // 头部 + 发型 + 精致五官
+      const headG = new T.Group(); headG.position.set(0, 1.38, 0); g.add(headG);
+      const hd = ball(headG, skinM, 0, 0, 0, 1, true); hd.scale.set(0.18, 0.19, 0.175);
+      // 头发主帽冠
+      const hr = ball(headG, hairM, 0, 0.045, -0.025, 1, true); hr.scale.set(0.195, 0.185, 0.195);
+      if (o.hairStyle === 'bun') {
+        ball(headG, hairM, 0, 0.18, -0.11, 0.085, true);
+      } else if (o.hairStyle === 'long') {
+        const backH = bx(headG, hairM, 0, -0.14, -0.12, 0.30, 0.32, 0.11, true);
+        backH.rotation.x = 0.08;
+      } else if (o.hairStyle === 'hat' || o.hairStyle === 'beanie') {
+        const hCol = toon(o.hatCol || 0xd96b52, { rim: true });
+        if (o.hairStyle === 'beanie') {
+          const bn = ball(headG, hCol, 0, 0.10, -0.01, 1, true); bn.scale.set(0.20, 0.16, 0.20);
+          ball(headG, toon(0xfffaf0), 0, 0.27, -0.01, 0.052, false);
+        } else {
+          cyl(headG, hCol, 0, 0.12, 0, 0.29, 0.03, true);
+          cyl(headG, hCol, 0, 0.19, 0, 0.17, 0.13, true);
+        }
+      }
+      for (const sx of [-0.062, 0.062]) ball(headG, eyeM, sx, -0.01, 0.158, 0.02, false);
+
+      // 躯干（外套 / 连衣裙 / 和服）
+      const torso = new T.Group(); torso.position.set(0, 0.94, 0); g.add(torso);
+      if (o.outfit === 'dress' || o.outfit === 'kimono') {
+        cone(torso, topM, 0, -0.08, 0, 0.24, 0.68, true);
+        if (o.outfit === 'kimono') {
+          const obiM = toon(o.obi || 0xe85d75, { rim: true });
+          cyl(torso, obiM, 0, -0.02, 0, 0.17, 0.15, false);
+          bx(torso, obiM, 0, -0.02, -0.17, 0.18, 0.14, 0.08, false);
+        }
+      } else {
+        const body = cyl(torso, topM, 0, 0.02, 0, 0.165, 0.48, true);
+        body.scale.set(1.0, 1.0, 0.78);
+        if (o.scarf) {
+          const scM = toon(o.scarf, { rim: true });
+          const scR = new T.Mesh(new T.TorusGeometry(0.14, 0.042, 7, 14), scM);
+          scR.rotation.x = PI / 2; scR.position.y = 0.24; torso.add(scR);
+        }
+        if (o.backpack) {
+          bx(torso, toon(0xb56d3b), 0, 0.02, -0.17, 0.24, 0.32, 0.14, true);
+        }
+      }
+
+      // 手臂关节 + 可选手持道具
+      const armL = new T.Group(); armL.position.set(-0.20, 1.12, 0); g.add(armL);
+      const armR = new T.Group(); armR.position.set(0.20, 1.12, 0); g.add(armR);
+      cyl(armL, topM, 0, -0.16, 0, 0.048, 0.34, true); ball(armL, skinM, 0, -0.35, 0, 0.046, false);
+      cyl(armR, topM, 0, -0.16, 0, 0.048, 0.34, true); ball(armR, skinM, 0, -0.35, 0, 0.046, false);
+
+      if (o.prop === 'bag') {
+        bx(armR, toon(o.bagCol || 0xe89c54), 0.03, -0.46, 0.02, 0.14, 0.18, 0.07, true);
+      } else if (o.prop === 'coffee') {
+        cyl(armR, toon(0xfffaf0), 0, -0.35, 0.06, 0.035, 0.10, false);
+        armR.rotation.x = -0.85;
+      } else if (o.prop === 'camera') {
+        bx(armR, toon(0x282832), -0.14, -0.26, 0.14, 0.14, 0.09, 0.07, false);
+        cyl(armR, S.silverM, -0.14, -0.26, 0.19, 0.03, 0.04, false).rotation.x = PI / 2;
+        armR.rotation.x = -1.35; armL.rotation.x = -1.25;
+      } else if (o.prop === 'rod') {
+        cyl(armR, toon(0x6b4c35), 0, -0.32, 0.72, 0.015, 1.55, false).rotation.x = PI / 2 - 0.35;
+        armR.rotation.x = -0.75;
+      }
+
+      // 双腿关节
+      const legL = new T.Group(); legL.position.set(-0.085, 0.64, 0); g.add(legL);
+      const legR = new T.Group(); legR.position.set(0.085, 0.64, 0); g.add(legR);
+      cyl(legL, botM, 0, -0.28, 0, 0.056, 0.56, true);
+      cyl(legR, botM, 0, -0.28, 0, 0.056, 0.56, true);
+      bx(legL, shoeM, 0, -0.58, 0.03, 0.09, 0.07, 0.16, false);
+      bx(legR, shoeM, 0, -0.58, 0.03, 0.09, 0.07, 0.16, false);
+
+      g.scale.setScalar(sc);
+      const gh = o.getH || S.getGroundH || (() => 0);
+      const x0 = o.x || 0, z0 = o.z || 0;
+      const y0 = o.y !== undefined ? o.y : gh(x0, z0);
+      g.position.set(x0, y0, z0);
+      if (o.rotY !== undefined) g.rotation.y = o.rotY;
+      par.add(g);
+
+      if (o.mode === 'sit') {
+        legL.rotation.x = -1.42; legR.rotation.x = -1.42;
+        g.position.y = y0 - 0.14 * sc;
+      }
+
+      const ph = o.ph || (x0 * 1.7 + z0 * 2.3);
+      const path = o.path || null;
+      let seg = 0, u = o.u0 || 0;
+      const spd = o.speed || 1.05;
+
+      S.anim.push((dt, t) => {
+        if (o.mode === 'walk' && path && path.length >= 2) {
+          const a = path[seg], b = path[(seg + 1) % path.length];
+          const dist = Math.max(0.1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+          u += (spd * dt) / dist;
+          if (u >= 1) { u -= 1; seg = (seg + 1) % path.length; }
+          const pA = path[seg], pB = path[(seg + 1) % path.length];
+          const nx = pA[0] + (pB[0] - pA[0]) * u, nz = pA[1] + (pB[1] - pA[1]) * u;
+          g.position.set(nx, o.y !== undefined ? o.y : gh(nx, nz), nz);
+          const wantY = Math.atan2(pB[0] - pA[0], pB[1] - pA[1]);
+          let diff = wantY - g.rotation.y;
+          while (diff > PI) diff -= PI * 2; while (diff < -PI) diff += PI * 2;
+          g.rotation.y += diff * Math.min(1, dt * 8);
+          const sw = Math.sin(t * 6.8 + ph);
+          legL.rotation.x = sw * 0.45; legR.rotation.x = -sw * 0.45;
+          if (o.prop !== 'coffee' && o.prop !== 'camera') { armL.rotation.x = -sw * 0.38; armR.rotation.x = sw * 0.38; }
+          torso.position.y = 0.94 + Math.abs(sw) * 0.025;
+        } else if (o.mode === 'sit') {
+          headG.rotation.y = Math.sin(t * 0.9 + ph) * 0.22;
+          if (o.prop === 'coffee') armR.rotation.x = -0.85 + Math.sin(t * 1.3 + ph) * 0.14;
+        } else if (o.mode === 'photo') {
+          headG.rotation.x = -0.22 + Math.sin(t * 1.1 + ph) * 0.06;
+          headG.rotation.y = Math.sin(t * 0.7 + ph) * 0.25;
+        } else {
+          headG.rotation.y = Math.sin(t * 1.0 + ph) * 0.24;
+          if (o.wave) armL.rotation.z = -2.4 + Math.sin(t * 5.2 + ph) * 0.28;
+        }
+      });
+      return g;
+    };
+
+    // 路人牵着的迷你小柴犬
+    const mkCuteDog = (par, path, yFixed, speed) => {
+      const dg = new T.Group(), fur = toon(0xe6a15c, { rim: true }), cream = toon(0xfff2dc);
+      const b = ball(dg, fur, 0, 0.24, 0, 1, true); b.scale.set(0.14, 0.13, 0.22);
+      ball(dg, fur, 0, 0.36, 0.20, 0.12, true);
+      ball(dg, cream, 0, 0.33, 0.29, 0.065, false);
+      for (const sx of [-0.07, 0.07]) cone(dg, fur, sx, 0.47, 0.18, 0.038, 0.09, false);
+      const tail = ball(dg, fur, 0, 0.34, -0.22, 0.055, false);
+      for (const [lx, lz] of [[-0.07, 0.11], [0.07, 0.11], [-0.07, -0.11], [0.07, -0.11]]) cyl(dg, fur, lx, 0.11, lz, 0.028, 0.20, true);
+      par.add(dg);
+      let seg = 0, u = 0.08;
+      S.anim.push((dt, t) => {
+        const a = path[seg], c = path[(seg + 1) % path.length];
+        const dist = Math.max(0.1, Math.hypot(c[0] - a[0], c[1] - a[1]));
+        u += ((speed || 1.05) * dt) / dist;
+        if (u >= 1) { u -= 1; seg = (seg + 1) % path.length; }
+        const pA = path[seg], pB = path[(seg + 1) % path.length];
+        const nx = pA[0] + (pB[0] - pA[0]) * u, nz = pA[1] + (pB[1] - pA[1]) * u;
+        dg.position.set(nx, (yFixed !== undefined ? yFixed : 0) + Math.abs(Math.sin(t * 11)) * 0.03, nz);
+        dg.rotation.y = Math.atan2(pB[0] - pA[0], pB[1] - pA[1]);
+        tail.position.x = Math.sin(t * 12) * 0.03;
+      });
+      return dg;
+    };
+
     // ===== 轻量级天气系统（晴 / 雨 / 雾 / 暴雪，纯实例化 + 零贴图） =====
     const initWeather = () => {
       S.weather = S.weather || 'clear';
@@ -1281,7 +1527,7 @@
         const isMist = S.weather === 'mist';
         rainIM.visible = isRain;
         if (ripIM) ripIM.visible = isRain;
-        S.weatherFogMul = isMist ? 2.55 : (isRain ? 1.48 : 1.0);
+        S.weatherFogMul = isMist ? 1.42 : (isRain ? 1.32 : 1.0);
         if (global.SYD_AUDIO && global.SYD_AUDIO.setWeather) global.SYD_AUDIO.setWeather(S.weather);
       };
 
@@ -1929,7 +2175,7 @@
     return {
       T, PI, V, dm, rng: makeRng, toon, metal, basic, addOutline,
       BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, tex,
-      add, bx, cyl, ball, cone, ao, addGlow, addWaterRing,
+      add, bx, cyl, ball, cone, ao, addGlow, addLampPool, addWaterRing, mkNPC, mkCuteDog,
       addBoxObstacle, addCircleObstacle, addCamCollider, isBlocked, resolveObstacles,
       addSkyDome, addInfiniteGround, addDistantHills, addClouds,
       tubeInto, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, addMidgroundPalmRing, mkPalm, mkPine, mkLampPost, mkCoastOcean, mkRiverWater, mkParticles, spawnPetalBurst,

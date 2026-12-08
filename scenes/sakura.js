@@ -1,10 +1,10 @@
-/* scenes/sakura.js (v10) — 日式春日樱花溪谷（溪流游动锦鲤 + 水岸波纹圈 + 岸景樱花粉倒影 + 高精溪岸） */
+/* scenes/sakura.js (v11) — 日式春日樱花溪谷（溪流游动锦鲤 + 水岸波纹圈 + 岸景樱花粉倒影 + 高精溪岸） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.sakura = function (S, H) {
-    const { T, PI, V, dm, toon, basic, bx, cyl, ball, cone, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
+    const { T, PI, V, dm, toon, basic, bx, cyl, ball, cone, ao, addGlow, addLampPool, addWaterRing, addBoxObstacle, addCircleObstacle, mkNPC, mkFineTree, addMidgroundTreeRing, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
 
     S.tgt.set(0.0, 2.0, 0.2);
     S.th = 0.5; S.ph = 1.15; S.dB = 20.4;
@@ -43,16 +43,50 @@
     };
     const sakPal = [0xff9ec0, 0xffb7cf, 0xffd1e0, 0xffeaf1, 0xffc4d8];
 
-    // ===== 溪流中悠游的 8 条彩色锦鲤（红/白/金三色，摇尾巡游） =====
+    // ===== #19 精雕流线花色锦鲤（红白大正三色/黄金锦鲤贴图 + 燕尾分叉尾鳍，10 条） =====
+    const mkKoiTex = (kind) => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const g = c.getContext('2d');
+      if (kind === 0) {
+        g.fillStyle = '#fff9f2'; g.fillRect(0, 0, 128, 64);
+        g.fillStyle = '#e8432e'; g.beginPath(); g.ellipse(38, 32, 22, 18, 0.2, 0, PI * 2); g.fill();
+        g.beginPath(); g.ellipse(86, 30, 18, 16, -0.2, 0, PI * 2); g.fill();
+      } else if (kind === 1) {
+        g.fillStyle = '#ffb536'; g.fillRect(0, 0, 128, 64);
+        g.fillStyle = '#ffe27a'; g.fillRect(0, 22, 128, 20);
+      } else {
+        g.fillStyle = '#fff9f2'; g.fillRect(0, 0, 128, 64);
+        g.fillStyle = '#e8432e'; g.beginPath(); g.ellipse(46, 32, 20, 18, 0, 0, PI * 2); g.fill();
+        g.fillStyle = '#242228'; g.beginPath(); g.ellipse(76, 28, 12, 11, 0.3, 0, PI * 2); g.fill();
+      }
+      g.fillStyle = '#181414'; g.beginPath(); g.arc(16, 28, 3.2, 0, PI * 2); g.fill();
+      return new T.CanvasTexture(c);
+    };
+    const koiBodyGeo = (() => {
+      const pts = [];
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12, y = (u - 0.5) * 0.34, r = Math.max(0.002, Math.sin(Math.pow(u, 0.72) * PI) * 0.068);
+        pts.push(new T.Vector2(r, y));
+      }
+      const g = new T.LatheGeometry(pts, 12);
+      g.rotateZ(-PI / 2); g.scale(1.0, 0.92, 0.72); g.computeVertexNormals(); return g;
+    })();
+    const koiTailGeo = (() => {
+      const s = new T.Shape();
+      s.moveTo(0, 0); s.quadraticCurveTo(-0.05, 0.05, -0.12, 0.08);
+      s.quadraticCurveTo(-0.08, 0, -0.12, -0.08); s.quadraticCurveTo(-0.05, -0.05, 0, 0);
+      return new T.ShapeGeometry(s, 3);
+    })();
+    const koiMats = [0, 1, 2].map((k) => toon(0xffffff, { map: mkKoiTex(k), rim: true }));
+    const koiFinMats = [toon(0xfff5ec, { side: T.DoubleSide }), toon(0xffc95c, { side: T.DoubleSide }), toon(0xff6b52, { side: T.DoubleSide })];
     const koiList = [];
-    const koiCols = [0xff5238, 0xfff8f0, 0xffa828, 0xff6b52];
-    for (let i = 0; i < 8; i++) {
-      const kg = new T.Group(), km = toon(koiCols[i % koiCols.length], { rim: true });
-      ball(kg, km, 0, 0, 0, 1, false).scale.set(0.20, 0.065, 0.075);
-      const tail = cone(kg, km, -0.24, 0, 0, 0.065, 0.16, false); tail.rotation.z = -PI / 2;
-      if (i % 2 === 0) ball(kg, basic(0xffffff), 0.04, 0.03, 0, 0.055, false);
+    for (let i = 0; i < 10; i++) {
+      const kg = new T.Group(), km = koiMats[i % 3], fm = koiFinMats[i % 3];
+      kg.add(new T.Mesh(koiBodyGeo, km));
+      const tail = new T.Group(); tail.position.set(-0.16, 0, 0);
+      tail.add(new T.Mesh(koiTailGeo, fm)); kg.add(tail);
       world.add(kg);
-      koiList.push({ g: kg, tail, x: -12 + i * 3.4, dir: i % 2 ? 1 : -1, lane: ((i % 3) - 1) * 0.62, sp: 0.55 + (i % 4) * 0.14, ph: i * 1.3 });
+      koiList.push({ g: kg, tail, x: -13 + i * 2.9, dir: i % 2 ? 1 : -1, lane: ((i % 3) - 1) * 0.62, sp: 0.55 + (i % 4) * 0.13, ph: i * 1.25 });
     }
     S.anim.push((dt, t) => {
       for (const k of koiList) {
@@ -62,7 +96,7 @@
         const dzdx = Math.cos(k.x * 0.14) * 1.5 * 0.14;
         k.g.position.set(k.x, -0.22, z);
         k.g.rotation.y = Math.atan2(-dzdx * k.dir, k.dir);
-        k.tail.rotation.y = Math.sin(t * 9.5 + k.ph) * 0.42;
+        k.tail.rotation.y = Math.sin(t * 10.5 + k.ph) * 0.45;
       }
     });
 
@@ -137,6 +171,7 @@
         S.clickables.push({ mesh: lg, onClick: () => { spawnPetalBurst(V(x, y + 1.5, z), [0xffe08a, 0xffb7cf], 16); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('石灯笼暖暖的亮起来了 🏮'); } });
       }
       addGlow(lg, 0, 1.35, 0, 1.35, 0xffd280, 0.62);
+      addLampPool(world, x, y + 0.03, z, 1.85, 0xffcf78, 0.36);
     };
     addLantern(-2.2, 2.2, false); addLantern(2.4, -2.9, false);
     for (const [lx, lz] of [[-2.1, -6.5], [2.1, -6.5], [-2.1, -13.5], [2.1, -13.5], [-2.1, -22.0], [2.1, -22.0], [7.8, 3.2], [-9.5, 3.6], [13.5, 4.2]]) addLantern(lx, lz, true);
@@ -170,6 +205,42 @@
         else { p.y += p.vy * dt; p.x += (p.vx + Math.sin(t * 1.5 + p.ph) * 0.38) * dt; p.z += Math.cos(t * 1.2 + p.ph) * 0.28 * dt; p.rx += dt * 2.1; p.ry += dt * 1.6; if (p.y < -0.08) this.spawn(p, i, false); }
       }
     });
+
+
+    // #18 红拱桥下游天然青石汀步石（附带入水波纹圈）+ 摇曳翠竹丛
+    for (let i = 0; i < 6; i++) {
+      const sx = 5.6 + (i % 2 ? 0.28 : -0.22), sz = streamZ(5.6) - 1.5 + i * 0.60;
+      cyl(world, M.stoneD, sx, -0.10, sz, 0.30, 0.16, true).scale.set(1.15, 1, 0.88);
+      addWaterRing(world, sx, -0.08, sz, 0.48);
+    }
+    const bamM = toon(0x4ea358, { rim: true }), bamL = toon(0x6ec96b, { side: T.DoubleSide });
+    for (const [bx0, bz0] of [[-3.6, 2.2], [8.8, -9.2], [-11.5, -11.5]]) {
+      const by0 = hFn(bx0, bz0);
+      for (let k = 0; k < 5; k++) {
+        const px = bx0 + (k - 2) * 0.24, pz = bz0 + (k % 2 ? 0.22 : -0.18), h = 3.8 + (k % 3) * 0.85;
+        const stalk = cyl(world, bamM, px, by0 + h * 0.5, pz, 0.048, h, true);
+        stalk.rotation.z = (k - 2) * 0.04;
+        for (let lf = 0; lf < 3; lf++) bx(world, bamL, px + (lf - 1) * 0.22, by0 + h - 0.5 - lf * 0.4, pz, 0.42, 0.02, 0.11, false).rotation.z = 0.35;
+      }
+    }
+
+    // #20 主鸟居注连绳与白色锯齿纸垂 + 参道绘马许愿木牌架
+    const ty0 = hFn(0, -8.6);
+    const shimeC = new T.CatmullRomCurve3([V(-1.35, ty0 + 2.86, -8.52), V(0, ty0 + 2.62, -8.46), V(1.35, ty0 + 2.86, -8.52)]);
+    world.add(new T.Mesh(new T.TubeGeometry(shimeC, 12, 0.075, 7, false), toon(0xd6b476)));
+    for (const sx of [-0.68, -0.22, 0.22, 0.68]) bx(world, M.cream, sx, ty0 + 2.54, -8.45, 0.08, 0.26, 0.02, false).rotation.z = sx > 0 ? 0.16 : -0.16;
+
+    const ema = new T.Group(); ema.position.set(2.45, hFn(2.45, -5.8), -5.8); ema.rotation.y = -0.35; world.add(ema);
+    cyl(ema, M.woodD, -0.78, 0.85, 0, 0.055, 1.7, true); cyl(ema, M.woodD, 0.78, 0.85, 0, 0.055, 1.7, true);
+    bx(ema, M.black, 0, 1.75, 0, 1.95, 0.12, 0.46, true);
+    const emaCols = [0xf7d694, 0xffb7cf, 0xa8d8ff, 0xfff2cc];
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) bx(ema, toon(emaCols[(r * 6 + c) % 4]), -0.60 + c * 0.24, 1.32 - r * 0.34, 0.04, 0.16, 0.20, 0.025, false);
+    addCircleObstacle(2.45, -5.8, 0.9, 0.25);
+
+    // 赏樱和服游人（红拱桥漫步、绘马架许愿、樱花树下拍照）
+    mkNPC(world, { mode: 'walk', speed: 0.78, path: [[0, -6.5], [0, 2.8], [0, -6.5]], u0: 0.42, top: 0xff9ec4, outfit: 'kimono', obi: 0xd94848, hair: 0x261d1c, hairStyle: 'bun', getH: (x, z) => { const u = (z - streamZ(0)) / 2.45; return Math.abs(u) < 1 ? (1 - u * u) * 0.78 + 0.18 : hFn(x, z); } });
+    mkNPC(world, { mode: 'stand', x: 1.95, z: -4.9, rotY: 2.5, top: 0x98b5e8, outfit: 'kimono', obi: 0xf2c06b, hair: 0x2b2220, hairStyle: 'bun' });
+    mkNPC(world, { mode: 'photo', x: -3.2, z: 2.4, rotY: 2.6, top: 0x5c6f94, bot: 0x363b4a, hair: 0x26201e, prop: 'camera' });
 
     createSheep3D({ sceneKey: 'sakura', sheepSpawn: [0.2, hFn(0.2, 3.0), 3.0], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 9.2 && Math.abs(z - streamZ(x)) > 1.85 });
   };

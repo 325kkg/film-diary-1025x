@@ -1,10 +1,10 @@
-/* scenes/meadow.js (v10) — 田园牧场花海（五瓣小雏菊花海 + 弯叶 GPU 草丛 + 蒲公英绒毛 + 彩蛋特写） */
+/* scenes/meadow.js (v11) — 田园牧场花海（五瓣小雏菊花海 + 弯叶 GPU 草丛 + 蒲公英绒毛 + 彩蛋特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.meadow = function (S, H) {
-    const { T, PI, V, dm, FLOWER_GEO, toon, basic, bx, cyl, ball, cone, ao, addBoxObstacle, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
+    const { T, PI, V, dm, FLOWER_GEO, toon, basic, bx, cyl, ball, cone, ao, addBoxObstacle, mkFineTree, mkNPC, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, PETAL_GEO, tex } = H;
 
     S.tgt.set(0.0, 2.1, 0.2);
     S.th = 0.45; S.ph = 1.16; S.dB = 20.2;
@@ -226,6 +226,50 @@
       spawn(p, _, init) { p.x = -14 + p.R() * 28; p.z = -14 + p.R() * 28; p.y = init ? 0.5 + p.R() * 4.5 : 0.4; p.vx = 0.35 + p.R() * 0.3; p.vy = 0.14 + p.R() * 0.18; p.s = 0.7 + p.R() * 0.6; },
       step(p, dt, t) { p.x += (p.vx + Math.sin(t * 1.2 + p.ph) * 0.25) * dt; p.y += (p.vy + Math.cos(t * 1.5 + p.ph) * 0.12) * dt; p.z += Math.cos(t + p.ph) * 0.2 * dt; if (p.y > 6.5 || p.x > 16) this.spawn(p, 0, false); }
     });
+
+
+    // #21 多品种高低错落花海：挺拔紫色薰衣草花穗 + 毛绒白色蒲公英球
+    const lavN = 240, lavIM = new T.InstancedMesh(new T.ConeGeometry(0.055, 0.42, 6), toon(0x8e6cd8), lavN);
+    const danN = 140, danIM = new T.InstancedMesh(new T.SphereGeometry(0.085, 7, 6), basic(0xfffdf8), danN);
+    for (let i = 0; i < lavN; i++) {
+      const lx = (R() - 0.5) * 44, lz = (R() - 0.5) * 44;
+      if (Math.hypot(lx - px, lz - pz) < 2.0 || (Math.abs(lx - roadX(lz)) < 1.5 && lz > 1.5)) continue;
+      dm.position.set(lx, hFn(lx, lz) + 0.22, lz); dm.rotation.set((R() - 0.5) * 0.22, R() * 6.28, (R() - 0.5) * 0.22);
+      const sc = 0.8 + R() * 0.7; dm.scale.set(sc, sc * 1.15, sc); dm.updateMatrix();
+      lavIM.setMatrixAt(i, dm.matrix);
+    }
+    for (let i = 0; i < danN; i++) {
+      const dx = (R() - 0.5) * 34, dz = (R() - 0.5) * 34;
+      if (Math.hypot(dx - px, dz - pz) < 2.0) continue;
+      dm.position.set(dx, hFn(dx, dz) + 0.34, dz); dm.rotation.set(0, 0, 0);
+      dm.scale.setScalar(0.75 + R() * 0.6); dm.updateMatrix();
+      danIM.setMatrixAt(i, dm.matrix);
+    }
+    lavIM.instanceMatrix.needsUpdate = true; danIM.instanceMatrix.needsUpdate = true;
+    world.add(lavIM); world.add(danIM);
+
+    // #22 土路两侧零星碎石自然收口（遮盖顶点色边缘接缝）
+    const rPebN = 120, rPebIM = new T.InstancedMesh(new T.SphereGeometry(0.11, 6, 5), toon(0xc4b9a5), rPebN);
+    for (let i = 0; i < rPebN; i++) {
+      const rz = 2.0 + (i / rPebN) * 32.0, side = i % 2 ? 1 : -1;
+      const rx = roadX(rz) + side * (1.15 + R() * 0.35);
+      dm.position.set(rx, hFn(rx, rz) + 0.03, rz); dm.rotation.set(0, R() * 6, 0);
+      const sc = 0.65 + R() * 0.85; dm.scale.set(sc * 1.3, sc * 0.5, sc); dm.updateMatrix();
+      rPebIM.setMatrixAt(i, dm.matrix);
+    }
+    rPebIM.instanceMatrix.needsUpdate = true; world.add(rPebIM);
+
+    // 田园人物：画架前的写生画家 + 野餐垫上看书的朋友 + 土路散步路人
+    const easel = new T.Group(), ex = -3.8, ez = 1.6, ey = hFn(ex, ez);
+    easel.position.set(ex, ey, ez); easel.rotation.y = 0.55; world.add(easel);
+    for (const sx of [-0.26, 0.26]) cyl(easel, M.woodD, sx, 0.72, 0, 0.025, 1.5, true).rotation.z = sx > 0 ? 0.14 : -0.14;
+    cyl(easel, M.woodD, 0, 0.72, -0.35, 0.025, 1.5, true).rotation.x = 0.38;
+    bx(easel, M.white, 0, 1.08, 0.05, 0.72, 0.54, 0.04, true).rotation.x = -0.15;
+    bx(easel, toon(0x88c9e8), 0, 1.18, 0.075, 0.64, 0.22, 0.01, false).rotation.x = -0.15;
+    bx(easel, toon(0x7cc35b), 0, 0.96, 0.075, 0.64, 0.22, 0.01, false).rotation.x = -0.15;
+    mkNPC(world, { mode: 'stand', x: ex + 0.52, z: ez + 0.65, rotY: -2.4, top: 0xf4a261, bot: 0x455a64, hair: 0x3d2a20, hairStyle: 'hat', hatCol: 0x8e6cd8 });
+    mkNPC(world, { mode: 'sit', x: px - 0.45, y: py + 0.08, z: pz + 0.35, rotY: 0.4, top: 0xffb3c1, outfit: 'dress', hair: 0x4a3326, hairStyle: 'long' });
+    mkNPC(world, { mode: 'walk', speed: 0.85, path: [[roadX(5.5), 5.5], [roadX(14.0), 14.0], [roadX(5.5), 5.5]], u0: 0.2, top: 0x6ea8d8, bot: 0xd9cbb5, hair: 0x3b2c26 });
 
     createSheep3D({ sceneKey: 'meadow', sheepSpawn: [-1.4, hFn(-1.4, 2.2), 2.2], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 9.5 });
   };

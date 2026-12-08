@@ -1,10 +1,10 @@
-/* scenes/snow.js (v10) — 北欧童话雪谷村落（踩雪脚印 + 锯齿覆雪松林 + 描边雪人彩蛋 + 接地阴影） */
+/* scenes/snow.js (v11) — 北欧童话雪谷村落（踩雪脚印 + 锯齿覆雪松林 + 描边雪人彩蛋 + 接地阴影） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.snow = function (S, H) {
-    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, addMidgroundPineRing, mkPine, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, mkNPC, addMidgroundPineRing, mkPine, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.2, 0.3);
     S.th = 0.56; S.ph = 1.15; S.dB = 20.5;
@@ -22,13 +22,13 @@
       return flat * (2.2 + 1.1 * Math.sin(x * 0.09) * Math.cos(z * 0.09));
     };
 
-    addInfiniteGround({ size: 280, heightFn: hFn, colorFn: (x, z, y) => (y > 0.65 ? 0xf0f5fc : 0xe4eef9) });
+    addInfiniteGround({ size: 280, heightFn: hFn, snowSparkle: true, colorFn: (x, z, y) => (y > 0.65 ? 0xf0f5fc : 0xe4eef9) });
 
     const world = new T.Group();
     S.scene.add(world);
 
     const M = {
-      wood: toon(0xa86b42, { map: tex.wood, worldTex: 0.6, rim: true }), woodD: toon(0x7c4b2c, { map: tex.wood, worldTex: 0.6 }),
+      wood: toon(0xa86b42, { map: tex.wood, worldTex: 0.6, rim: true, rootAO: true }), woodD: toon(0x7c4b2c, { map: tex.wood, worldTex: 0.6 }),
       birch: toon(0xf0e8dc), snow: toon(0xf4f8fd, { rim: true }), ice: toon(0xc4e6ff),
       stone: toon(0x98a4b2, { map: tex.plaster, worldTex: 0.45 }), scarf: toon(0xe64848, { rim: true }), carrot: toon(0xff8a3d),
       coal: basic(0x282830), fire1: basic(0xffb83d), fire2: basic(0xff6b35), foot: toon(0xcad9ed)
@@ -125,6 +125,23 @@
       spawn(p, _, init) { p.x = -16 + p.R() * 32; p.z = -16 + p.R() * 32; p.y = init ? 0.5 + p.R() * 10 : 8.5 + p.R() * 3.5; p.vy = -(0.52 + p.R() * 0.42); p.s = 0.65 + p.R() * 0.65; },
       step(p, dt, t) { p.y += p.vy * dt; p.x += Math.sin(t * 1.1 + p.ph) * 0.35 * dt; p.z += Math.cos(t * 0.9 + p.ph) * 0.25 * dt; if (p.y < 0.05) this.spawn(p, 0, false); }
     });
+
+
+    // #26 雪屋木门冬青松枝花环 + 石烟囱暖白炊烟粒子
+    const wrG = new T.Group(); wrG.position.set(-0.75, 1.56, 1.84); cab.add(wrG);
+    wrG.add(new T.Mesh(new T.TorusGeometry(0.20, 0.055, 7, 16), toon(0x3a7d4c, { rim: true })));
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * PI * 2; ball(wrG, M.scarf, Math.cos(a) * 0.20, Math.sin(a) * 0.20, 0.04, 0.032, false); }
+    bx(wrG, M.scarf, 0, -0.22, 0.04, 0.14, 0.10, 0.03, false);
+
+    mkParticles({
+      geo: new T.SphereGeometry(0.24, 8, 6), mat: basic(0xf7fbff, { transparent: true, opacity: 0.58 }), n: 18, seed: 711, dim: false,
+      spawn(p, i, init) { p.x = -0.1 + (p.R() - 0.5) * 0.18; p.z = -2.25 + (p.R() - 0.5) * 0.18; p.y = init ? 5.2 + (i / 18) * 3.8 : 5.2; p.vy = 0.62 + p.R() * 0.25; p.s = 0.5; },
+      step(p, dt, t) { p.y += p.vy * dt; const u = (p.y - 5.2) / 3.8; p.x += (0.26 + Math.sin(t * 1.1 + p.ph) * 0.14) * dt; p.s = 0.45 + u * 1.45; if (p.y > 9.0) this.spawn(p, 0, false); }
+    });
+
+    // 雪谷人物：穿冬装戴毛线帽堆雪人的小朋友 + 原木长凳旁烤火取暖的旅人
+    mkNPC(world, { mode: 'stand', x: -1.75, z: 2.85, rotY: -1.35, scale: 0.78, top: 0xe66a6a, bot: 0x3b4e6b, hair: 0x3b2c26, hairStyle: 'beanie', hatCol: 0x5c9ad6, scarf: 0xffe066, wave: true });
+    mkNPC(world, { mode: 'sit', x: 3.65, y: 0.22, z: 1.65, rotY: -1.45, top: 0x4c8068, bot: 0x3e3a38, hair: 0x2e211b, hairStyle: 'beanie', hatCol: 0xe64848, scarf: 0xf7e6c4, prop: 'coffee' });
 
     createSheep3D({ sceneKey: 'snow', footprints: 'snow', sheepSpawn: [0.3, 0.02, 2.5], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 9.0 });
   };

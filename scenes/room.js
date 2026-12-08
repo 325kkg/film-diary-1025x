@@ -1,10 +1,10 @@
-/* scenes/room.js (v10) — 吉卜力风乡间村落（世界空间防拉伸材质 + 主屋描边 + 邻居小屋接地阴影 + 烟囱特写） */
+/* scenes/room.js (v11) — 吉卜力风乡间村落（世界空间防拉伸材质 + 主屋描边 + 邻居小屋接地阴影 + 烟囱特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.room = function (S, H) {
-    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, tex } = H;
+    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, mkNPC, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.4, 0.3);
     S.th = 0.56; S.ph = 1.15; S.dB = 20.5;
@@ -32,7 +32,7 @@
     S.scene.add(world);
 
     const M = {
-      cream: toon(0xf9f0dc, { map: tex.plaster, worldTex: 0.38, rim: true }), trim: toon(0xfffaf0),
+      cream: toon(0xf9f0dc, { map: tex.plaster, worldTex: 0.38, rim: true, rootAO: true }), trim: toon(0xfffaf0),
       wood: toon(0xb87b48, { map: tex.wood, worldTex: 0.6 }), woodD: toon(0x8a5830, { map: tex.wood, worldTex: 0.6 }),
       roof: toon(0xd46b4e, { map: tex.roof, worldTex: 0.55, rim: true }), roofD: toon(0xb55339, { map: tex.roof, worldTex: 0.55 }),
       brick: toon(0xc76850, { map: tex.plaster, worldTex: 0.45 }), stone: toon(0xd6cfc2, { map: tex.plaster, worldTex: 0.45 }),
@@ -62,6 +62,16 @@
     const chim = bx(house, M.brick, 1.65, 5.15, -0.75, 0.72, 1.75, 0.72, true);
     addOutline(chim, 0.035);
     bx(house, M.trim, 1.65, 6.02, -0.75, 0.84, 0.14, 0.84, true);
+    // #14 屋顶阁楼老虎窗（Dormer Window）与深色金属排水槽/落水管
+    const dorm = new T.Group(); dorm.position.set(-0.85, 4.15, 1.48); house.add(dorm);
+    bx(dorm, M.cream, 0, 0, 0, 1.12, 0.92, 0.92, true);
+    bx(dorm, H.glassL, 0, 0.02, 0.48, 0.68, 0.58, 0.04, false);
+    bx(dorm, M.trim, 0, 0.02, 0.51, 0.05, 0.58, 0.02, false);
+    bx(dorm, M.roof, -0.34, 0.58, 0.05, 0.72, 0.10, 1.15, true).rotation.z = 0.52;
+    bx(dorm, M.roofD, 0.34, 0.58, 0.05, 0.72, 0.10, 1.15, true).rotation.z = -0.52;
+    const gutM = toon(0x4a4f5c);
+    bx(house, gutM, 0, 3.22, 2.38, 5.9, 0.09, 0.11, false);
+    cyl(house, gutM, 2.66, 1.68, 2.18, 0.045, 3.05, false);
 
     S.clickables.push({ mesh: chim, onClick: () => { spawnPetalBurst(V(1.15, 6.4, -1.95), [0xff8fab, 0xffb7cf, 0xfff0f5], 24); if (S.focus) S.focus(V(0.5, 4.4, -1.5), 17, 1.15, 1.4); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('小屋烟囱冒出暖暖的爱心烟圈啦 💗'); } });
 
@@ -102,9 +112,29 @@
     const veg = new T.Group(); veg.position.set(4.8, 0, 2.4); world.add(veg);
     ao(world, 4.8, 2.4, 3.3, 2.4, 0.025);
     bx(veg, M.woodD, 0, 0.16, 0, 2.8, 0.32, 1.9, true); bx(veg, M.soil, 0, 0.28, 0, 2.55, 0.12, 1.65, false);
-    for (let r = -1; r <= 1; r++) for (let c = -2; c <= 1; c++) ball(veg, M.veg, c * 0.52, 0.42, r * 0.48, 0.18, true);
-    ball(veg, M.pumpkin, 0.85, 0.48, 0.28, 1, true).scale.set(0.27, 0.20, 0.27);
-    ball(veg, M.pumpkin, 0.72, 0.42, -0.35, 1, true).scale.set(0.20, 0.15, 0.20);
+    // #13 精雕菜园：分层展开叶片卷心菜 + 胡萝卜缨子 + 棱瓣南瓜配瓜蒂
+    const leafOutM = toon(0x4fa64a), carrotM = toon(0xf27d32);
+    for (let r = -1; r <= 1; r++) {
+      for (let c = -2; c <= 0; c++) {
+        const vx = c * 0.56, vz = r * 0.50;
+        if (r === -1) {
+          // 胡萝卜缨子（露头橙色萝卜 + 羽状绿叶）
+          cone(veg, carrotM, vx, 0.35, vz, 0.065, 0.14, true).rotation.x = PI;
+          for (let k = 0; k < 4; k++) { const a = (k / 4) * PI * 2; cone(veg, M.veg, vx + Math.cos(a) * 0.05, 0.48, vz + Math.sin(a) * 0.05, 0.04, 0.18, false).rotation.z = Math.cos(a) * 0.4; }
+        } else {
+          // 卷心菜（圆芯 + 4 片外展菜叶）
+          ball(veg, M.veg, vx, 0.42, vz, 0.14, true);
+          for (let k = 0; k < 4; k++) { const a = (k / 4) * PI * 2 + c; const lf = ball(veg, leafOutM, vx + Math.cos(a) * 0.13, 0.38, vz + Math.sin(a) * 0.13, 1, false); lf.scale.set(0.11, 0.05, 0.11); }
+        }
+      }
+    }
+    const addRibbedPumpkin = (px, py, pz, s) => {
+      const pg = new T.Group(); pg.position.set(px, py, pz); veg.add(pg);
+      for (let k = 0; k < 4; k++) { const rib = ball(pg, M.pumpkin, 0, 0, 0, 1, true); rib.scale.set(0.26 * s, 0.19 * s, 0.16 * s); rib.rotation.y = (k / 4) * PI; }
+      cyl(pg, M.woodD, 0, 0.21 * s, 0, 0.028 * s, 0.11 * s, false).rotation.z = 0.28;
+    };
+    addRibbedPumpkin(0.82, 0.48, 0.28, 1.0);
+    addRibbedPumpkin(0.68, 0.42, -0.35, 0.78);
     addBoxObstacle(3.3, 6.3, 1.4, 3.4, 0.35);
 
     for (const [hx0, hz0] of [[11.5, 9.5], [13.2, 10.2], [-12.5, 11.0], [-14.0, 12.2]]) {
@@ -153,6 +183,32 @@
       spawn(p, i, init) { p.x = 1.15 + (p.R() - 0.5) * 0.18; p.z = -1.95 + (p.R() - 0.5) * 0.18; p.y = init ? 6.1 + (i / 18) * 3.8 : 6.1; p.vy = 0.65 + p.R() * 0.25; p.s = 0.5; },
       step(p, dt, t) { p.y += p.vy * dt; const u = (p.y - 6.1) / 3.8; p.x += (0.28 + Math.sin(t * 1.2 + p.ph) * 0.15) * dt; p.s = 0.45 + u * 1.45; if (p.y > 9.9) this.spawn(p, 0, false); }
     });
+
+
+    // #12 院落弧形晾衣绳（彩色小衣物随风轻晃）+ 石矮墙垂挂花藤
+    const lineA = V(-3.05, 2.35, -1.2), lineB = V(-5.45, 2.45, -2.3);
+    const lCurve = new T.CatmullRomCurve3([lineA, lineA.clone().lerp(lineB, 0.5).add(V(0, -0.34, 0)), lineB]);
+    world.add(new T.Mesh(new T.TubeGeometry(lCurve, 12, 0.015, 5, false), M.trim));
+    const clothes = [], clCols = [0xff8fab, 0x82c4f5, 0xffe066, 0x98d88a];
+    for (let i = 0; i < 4; i++) {
+      const u = 0.2 + i * 0.2, pt = lCurve.getPoint(u), cg = new T.Group();
+      cg.position.copy(pt); world.add(cg);
+      bx(cg, toon(clCols[i], { rim: true }), 0, -0.26, 0, 0.34, 0.44, 0.04, true);
+      clothes.push({ g: cg, ph: i * 1.1 });
+    }
+    S.anim.push((dt, t) => { for (const c of clothes) c.g.rotation.x = Math.sin(t * 2.2 + c.ph) * 0.18; });
+
+    for (const vx of [-8.5, -5.2, -2.8, 3.0, 6.4, 9.8]) {
+      const vy = hFn(vx, 4.8);
+      for (let k = 0; k < 3; k++) {
+        ball(world, M.vine, vx + (k - 1) * 0.28, vy + 0.74 - k * 0.10, 4.98, 0.14, false);
+        ball(world, k % 2 ? M.flower1 : M.flower2, vx + (k - 1) * 0.28, vy + 0.78 - k * 0.08, 5.08, 0.065, false);
+      }
+    }
+
+    // 温馨乡间邻居人物（菜园照料者 + 石门边散步打招呼的邻居）
+    mkNPC(world, { mode: 'stand', x: 3.3, z: 3.1, rotY: 1.1, top: 0x7cb578, bot: 0x5c4a3b, hair: 0x4a3426, hairStyle: 'hat', hatCol: 0xf2d28b });
+    mkNPC(world, { mode: 'walk', speed: 0.85, path: [[-5.5, 6.2], [5.5, 6.2], [-5.5, 6.2]], u0: 0.3, top: 0xe88a7d, outfit: 'dress', hair: 0x3b2820, hairStyle: 'bun', prop: 'bag', bagCol: 0xd99e57 });
 
     createSheep3D({ sceneKey: 'room', sheepSpawn: [0.4, 0.02, 2.8], sheepScale: 1.0, getHeight: hFn, isWalkable: (x, z) => Math.hypot(x, z) < 8.5 && z < 4.3 });
   };

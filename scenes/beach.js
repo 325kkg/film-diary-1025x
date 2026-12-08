@@ -1,4 +1,4 @@
-/* scenes/beach.js (v10) — 精雕玻璃海与海洋生态
+/* scenes/beach.js (v11) — 精雕玻璃海与海洋生态
    修复并升级：
    1. 彻底修复所有 ball().scale.set() 尺寸放大 bug（珊瑚/热带鱼/魔鬼鱼/海龟/海豚/海鸥/礁石/冲浪板全按真实比例）
    2. 精雕热带鱼（流线型旋转体机身 + 背鳍/胸鳍/分叉尾鳍 + 手绘条纹贴图：小丑鱼/蓝倒吊/蝴蝶鱼）
@@ -10,7 +10,7 @@
   global.SCN = global.SCN || {};
 
   global.SCN.beach = function (S, H) {
-    const { T, PI, V, dm, BX, SP, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, addCamCollider, mkPalm, addMidgroundPalmRing, mkCoastOcean, spawnPetalBurst, addSkyDome, addClouds, createSheep3D, tex } = H;
+    const { T, PI, V, dm, BX, SP, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, addCamCollider, mkNPC, mkPalm, addMidgroundPalmRing, mkCoastOcean, spawnPetalBurst, addSkyDome, addClouds, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 1.5, -0.5);
     S.th = 0.24; S.ph = 1.12; S.dB = 20.5;
@@ -74,7 +74,11 @@
       );
       sh.fragmentShader = 'uniform float uCTime, uCNight;\nvarying vec3 vSBPos;\n' + sh.fragmentShader.replace(
         '#include <dithering_fragment>',
-        `if (vSBPos.y < 0.04) {
+        `// 流动云影
+         vec2 _bcu = vSBPos.xz * 0.04 + vec2(uCTime * 0.03, uCTime * 0.015);
+         float _bcl = sin(_bcu.x * 2.0 + sin(_bcu.y * 1.6)) * cos(_bcu.y * 2.2 - cos(_bcu.x * 1.4));
+         gl_FragColor.rgb *= (1.0 - smoothstep(0.3, 0.88, _bcl) * 0.10 * (1.0 - uCNight * 0.85));
+         if (vSBPos.y < 0.04) {
            float depth = clamp(-vSBPos.y, 0.0, 4.5);
            float mask = smoothstep(0.04, -0.08, vSBPos.y) * (1.0 - smoothstep(1.2, 4.2, depth));
            vec2 q = vSBPos.xz * 0.72;
@@ -84,6 +88,14 @@
            float ripple = sin(vSBPos.z * 5.2 + sin(vSBPos.x * 0.8) * 1.6) * 0.045;
            gl_FragColor.rgb += vec3(0.42, 0.62, 0.58) * net * mask * (1.0 - uCNight * 0.82);
            gl_FragColor.rgb += vec3(ripple) * mask;
+         } else if (vSBPos.y < 1.15) {
+           // #16 干沙风吹波纹与沙粒微闪光
+           float dryM = smoothstep(0.12, 0.35, vSBPos.y) * (1.0 - smoothstep(0.85, 1.15, vSBPos.y));
+           float windRip = sin(vSBPos.x * 4.5 + sin(vSBPos.z * 1.8) * 1.2) * 0.025;
+           vec2 sCell = floor(vSBPos.xz * 9.0);
+           float sRnd = fract(sin(dot(sCell, vec2(127.1, 311.7))) * 43758.5453);
+           float sGlint = pow(max(0.0, sin(sRnd * 50.0 + uCTime * 0.5)), 24.0) * step(0.86, sRnd) * 0.22;
+           gl_FragColor.rgb += vec3(windRip + sGlint) * dryM * (1.0 - uCNight * 0.85);
          }
          #include <dithering_fragment>`
       );
@@ -691,6 +703,33 @@
     cyl(cruise, toon(0xd95048), -1.8, 4.3, 0, 0.48, 1.5, false);
     for (let w = -4; w <= 4; w++) bx(cruise, H.glassL, w * 0.95, 2.0, -1.0, 0.45, 0.35, 0.08, false);
     S.anim.push((dt) => { cruise.position.x += dt * 0.55; if (cruise.position.x > 75) cruise.position.x = -75; });
+
+
+    // #15 浅海沙床散布扇贝壳、彩色海螺与光滑鹅卵石（水深 0.3–1.8m）
+    const shellN = 110, shellIM = new T.InstancedMesh(new T.ConeGeometry(0.09, 0.14, 7), toon(0xffffff), shellN);
+    const shCols = [0xfff2dc, 0xffc4b8, 0xffe0a3, 0xd8c8e8, 0xb8ccd4].map((c) => new T.Color(c));
+    for (let i = 0; i < shellN; i++) {
+      const sx = (R() - 0.5) * 32, sz = shoreZ(sx) + 1.4 + R() * 6.8, sy = coastH(sx, sz);
+      dm.position.set(sx, sy + 0.02, sz); dm.rotation.set(PI * 0.42, R() * 6.28, (R() - 0.5) * 0.5);
+      const sc = 0.65 + R() * 0.95; dm.scale.set(sc * 1.2, sc * 0.55, sc); dm.updateMatrix();
+      shellIM.setMatrixAt(i, dm.matrix); shellIM.setColorAt(i, shCols[i % shCols.length]);
+    }
+    shellIM.instanceMatrix.needsUpdate = true; if (shellIM.instanceColor) shellIM.instanceColor.needsUpdate = true; world.add(shellIM);
+
+    // #17 主栈桥海港细节：红白救生圈、系船缆绳、木桶与叠放渔网
+    const pZ0 = shoreZ(4.6) - 0.6, pEndZ = pZ0 + 15 * 0.45 + 0.1;
+    const buoyRing = new T.Mesh(new T.TorusGeometry(0.28, 0.075, 8, 18), M.red);
+    buoyRing.position.set(5.42, 0.48, pEndZ - 0.9); buoyRing.rotation.y = PI / 2; world.add(buoyRing);
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * PI * 2; bx(world, M.umbW, 5.42, 0.48 + Math.sin(a) * 0.28, pEndZ - 0.9 + Math.cos(a) * 0.28, 0.16, 0.09, 0.09, false); }
+    cyl(world, M.woodD, 3.85, 0.62, pEndZ - 0.15, 0.22, 0.52, true);
+    cyl(world, M.wood,  4.26, 0.58, pEndZ - 0.28, 0.19, 0.44, true);
+    const netM = ball(world, toon(0x7c9c8e), 4.08, 0.44, pEndZ + 0.18, 1, false); netM.scale.set(0.32, 0.10, 0.26);
+
+    // 海滩生动人物：栈桥垂钓者、冲浪板旁冲浪客、伞下休闲游客、海滨漫步情侣
+    mkNPC(world, { mode: 'sit', x: 5.05, y: 0.54, z: pEndZ + 0.42, rotY: 0.1, top: 0x5288b5, bot: 0xd9c29c, hair: 0x3b2c26, hairStyle: 'hat', hatCol: 0xf2d58f, prop: 'rod' });
+    mkNPC(world, { mode: 'stand', x: -0.25, z: -3.2, rotY: 0.5, top: 0xff8a65, bot: 0x3b6e8c, hair: 0x4a3324 });
+    mkNPC(world, { mode: 'sit', x: 1.05, y: coastH(1.05, 0.55) + 0.22, z: 0.55, rotY: -0.18, top: 0xff9eb5, bot: 0xfff8ee, hair: 0x2e211b, hairStyle: 'hat', hatCol: 0xf7e6c4, prop: 'coffee' });
+    mkNPC(world, { mode: 'walk', speed: 0.92, path: [[-8.5, 1.4], [0.5, 2.2], [-8.5, 1.4]], u0: 0.25, top: 0x6ec3d9, outfit: 'dress', hair: 0x4f3524, hairStyle: 'long' });
 
     createSheep3D({ sceneKey: 'beach', footprints: 'sand', sheepSpawn: [-0.6, coastH(-0.6, 0.8), 0.8], sheepScale: 1.0, getHeight: (x, z) => Math.max(0.08, coastH(x, z)), isWalkable: (x, z) => z < shoreZ(x) - 0.5 && z > -5.5 && Math.abs(x) < 10.5 });
   };
