@@ -1,10 +1,10 @@
-/* scenes/forest.js (v7) — 静谧密林谷地树屋（动态太阳角度丁达尔光束 + 锯齿精模松林 + 溪石波纹） */
+/* scenes/forest.js (v10) — 静谧密林谷地树屋（动态太阳角度丁达尔光束 + 锯齿精模松林 + 溪石波纹） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.forest = function (S, H) {
-    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, addCamCollider, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, mkPine, mkRiverWater, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.4, 0.2);
     S.th = 0.55; S.ph = 1.15; S.dB = 20.8;
@@ -26,7 +26,7 @@
     };
 
     addInfiniteGround({
-      size: 280, heightFn: hFn,
+      size: 280, heightFn: hFn, caustics: true,
       colorFn: (x, z, y) => {
         if (y < -0.02) return 0x8faea8;
         const pathD = Math.abs(x - Math.sin(z * 0.25) * 1.8);
@@ -56,7 +56,7 @@
       for (let k = 0; k < 4; k++) ball(deck, M.vine, lx + Math.cos(k * 1.5) * 0.16, 0.4 + k * 0.48, lz + Math.sin(k * 1.5) * 0.16, 0.085, false);
     }
     for (let i = 0; i < 9; i++) bx(deck, i % 2 ? M.wood : M.woodD, 0, 2.25, -1.32 + i * 0.33, 3.55, 0.12, 0.28, true);
-    const cabinBody = bx(deck, M.wood, -0.25, 3.2, -0.2, 2.3, 1.75, 2.0, true);
+    const cabinBody = addCamCollider(bx(deck, M.wood, -0.25, 3.2, -0.2, 2.3, 1.75, 2.0, true));
     addOutline(cabinBody, 0.02);
     bx(deck, H.glassL, -0.25, 3.25, 0.82, 0.72, 0.65, 0.06, false); bx(deck, H.glassL, 0.92, 3.25, -0.2, 0.06, 0.65, 0.72, false);
     for (let i = 0; i < 10; i++) {

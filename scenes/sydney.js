@@ -1,10 +1,10 @@
-/* scenes/sydney.js (v7) — 悉尼蓝花楹历史街区（坡屋顶精模洋楼合批 + 世界空间防拉伸灰泥 + 彩蛋特写） */
+/* scenes/sydney.js (v10) — 悉尼蓝花楹历史街区（坡屋顶精模洋楼合批 + 世界空间防拉伸灰泥 + 彩蛋特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.sydney = function (S, H) {
-    const { T, PI, V, dm, BX, ROOF_PRISM_GEO, toon, metal, basic, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addClouds, createSheep3D, PETAL_GEO, tex } = H;
+    const { T, PI, V, dm, BX, ROOF_PRISM_GEO, toon, metal, basic, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addClouds, createSheep3D, PETAL_GEO, tex } = H;
 
     S.tgt.set(0.0, 2.55, 0.25);
     S.th = 0.68; S.ph = 1.2; S.dB = 19.8;
@@ -97,7 +97,7 @@
     };
 
     extrudeLevel(6.3, 5.5, 1.15, 0.28, M.plinth, 0);
-    extrudeLevel(6.2, 5.4, 1.1, 3.82, M.cream, 0.28);
+    addCamCollider(extrudeLevel(6.2, 5.4, 1.1, 3.82, M.cream, 0.28));
     extrudeLevel(6.42, 5.62, 1.18, 0.14, M.trim, 2.08);
     extrudeLevel(6.48, 5.68, 1.2, 0.18, M.trim, 4.02);
     extrudeLevel(5.86, 5.06, 1.0, 1.88, M.cream, 4.2);
@@ -176,7 +176,7 @@
     for (const sx of [-0.62, 0.62]) { bx(bench, M.silver, sx, 0.21, 0.15, 0.045, 0.42, 0.045, true); bx(bench, M.silver, sx, 0.46, -0.22, 0.045, 0.88, 0.045, true); }
     ao(world, -2.95, 2.45, 1.7, 0.85, 0.148);
     addBoxObstacle(-3.75, -2.15, 2.1, 2.8, 0.3);
-    S.clickables.push({ mesh: bench, onClick: () => { spawnPetalBurst(V(-2.95, 1.1, 2.45), jacPal, 18); if (S.focus) S.focus(V(-2.4, 1.2, 2.2), 14, 1.18, 1.4); if (global.sydBubbleSay) global.sydBubbleSay('坐在紫色长椅上吹吹悉尼的风 🪻'); } });
+    S.clickables.push({ mesh: bench, onClick: () => { spawnPetalBurst(V(-2.95, 1.1, 2.45), jacPal, 18); if (S.focus) S.focus(V(-2.4, 1.2, 2.2), 14, 1.18, 1.4); if (S.sheep && S.sheep.interactAt) S.sheep.interactAt(-2.95, 2.48, 'sit', { exact: true, seatY: 0.25, faceY: 0.04, dur: 7.0 }); if (global.sydBubbleSay) global.sydBubbleSay('坐到紫色长椅上吹吹悉尼的风 🪻'); } });
 
     const rack = new T.Group(); rack.position.set(-1.35, 0.14, 2.05); rack.rotation.y = 0.08; world.add(rack);
     bx(rack, M.wood, 0, 0.44, 0, 0.58, 0.88, 0.28, true);
@@ -311,6 +311,26 @@
       spawn(p, _, init) { p.x = -12 + p.R() * 26; p.z = -12 + p.R() * 26; p.y = init ? 0.5 + p.R() * 7.5 : 6.2 + p.R() * 3.0; p.vy = -(0.38 + p.R() * 0.36); p.vx = 0.22 + p.R() * 0.22; p.s = 0.65 + p.R() * 0.55; },
       step(p, dt, t) { p.y += p.vy * dt; p.x += (p.vx + Math.sin(t * 1.4 + p.ph) * 0.32) * dt; p.z += Math.cos(t * 1.1 + p.ph) * 0.22 * dt; p.rx += dt * 1.9; p.ry += dt * 1.3; if (p.y < 0.16) this.spawn(p, 0, false); }
     });
+
+
+    // ===== 远景地标剪影：悉尼海港大桥 + 悉尼歌剧院白帆天际线 =====
+    const lmG = new T.Group(); lmG.position.set(16, 0, -96); lmG.rotation.y = -0.18; world.add(lmG);
+    const bridgeM = toon(0x7e8ba8), pylonM = toon(0x9ca3b5), sailM = toon(0xf6f4f0, { side: T.DoubleSide });
+    // 悉尼海港大桥（双花岗岩桥塔 + 钢拱 + 桥面 + 吊索）
+    for (const px of [-24, 24]) bx(lmG, pylonM, px, 11, 0, 3.6, 22, 3.6, false);
+    bx(lmG, bridgeM, 0, 8.5, 0, 74, 1.4, 2.4, false);
+    const archC = new T.CatmullRomCurve3([V(-23, 8.5, 0), V(-12, 18.5, 0), V(0, 22.5, 0), V(12, 18.5, 0), V(23, 8.5, 0)]);
+    lmG.add(new T.Mesh(new T.TubeGeometry(archC, 20, 0.65, 6, false), bridgeM));
+    const archLow = new T.CatmullRomCurve3([V(-23, 6.2, 0), V(-12, 15.2, 0), V(0, 18.8, 0), V(12, 15.2, 0), V(23, 6.2, 0)]);
+    lmG.add(new T.Mesh(new T.TubeGeometry(archLow, 20, 0.45, 6, false), bridgeM));
+    for (let x = -20; x <= 20; x += 4) { const h = 10.5 * (1 - (x / 23) * (x / 23)); bx(lmG, bridgeM, x, 8.5 + h * 0.5, 0, 0.25, h, 0.25, false); }
+    // 悉尼歌剧院（标志性白色层叠风帆剪影）
+    const opG = new T.Group(); opG.position.set(42, 0, 10); lmG.add(opG);
+    bx(opG, pylonM, 0, 1.2, 0, 22, 2.4, 10, false);
+    for (const [sx, sh, sr, rot] of [[-6.5, 8.5, 3.8, -0.25], [-2.5, 11.2, 4.6, -0.22], [1.8, 7.6, 3.4, -0.18], [5.8, 9.6, 4.0, 0.22], [9.2, 6.4, 3.0, 0.25]]) {
+      const shM = new T.Mesh(new T.SphereGeometry(sr, 10, 8, 0, PI * 0.72, 0, PI * 0.55), sailM);
+      shM.position.set(sx, 2.2, 0); shM.scale.set(1.0, sh / sr, 0.9); shM.rotation.z = rot; opG.add(shM);
+    }
 
     createSheep3D({ sceneKey: 'sydney', sheepSpawn: [-0.25, 0.14, 3.15], sheepScale: 0.92, getHeight: (x, z) => (!isRoad(x, z) ? 0.14 : 0.02), isWalkable: (x, z) => Math.hypot(x, z) < 9.2 });
   };

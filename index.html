@@ -151,6 +151,7 @@ body::before{content:"";position:fixed;inset:0;z-index:47;pointer-events:none;ba
 #pfull .pstage.sydst.has3d .pet3d{display:none!important}
 #pfull .pbub.is3d{left:50%;top:40%;transform:translate(-50%,-100%);white-space:nowrap;max-width:74vw;transition:opacity .25s ease;box-shadow:0 3px 12px rgba(45,35,70,.22)}
 .sydfade{position:absolute;inset:0;background:#f4f0f5;opacity:0;pointer-events:none;transition:opacity .28s ease;z-index:4}
+.sydvig{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at 50% 48%,transparent 62%,rgba(42,28,18,.22) 100%);mix-blend-mode:multiply}
 .pf-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;z-index:6;pointer-events:none}
 .pf-top>*{pointer-events:auto}
 .pfb{width:38px;height:38px;flex:none;border-radius:50%;border:0;background:rgba(255,255,255,.84);color:#3b2f25;font-size:18px;line-height:1;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 1px 6px rgba(0,0,0,.18)}
@@ -856,7 +857,7 @@ const Sim=(function(){
 })();
 
 /* ===== 他的家 · 极速懒加载全景三渲二 3D 引擎 v6（CDN 竞速 + 按需加载 scenes/ + LRU 缓存 + 动态降档 + 合成白噪音 + 真实地形拾取） ===== */
-const SYD_VER='9';
+const SYD_VER='10';
 const SYD_CDN=['https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js','https://cdn.staticfile.net/three.js/r128/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 const SYD_KEYS=['meadow','beach','forest','snow','night','sakura','room','sydney'];
 const SYD_DEF={night:'night'};
@@ -881,7 +882,7 @@ const SYD_AUDIO=(()=>{
   stopNodes();if(!on||!ctx)return;curScene=k;
   const src=ctx.createBufferSource();src.buffer=mkNoiseBuf(ctx);src.loop=true;
   const flt=ctx.createBiquadFilter(),gain=ctx.createGain();
-  if(k==='beach'){
+  if(k==='rain'){flt.type='highpass';flt.frequency.value=900;gain.gain.value=.095}else if(k==='beach'){
    flt.type='lowpass';flt.frequency.value=420;gain.gain.value=.12;
    const lfo=ctx.createOscillator(),lfoG=ctx.createGain();lfo.frequency.value=.16;lfoG.gain.value=.08;
    lfo.connect(lfoG);lfoG.connect(gain.gain);lfo.start();nodes.push(lfo,lfoG);
@@ -903,6 +904,7 @@ const SYD_AUDIO=(()=>{
    return on;
   },
   setScene(k){if(on&&k!==curScene)startScene(k)},
+  setWeather(w){if(on)startScene(w==='rain'?'rain':(SYD.key||'meadow'))},
   pause(){if(on)stopNodes()},
   chime(){
    if(!on||!ctx)return;
@@ -979,9 +981,20 @@ function sydLoadScene(key){
   .then(()=>SCN[key]?Promise.resolve():loadScriptOnce('scenes/'+key+'.js?v='+SYD_VER));
 }
 
+function sydWeatherLbl(k,w){
+ if(w==='rain')return k==='snow'?'❄️ 暴雪':'🌧️ 细雨';
+ if(w==='mist')return '🌫️ 薄雾';
+ return '🌤️ 晴朗';
+}
+function sydCycleWeather(){
+ const S=SYD.S;if(!S||!S.setWeather)return;
+ const seq=['clear','rain','mist'],nx=seq[(seq.indexOf(S.weather||'clear')+1)%seq.length];
+ S.setWeather(nx);
+ const b=document.getElementById('sydwx');if(b){b.textContent=sydWeatherLbl(S.key,nx);b.classList.toggle('on',nx!=='clear')}
+}
 function sydUI(k){
- const t=sydTodNow(k);
- return `<div class="sydfade" id="sydfade"></div><div class="sydui">${[['day','☀️ 白天'],['dusk','🌇 黄昏'],['night','🌙 夜晚']].map(([q,n])=>`<button data-t="${q}" class="${t===q?'on':''}" onclick="sydSetTod('${q}')">${n}</button>`).join('')}<button id="sydaud" onclick="SYD_AUDIO.toggle()" title="环境音效">${SYD_AUDIO.isOn()?'🔊':'🔇'}</button><button onclick="sydReset()" title="复位视角">↺</button></div><div class="sydhint">拖动旋转 · 双指缩放 · 点树冠/场景彩蛋 · 点地面走动</div>`;
+ const t=sydTodNow(k),w=(SYD.S&&SYD.S.key===k&&SYD.S.weather)||'clear';
+ return `<div class="sydvig"></div><div class="sydfade" id="sydfade"></div><div class="sydui">${[['day','☀️ 白天'],['dusk','🌇 黄昏'],['night','🌙 夜晚']].map(([q,n])=>`<button data-t="${q}" class="${t===q?'on':''}" onclick="sydSetTod('${q}')">${n}</button>`).join('')}<button id="sydwx" class="${w!=='clear'?'on':''}" onclick="sydCycleWeather()" title="切换天气">${sydWeatherLbl(k,w)}</button><button id="sydaud" onclick="SYD_AUDIO.toggle()" title="环境音效">${SYD_AUDIO.isOn()?'🔊':'🔇'}</button><button onclick="sydReset()" title="复位视角">↺</button></div><div class="sydhint">拖动旋转 · 双指缩放 · 点树冠/长椅/火塘/海面互动</div>`;
 }
 function sydSetTod(k){
  SYD.tod=k;try{localStorage.setItem('sydtod',k)}catch(e){}
@@ -1108,6 +1121,8 @@ function sydEngine(){
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=.93;
  if(T.sRGBEncoding)r.outputEncoding=T.sRGBEncoding;
  const el=r.domElement;el.className='sydcv';
+ el.addEventListener('webglcontextlost',e=>{e.preventDefault();if(SYD.S)SYD.S.run=0},false);
+ el.addEventListener('webglcontextrestored',()=>{sydClearCache();SYD.R=null;SYD.busy=0;SYD.failed=0;if(tab==='pet')sydMount()},false);
  const gt=new T.DataTexture(new Uint8Array([140,140,202,255]),4,1,T.LuminanceFormat);
  gt.minFilter=gt.magFilter=T.NearestFilter;gt.generateMipmaps=false;gt.needsUpdate=true;
  const ec=document.createElement('canvas');ec.width=256;ec.height=128;
@@ -1193,8 +1208,18 @@ function sydBuild(key){
    else{S.th+=S.vth;S.ph+=S.vph;S.vth*=.9;S.vph*=.9;if(Math.abs(S.vth)<1e-4)S.vth=0;if(Math.abs(S.vph)<1e-4)S.vph=0}
    E.clampC(S)
   }
-  const sp=Math.sin(S.ph),cx=S.tgt.x+S.d*sp*Math.sin(S.th),cz=S.tgt.z+S.d*sp*Math.cos(S.th);
-  let cy=S.tgt.y+S.d*Math.cos(S.ph);
+  const sp=Math.sin(S.ph),dx0=sp*Math.sin(S.th),dy0=Math.cos(S.ph),dz0=sp*Math.cos(S.th);
+  let wantD=S.d;
+  if(S.camColliders&&S.camColliders.length){
+   S._cRay=S._cRay||new T.Raycaster();S._cDir=S._cDir||new T.Vector3();
+   S._cDir.set(dx0,dy0,dz0).normalize();
+   S._cRay.set(S.tgt,S._cDir);S._cRay.near=1.2;S._cRay.far=S.d;
+   const cHits=S._cRay.intersectObjects(S.camColliders,false);
+   if(cHits.length)wantD=Math.max(5.5,cHits[0].distance-0.85);
+  }
+  S._curD=S._curD==null?wantD:S._curD+(wantD-S._curD)*Math.min(1,dt*10);
+  const cx=S.tgt.x+S._curD*dx0,cz=S.tgt.z+S._curD*dz0;
+  let cy=S.tgt.y+S._curD*dy0;
   if(S.getGroundH){const gh=S.getGroundH(cx,cz);if(cy<gh+0.95)cy=gh+0.95}
   S.cam.position.set(cx,cy,cz);S.cam.lookAt(S.tgt);
   const k=1-Math.exp(-dt*3.5);S.kk=k;lerpTo(k);
@@ -1321,7 +1346,7 @@ async function petSave(){
  const n=(ps.name||'').trim();if(!n){toast('给它起个名字吧');return}
  const p=items.pet,now=Date.now();
  const row=p?{...p,...ps,name:n}:{type:'pet',...ps,name:n,born:now,xp:0,used:0,s:{food:{v:80,at:now},mood:{v:80,at:now},clean:{v:80,at:now}},last:{}};
- sydClearCache();await save('pet',row);$('#dlg').close();toast(p?'已保存':'欢迎新家人：'+n);
+ await save('pet',row);SYD.cache.forEach(s=>{if(s&&s.rebuildPet)try{s.rebuildPet()}catch(_){}});$('#dlg').close();toast(p?'已保存（3D 形象已同步）':'欢迎新家人：'+n);
 }
 /* —— 浮在页面侧边的小宠物 —— */
 function petFloatSet(on){try{localStorage.setItem('petfloat',on?'1':'0')}catch(e){}petFloatUpdate()}

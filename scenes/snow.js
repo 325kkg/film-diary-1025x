@@ -1,10 +1,10 @@
-/* scenes/snow.js (v7) — 北欧童话雪谷村落（踩雪脚印 + 锯齿覆雪松林 + 描边雪人彩蛋 + 接地阴影） */
+/* scenes/snow.js (v10) — 北欧童话雪谷村落（踩雪脚印 + 锯齿覆雪松林 + 描边雪人彩蛋 + 接地阴影） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.snow = function (S, H) {
-    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addMidgroundPineRing, mkPine, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
+    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, addMidgroundPineRing, mkPine, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.2, 0.3);
     S.th = 0.56; S.ph = 1.15; S.dB = 20.5;
@@ -39,7 +39,7 @@
     addBoxObstacle(-3.6, 1.0, -3.7, 0.5, 0.45);
 
     bx(cab, M.stone, 0, 0.2, 0, 4.4, 0.4, 3.8, true);
-    const cabWall = bx(cab, M.wood, 0, 1.55, 0, 4.1, 2.35, 3.5, true);
+    const cabWall = addCamCollider(bx(cab, M.wood, 0, 1.55, 0, 4.1, 2.35, 3.5, true));
     addOutline(cabWall, 0.016);
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) cyl(cab, M.birch, -1.7 + c * 0.14, 0.48 + r * 0.12, 1.98, 0.06, 0.42, true).rotation.x = PI / 2;
     bx(cab, M.woodD, 0, 3.65, -1.12, 4.75, 0.18, 3.05, true).rotation.x = -0.82; bx(cab, M.woodD, 0, 3.65, 1.12, 4.75, 0.18, 3.05, true).rotation.x = 0.82;
@@ -67,7 +67,7 @@
     const fireL = new T.PointLight(0xff9a44, 1.1, 13, 1.5); fireL.position.set(0, 0.85, 0); pit.add(fireL);
     const fireGlow = addGlow(pit, 0, 0.55, 0, 1.9, 0xff9e44, 0.55); fireGlow.material.opacity = 0.4;
     let fireFlare = 0;
-    S.clickables.push({ mesh: pit, onClick: () => { fireFlare = 1.2; spawnPetalBurst(V(2.3, 1.1, 1.8), [0xffb83d, 0xff6b35, 0xffe885], 18); if (S.focus) S.focus(V(2.0, 1.0, 1.6), 14, 1.15, 1.4); if (global.sydBubbleSay) global.sydBubbleSay('添把柴火，噼里啪啦暖呼呼 🔥'); } });
+    S.clickables.push({ mesh: pit, onClick: () => { fireFlare = 1.2; spawnPetalBurst(V(2.3, 1.1, 1.8), [0xffb83d, 0xff6b35, 0xffe885], 18); if (S.focus) S.focus(V(2.0, 1.0, 1.6), 14, 1.15, 1.4); if (S.sheep && S.sheep.interactAt) S.sheep.interactAt(1.35, 2.45, 'warm', { lookAt: V(2.3, 0, 1.8), dur: 7.5 }); if (global.sydBubbleSay) global.sydBubbleSay('凑到火塘边烤火暖呼呼 🔥'); } });
 
     const sm = new T.Group(); sm.position.set(-2.6, 0, 2.6); sm.rotation.y = 0.45; world.add(sm);
     addCircleObstacle(-2.6, 2.6, 0.62, 0.3);

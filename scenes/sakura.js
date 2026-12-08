@@ -1,4 +1,4 @@
-/* scenes/sakura.js (v7) — 日式春日樱花溪谷（溪流游动锦鲤 + 水岸波纹圈 + 岸景樱花粉倒影 + 高精溪岸） */
+/* scenes/sakura.js (v10) — 日式春日樱花溪谷（溪流游动锦鲤 + 水岸波纹圈 + 岸景樱花粉倒影 + 高精溪岸） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
@@ -26,7 +26,7 @@
     };
 
     addInfiniteGround({
-      size: 280, heightFn: hFn,
+      size: 280, heightFn: hFn, caustics: true,
       colorFn: (x, z, y) => (y < 0.02 ? 0xa8c7cf : (Math.sin(x * 0.55 + z * 0.55) > 0.28 ? 0xf7d2df : 0xa4d982))
     });
 

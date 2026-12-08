@@ -1,10 +1,10 @@
-/* scenes/room.js (v7) — 吉卜力风乡间村落（世界空间防拉伸材质 + 主屋描边 + 邻居小屋接地阴影 + 烟囱特写） */
+/* scenes/room.js (v10) — 吉卜力风乡间村落（世界空间防拉伸材质 + 主屋描边 + 邻居小屋接地阴影 + 烟囱特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
 
   global.SCN.room = function (S, H) {
-    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, tex } = H;
+    const { T, PI, V, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addBoxObstacle, addCircleObstacle, addCamCollider, mkFineTree, addMidgroundTreeRing, mkLampPost, mkParticles, spawnPetalBurst, addSkyDome, addInfiniteGround, addDistantHills, addClouds, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 2.4, 0.3);
     S.th = 0.56; S.ph = 1.15; S.dB = 20.5;
@@ -46,7 +46,7 @@
     addBoxObstacle(-3.4, 2.4, -3.7, 1.5, 0.45);
 
     bx(house, M.stone, 0, 0.22, 0, 5.4, 0.44, 4.4, true);
-    const bodyWall = bx(house, M.cream, 0, 1.85, 0, 5.1, 2.85, 4.1, true);
+    const bodyWall = addCamCollider(bx(house, M.cream, 0, 1.85, 0, 5.1, 2.85, 4.1, true));
     addOutline(bodyWall, 0.015);
     for (const sx of [-2.54, 0, 2.54]) { bx(house, M.wood, sx, 1.85, 2.06, 0.16, 2.85, 0.08, true); bx(house, M.wood, sx, 1.85, -2.06, 0.16, 2.85, 0.08, true); }
     bx(house, M.wood, 0, 2.25, 2.07, 5.2, 0.14, 0.1, true);

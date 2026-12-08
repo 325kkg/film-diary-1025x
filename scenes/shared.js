@@ -1,5 +1,5 @@
 /* ============================================================================
-   scenes/shared.js (v9) — 动漫电影级公共美术库
+   scenes/shared.js (v10) — 动漫电影级公共美术库
    v8 核心升级：
    1. 树叶回退原版 5 瓣星状细叶簇（mkBlossomGeo）+ 暗色内衬体积 + 2.2× 茂盛密度 + 5-6 主枝；松树/棕榈保留精模
    2. 玻璃海物理水深透明度衰减（0-6m 极清透、6-16m 翡翠绿、16m+ 深海蓝）+ 收薄细腻蕾丝白浪
@@ -191,6 +191,47 @@
         }
       });
 
+      // 室内纵深窗户贴图（窗帘褶皱 + 暖光台灯 + 书架剪影，彻底告别纯色发光片）
+      C.winLitTex = mkTex((g) => {
+        const bg = g.createLinearGradient(0, 0, 0, 128);
+        bg.addColorStop(0, '#ffd48a'); bg.addColorStop(0.55, '#ffe5a8'); bg.addColorStop(1, '#c98648');
+        g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+        // 室内暖光台灯晕染
+        const lg = g.createRadialGradient(84, 78, 4, 84, 78, 46);
+        lg.addColorStop(0, 'rgba(255,252,235,0.95)'); lg.addColorStop(0.45, 'rgba(255,212,130,0.5)'); lg.addColorStop(1, 'rgba(255,180,90,0)');
+        g.fillStyle = lg; g.fillRect(0, 0, 128, 128);
+        // 书架/桌台剪影
+        g.fillStyle = 'rgba(115, 68, 42, 0.42)';
+        g.fillRect(18, 92, 92, 36);
+        g.fillRect(26, 62, 26, 30);
+        g.fillStyle = 'rgba(155, 92, 56, 0.35)';
+        g.fillRect(30, 68, 6, 22); g.fillRect(38, 72, 5, 18); g.fillRect(45, 66, 5, 24);
+        // 暖色灯罩剪影
+        g.fillStyle = '#fff5d4';
+        g.beginPath(); g.moveTo(74, 82); g.lineTo(94, 82); g.lineTo(89, 68); g.lineTo(79, 68); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(110, 66, 40, 0.55)'; g.fillRect(82, 82, 4, 14);
+        // 两侧垂坠窗帘褶皱
+        for (const side of [0, 1]) {
+          g.fillStyle = 'rgba(165, 108, 78, 0.56)';
+          g.beginPath();
+          if (!side) { g.moveTo(0, 0); g.lineTo(30, 0); g.quadraticCurveTo(22, 62, 12, 128); g.lineTo(0, 128); }
+          else { g.moveTo(128, 0); g.lineTo(98, 0); g.quadraticCurveTo(106, 62, 116, 128); g.lineTo(128, 128); }
+          g.closePath(); g.fill();
+        }
+      });
+      C.winDarkTex = mkTex((g) => {
+        const bg = g.createLinearGradient(0, 0, 128, 128);
+        bg.addColorStop(0, '#8ca8d4'); bg.addColorStop(0.5, '#647da8'); bg.addColorStop(1, '#465a80');
+        g.fillStyle = bg; g.fillRect(0, 0, 128, 128);
+        // 玻璃斜向天光反光条
+        g.fillStyle = 'rgba(235, 245, 255, 0.24)';
+        g.beginPath(); g.moveTo(14, 0); g.lineTo(42, 0); g.lineTo(0, 56); g.lineTo(0, 26); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(64, 0); g.lineTo(80, 0); g.lineTo(0, 102); g.lineTo(0, 84); g.closePath(); g.fill();
+        // 柔和深色窗帘轮廓
+        g.fillStyle = 'rgba(38, 46, 74, 0.42)';
+        g.fillRect(0, 0, 18, 128); g.fillRect(110, 0, 18, 128);
+      });
+
       C.aoTex = (() => {
         const c = document.createElement('canvas'); c.width = c.height = 64;
         const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 3, 32, 32, 32);
@@ -244,10 +285,10 @@
       C.FOOT_GEO = new T.CircleGeometry(0.11, 10); C.FOOT_GEO.rotateX(-PI / 2);
 
       C.keepGeo = new Set([C.BX, C.CY, C.SP, C.CN, C.BLOSSOM_GEO, C.MID_BLOSSOM_GEO, C.PINE_TIER_GEO, C.FLOWER_GEO, C.ROOF_PRISM_GEO, C.PETAL_GEO, C.AO_GEO, C.FOOT_GEO]);
-      C.keepTex = new Set([C.plasterTex, C.woodTex, C.roofTex, C.woolTex, C.aoTex, C.glowTex, C.zzzTex, C.hatTex, C.blushTex, E.gt, E.envT]);
+      C.keepTex = new Set([C.plasterTex, C.woodTex, C.roofTex, C.woolTex, C.winLitTex, C.winDarkTex, C.aoTex, C.glowTex, C.zzzTex, C.hatTex, C.blushTex, E.gt, E.envT]);
     }
 
-    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, AO_GEO, FOOT_GEO, plasterTex, woodTex, roofTex, woolTex, aoTex, glowTex, zzzTex, hatTex, blushTex } = E.cache;
+    const { BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, AO_GEO, FOOT_GEO, plasterTex, woodTex, roofTex, woolTex, winLitTex, winDarkTex, aoTex, glowTex, zzzTex, hatTex, blushTex } = E.cache;
     const tex = { plaster: plasterTex, wood: woodTex, roof: roofTex, wool: woolTex };
 
     // ===== 三渲二核心着色：冷暖色偏阴影（蓝紫暗面） + 菲涅尔边缘光 + 世界空间防拉伸纹理 =====
@@ -346,13 +387,15 @@
 
     const mkGlass = (lit) =>
       new T.MeshPhongMaterial({
-        color: lit ? 0x6c87b8 : 0x5c749e,
+        color: lit ? 0x8ea6cc : 0x768eb5,
+        map: lit ? winDarkTex : winDarkTex,
+        emissiveMap: lit ? winLitTex : winDarkTex,
         specular: 0xffffff,
-        shininess: 135,
-        reflectivity: 0.56,
+        shininess: 140,
+        reflectivity: 0.52,
         envMap: E.envT,
         combine: T.AddOperation,
-        emissive: lit ? 0xffb74d : 0x26315e,
+        emissive: lit ? 0xffdfa0 : 0x35457d,
         emissiveIntensity: 0
       });
 
@@ -380,6 +423,8 @@
     S.silverM = metal(0xd8dde8, { specular: 0xffffff, shininess: 95, reflectivity: 0.4 });
     S.goldM = metal(0xe2b44f, { specular: 0xffffff, shininess: 105, reflectivity: 0.38 });
     S.groundMeshes = S.groundMeshes || [];
+    S.camColliders = S.camColliders || [];
+    const addCamCollider = (obj) => { if (obj) S.camColliders.push(obj); return obj; };
 
     // ===== 零穿模障碍注册表 =====
     const obstacles = [];
@@ -432,9 +477,15 @@
     };
 
     const addGlow = (par, x, y, z, scale, color, maxOp) => {
-      const mat = new T.SpriteMaterial({ map: glowTex, color: color || 0xffd27d, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+      const col = color || 0xffd27d, mo = maxOp !== undefined ? maxOp : 0.72;
+      const mat = new T.SpriteMaterial({ map: glowTex, color: col, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
       const sp = new T.Sprite(mat); sp.position.set(x, y, z); sp.scale.set(scale, scale, 1); par.add(sp);
-      S.glows.push({ mat, max: maxOp !== undefined ? maxOp : 0.72 }); return sp;
+      S.glows.push({ mat, max: mo });
+      // 外层柔和泛光散射（模拟半分辨率 Bloom 晕染，移动端零额外 RT 开销）
+      const mat2 = new T.SpriteMaterial({ map: glowTex, color: col, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending });
+      const sp2 = new T.Sprite(mat2); sp2.position.set(x, y, z); sp2.scale.set(scale * 2.25, scale * 2.25, 1); par.add(sp2);
+      S.glows.push({ mat: mat2, max: mo * 0.34 });
+      return sp;
     };
 
     // ===== 水岸互动波纹圈 =====
@@ -537,7 +588,7 @@
         uTop.value.lerp(tTop, k); uHor.value.lerp(tHor, k); uBot.value.lerp(tBot, k);
         uSunDir.value.copy(cur.sp).normalize(); uSunCol.value.copy(cur.sc);
         uNight.value = Math.max(0, Math.min(1, (1 - cur.pet) * 1.75));
-        S.scene.fog.color.lerp(tFog, k); S.scene.fog.density += (tFogD - S.scene.fog.density) * k;
+        const _wMul = S.weatherFogMul || 1.0; S.scene.fog.color.lerp(tFog, k); S.scene.fog.density += (tFogD * _wMul - S.scene.fog.density) * k;
       });
       const prevApply = S.onApply;
       S.onApply = (mode) => {
@@ -567,7 +618,35 @@
         }
         geo.setAttribute('color', new T.BufferAttribute(cols, 3));
         geo.computeVertexNormals();
-        const mesh = new T.Mesh(geo, toon(0xffffff, { vertexColors: true }));
+        const gMat = toon(0xffffff, { vertexColors: true });
+        if (opts.caustics) {
+          const uCT = { value: 0 }, uCN = { value: 0 };
+          S.anim.push((dt, t) => { uCT.value = t; });
+          S.hooks.push((cur) => { uCN.value = Math.max(0, Math.min(1, (1 - cur.pet) * 1.7)); });
+          gMat.customProgramCacheKey = () => 'riverbed-caustics-v10';
+          const prevC = gMat.onBeforeCompile;
+          gMat.onBeforeCompile = (shd) => {
+            if (prevC) prevC(shd);
+            shd.uniforms.uRCT = uCT; shd.uniforms.uRCN = uCN;
+            shd.vertexShader = 'varying vec3 vRBPos;\n' + shd.vertexShader.replace(
+              '#include <worldpos_vertex>',
+              '#include <worldpos_vertex>\nvRBPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+            );
+            shd.fragmentShader = 'uniform float uRCT, uRCN;\nvarying vec3 vRBPos;\n' + shd.fragmentShader.replace(
+              '#include <dithering_fragment>',
+              `if (vRBPos.y < 0.03) {
+                 float mask = smoothstep(0.03, -0.06, vRBPos.y);
+                 vec2 q = vRBPos.xz * 1.15;
+                 float c1 = sin(q.x * 2.5 - uRCT * 2.1 + sin(q.y * 2.3 + uRCT * 1.3));
+                 float c2 = cos(q.y * 2.7 - uRCT * 1.7 + cos(q.x * 2.1 - uRCT * 1.5));
+                 float net = pow(clamp(1.0 - abs(c1 + c2) * 0.55, 0.0, 1.0), 3.8);
+                 gl_FragColor.rgb += vec3(0.36, 0.58, 0.56) * net * mask * (1.0 - uRCN * 0.78);
+               }
+               #include <dithering_fragment>`
+            );
+          };
+        }
+        const mesh = new T.Mesh(geo, gMat);
         mesh.receiveShadow = true;
         S.scene.add(mesh);
         return mesh;
@@ -772,7 +851,7 @@
       bg.setAttribute('position', new T.Float32BufferAttribute(A.P, 3));
       bg.setAttribute('normal', new T.Float32BufferAttribute(A.N, 3));
       bg.setIndex(A.I);
-      const bm = new T.Mesh(bg, o.bark || barkMat); bm.castShadow = true; bm.receiveShadow = true; g.add(bm);
+      const bm = new T.Mesh(bg, o.bark || barkMat); bm.castShadow = true; bm.receiveShadow = true; g.add(bm); addCamCollider(bm);
 
       const im = new T.InstancedMesh(BLOSSOM_GEO, o.mat || toon(0xffffff, { side: T.DoubleSide, rim: true }), FL.length);
       im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
@@ -1128,13 +1207,17 @@
             float spec = pow(max(dot(Rf, normalize(uSunDir)), 0.0), 90.0) * 1.5;
             float flow = sin(p.x * 2.6 - uTime * 3.1 + sin(p.y * 2.4) * 1.2) * cos(p.y * 3.5 + uTime * 1.6);
             vec3 base = mix(vec3(0.30, 0.74, 0.88), vec3(0.56, 0.88, 0.96), smoothstep(-0.3, 0.8, flow));
-            float bankMask = smoothstep(0.28, 0.92, edge) * (0.55 + 0.45 * sin(p.x * 0.6 + g1.x * 4.0));
-            base = mix(base, uBankTint, bankMask * 0.48 * (1.0 - uNight * 0.55));
-            base += vec3(0.24, 0.28, 0.28) * smoothstep(0.65, 0.97, flow) * (1.0 - uNight * 0.65);
+            float bankMask = smoothstep(0.18, 0.92, edge) * (0.58 + 0.42 * sin(p.x * 0.55 + g1.x * 4.2));
+            base = mix(base, uBankTint, bankMask * 0.54 * (1.0 - uNight * 0.52));
+            // 溪心浅景倒影波带（树冠/桥影随水流微漾）
+            float midRefl = smoothstep(0.45, 0.95, sin(p.x * 0.35 + g1.y * 3.5)) * (1.0 - edge) * 0.22;
+            base = mix(base, uBankTint * 0.95, midRefl * (1.0 - uNight * 0.6));
+            base += vec3(0.26, 0.32, 0.32) * smoothstep(0.62, 0.96, flow) * (1.0 - uNight * 0.65);
             base = mix(base, base * vec3(0.32, 0.38, 0.64), uNight);
-            float edgeFoam = smoothstep(0.76, 0.96, edge) * (0.5 + 0.5 * sin(p.x * 3.0 - uTime * 2.6));
-            vec3 col = mix(base, vec3(0.96, 0.98, 1.0), fres * 0.42 + edgeFoam * 0.55) + vec3(1.0, 0.96, 0.85) * spec * (1.0 - uNight * 0.5);
-            float alpha = mix(0.58, 0.78, 1.0 - edge) * smoothstep(1.0, 0.86, edge);
+            float edgeFoam = smoothstep(0.78, 0.96, edge) * (0.5 + 0.5 * sin(p.x * 3.0 - uTime * 2.6));
+            vec3 col = mix(base, vec3(0.96, 0.99, 1.0), fres * 0.44 + edgeFoam * 0.52) + vec3(1.0, 0.96, 0.85) * spec * (1.0 - uNight * 0.5);
+            // 更通透的溪水，让水底焦散、卵石与游动锦鲤清晰可见
+            float alpha = mix(0.36, 0.64, 1.0 - edge * 0.5) * smoothstep(1.0, 0.86, edge);
             gl_FragColor = vec4(col, alpha);
           }`
       });
@@ -1165,6 +1248,78 @@
       });
       return im;
     };
+
+
+    // ===== 轻量级天气系统（晴 / 雨 / 雾 / 暴雪，纯实例化 + 零贴图） =====
+    const initWeather = () => {
+      S.weather = S.weather || 'clear';
+      S.weatherFogMul = 1.0;
+      const isSnowScene = S.key === 'snow';
+      const RAIN_N = 180, RIP_N = 28;
+      const rainGeo = new T.BoxGeometry(0.018, 0.62, 0.018);
+      const rainMat = basic(isSnowScene ? 0xffffff : 0xd8ecff, { transparent: true, opacity: isSnowScene ? 0.85 : 0.46 });
+      const rainIM = new T.InstancedMesh(isSnowScene ? new T.SphereGeometry(0.068, 6, 5) : rainGeo, rainMat, RAIN_N);
+      rainIM.frustumCulled = false; rainIM.visible = false; S.scene.add(rainIM);
+
+      const rDrops = [], Rw = makeRng(4242);
+      for (let i = 0; i < RAIN_N; i++) {
+        rDrops.push({ x: (Rw() - 0.5) * 34, y: Rw() * 14, z: (Rw() - 0.5) * 34, sp: isSnowScene ? (1.1 + Rw() * 0.9) : (13.5 + Rw() * 5.5), ph: Rw() * 6.28 });
+      }
+
+      // 雨滴落地/水面扩散涟漪环
+      let ripIM = null, rips = [];
+      if (!isSnowScene) {
+        const rrGeo = new T.RingGeometry(0.12, 0.16, 16); rrGeo.rotateX(-PI / 2);
+        ripIM = new T.InstancedMesh(rrGeo, basic(0xe6f4ff, { transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false }), RIP_N);
+        ripIM.frustumCulled = false; ripIM.visible = false; S.scene.add(ripIM);
+        for (let i = 0; i < RIP_N; i++) rips.push({ x: (Rw() - 0.5) * 20, z: (Rw() - 0.5) * 20, u: Rw() });
+      }
+
+      S.setWeather = (mode) => {
+        S.weather = mode || 'clear';
+        const isRain = S.weather === 'rain';
+        const isMist = S.weather === 'mist';
+        rainIM.visible = isRain;
+        if (ripIM) ripIM.visible = isRain;
+        S.weatherFogMul = isMist ? 2.55 : (isRain ? 1.48 : 1.0);
+        if (global.SYD_AUDIO && global.SYD_AUDIO.setWeather) global.SYD_AUDIO.setWeather(S.weather);
+      };
+
+      S.anim.push((dt, t) => {
+        if (!rainIM.visible) return;
+        const ghFn = S.getGroundH || (() => 0);
+        for (let i = 0; i < RAIN_N; i++) {
+          const d = rDrops[i];
+          d.y -= d.sp * dt;
+          if (isSnowScene) {
+            d.x += Math.sin(t * 1.8 + d.ph) * 0.9 * dt;
+            d.z += Math.cos(t * 1.4 + d.ph) * 0.7 * dt;
+          } else {
+            d.x += 1.4 * dt;
+          }
+          if (d.y < 0.05) { d.y = 11.5 + (i % 5) * 0.7; d.x = (Rw() - 0.5) * 34; d.z = (Rw() - 0.5) * 34; }
+          dm.position.set(d.x, d.y, d.z);
+          dm.rotation.set(0, 0, isSnowScene ? 0 : -0.10);
+          dm.scale.setScalar(1);
+          dm.updateMatrix();
+          rainIM.setMatrixAt(i, dm.matrix);
+        }
+        rainIM.instanceMatrix.needsUpdate = true;
+        if (ripIM && ripIM.visible) {
+          for (let i = 0; i < RIP_N; i++) {
+            const rp = rips[i];
+            rp.u += dt * 1.55;
+            if (rp.u >= 1) { rp.u = 0; rp.x = (Rw() - 0.5) * 18; rp.z = (Rw() - 0.5) * 18; }
+            const sc = 0.25 + rp.u * 2.1;
+            const py = Math.max(0.04, ghFn(rp.x, rp.z) + 0.04);
+            dm.position.set(rp.x, py, rp.z); dm.rotation.set(0, 0, 0); dm.scale.set(sc, 1, sc); dm.updateMatrix();
+            ripIM.setMatrixAt(i, dm.matrix);
+          }
+          ripIM.instanceMatrix.needsUpdate = true;
+        }
+      });
+    };
+    initWeather();
 
     // ===== 分支 3（3.1B + 3.2A）：双轨 GLB 专业入口 + Q 版盲盒手办级精雕康康（立体眼球/眼眶/睫毛/动态表情/绒毛微纹理/分瓣蹄） =====
     const createSheep3D = (cfg) => {
@@ -1536,17 +1691,26 @@
       root.scale.setScalar(scale);
       S.scene.add(root);
 
-      const state = { root, target: null, ringT: 0, action: null, actT: 0, idleTimer: 4.5, stareNight: cfg.sceneKey === 'night', blinkT: 2.8, curBodyY: 0, curHeadX: 0, stuckT: 0 };
+      const state = { root, target: null, ringT: 0, action: null, actT: 0, idleTimer: 4.5, stareNight: cfg.sceneKey === 'night', blinkT: 2.8, curBodyY: 0, curHeadX: 0, stuckT: 0, propMode: null, propTimer: 0, propGoal: null, propSeatY: 0, propFaceY: 0 };
 
       const walkTo = (x, z) => {
         if (!isFinite(x) || !isFinite(z)) return false;
         const [rx, rz] = resolveObstacles(x, z);
         if (!baseWalk(rx, rz)) return false;
         state.target = V(rx, getH(rx, rz), rz); state.stareNight = false; state.stuckT = 0;
+        state.propMode = null; state.propGoal = null;
         ring.position.set(rx, getH(rx, rz) + 0.04, rz); state.ringT = 0.75;
         return true;
       };
-      const trigger = (kind) => { state.action = kind || 'hop'; state.actT = 0; spawnFx(kind === 'wash' ? 'bubble' : 'heart'); };
+      const interactAt = (x, z, mode, opts) => {
+        opts = opts || {};
+        const [rx, rz] = opts.exact ? [x, z] : resolveObstacles(x, z);
+        state.target = V(rx, getH(rx, rz), rz);
+        state.stareNight = false; state.stuckT = 0; state.propMode = null;
+        state.propGoal = { mode, faceY: opts.faceY, seatY: opts.seatY || 0, dur: opts.dur || 6.5, lookAt: opts.lookAt || null };
+        ring.position.set(rx, getH(rx, rz) + 0.04, rz); state.ringT = 0.75;
+      };
+      const trigger = (kind) => { state.action = kind || 'hop'; state.actT = 0; state.propMode = null; spawnFx(kind === 'wash' ? 'bubble' : 'heart'); };
 
       const SCENE_LINES = {
         sydney: ['点一下蓝花楹树冠，会下花瓣雨哦 🪻', '点一下复古单车或紫色长椅试试～', '树冠开得比以前更茂盛啦！'],
@@ -1561,6 +1725,7 @@
       const getLine = () => (SCENE_LINES[cfg.sceneKey] || SCENE_LINES.meadow)[Math.floor(Math.random() * 3)];
 
       S.anim.push((dt, t) => {
+        if (S.sheep !== controller) return;
         if (glbMixer) glbMixer.update(dt);
         if (state.ringT > 0) {
           state.ringT = Math.max(0, state.ringT - dt);
@@ -1593,7 +1758,7 @@
 
         const mood = (global.petMood && global.items && global.items.pet) ? global.petMood(global.items.pet) : 'ok';
         const isSleeping = mood === 'sleep' && !state.target && !state.action;
-        const isJoy = state.action === 'hop' || state.action === 'play' || (mood === 'happy' && !isSleeping);
+        const isJoy = state.action === 'hop' || state.action === 'play' || state.propMode === 'sit' || state.propMode === 'splash' || (mood === 'happy' && !isSleeping);
         const isSad = !isSleeping && !state.action && (mood === 'hungry' || mood === 'sad');
 
         state.blinkT -= dt; if (state.blinkT < 0) state.blinkT = 2.8 + Math.random() * 2.4;
@@ -1620,7 +1785,19 @@
         let moving = false;
         if (state.target) {
           const dx = state.target.x - root.position.x, dz = state.target.z - root.position.z, dist = Math.hypot(dx, dz);
-          if (dist < 0.16) { state.target = null; state.idleTimer = 4.2 + Math.random() * 3.5; }
+          if (dist < 0.22) {
+            state.target = null;
+            if (state.propGoal) {
+              const pg = state.propGoal; state.propGoal = null;
+              state.propMode = pg.mode; state.propTimer = pg.dur; state.propSeatY = pg.seatY;
+              if (pg.lookAt) state.propFaceY = Math.atan2(pg.lookAt.x - root.position.x, pg.lookAt.z - root.position.z);
+              else if (pg.faceY !== undefined) state.propFaceY = pg.faceY;
+              else state.propFaceY = root.rotation.y;
+              if (pg.mode === 'splash') spawnFx('bubble'); else spawnFx('heart');
+            } else {
+              state.idleTimer = 4.2 + Math.random() * 3.5;
+            }
+          }
           else {
             moving = true;
             const step = Math.min(dist, 2.55 * dt);
@@ -1661,7 +1838,7 @@
           }
         } else {
           state.idleTimer -= dt;
-          if (state.idleTimer <= 0 && !state.action && !state.stareNight && !isSleeping) {
+          if (state.idleTimer <= 0 && !state.action && !state.stareNight && !isSleeping && !state.propMode) {
             state.idleTimer = 5 + Math.random() * 4;
             const ang = Math.random() * PI * 2, rad = 1.0 + Math.random() * 2.1;
             const nx = sx0 + Math.cos(ang) * rad, nz = sz0 + Math.sin(ang) * rad;
@@ -1690,6 +1867,28 @@
         } else if (moving) {
           wantY = Math.abs(Math.sin(t * 14)) * 0.13; wantBodyZ = Math.sin(t * 14) * 0.07;
           legs.forEach((lg, idx) => { lg.rotation.x = Math.sin(t * 14 + (idx % 2 ? PI : 0)) * 0.55; });
+        } else if (state.propMode) {
+          state.propTimer -= dt;
+          let diff = state.propFaceY - root.rotation.y;
+          while (diff > PI) diff -= PI * 2; while (diff < -PI) diff += PI * 2;
+          root.rotation.y += diff * Math.min(1, dt * 8);
+          if (state.propMode === 'sit') {
+            wantY = state.propSeatY + Math.sin(t * 2.4) * 0.015;
+            legs.forEach((lg, idx) => { lg.rotation.x = -0.85 + Math.sin(t * 4.5 + idx) * 0.22; });
+            headG.rotation.y = Math.sin(t * 1.4) * 0.16;
+          } else if (state.propMode === 'warm') {
+            wantY = -0.10 + Math.sin(t * 3.2) * 0.02; wantHeadX = 0.14;
+            wantBodyZ = Math.sin(t * 2.6) * 0.04;
+            legs.forEach((lg, idx) => { lg.rotation.x = idx < 2 ? -0.45 + Math.sin(t * 5 + idx) * 0.12 : 0; });
+          } else if (state.propMode === 'splash') {
+            wantY = Math.abs(Math.sin(t * 10)) * 0.24; wantBodyZ = Math.sin(t * 10) * 0.12;
+            legs.forEach((lg, idx) => { lg.rotation.x = Math.sin(t * 16 + idx * 1.6) * 0.65; });
+            if (Math.random() < dt * 4.5) spawnFx('bubble');
+          } else if (state.propMode === 'stargaze') {
+            wantY = -0.12; wantHeadX = -0.42 + Math.sin(t * 1.2) * 0.05;
+            legs.forEach((lg) => (lg.rotation.x *= 0.85));
+          }
+          if (state.propTimer <= 0) state.propMode = null;
         } else if (isSleeping) {
           wantY = -0.17 + Math.sin(t * 1.4) * 0.015; wantHeadX = 0.26;
           legs.forEach((lg) => (lg.rotation.x *= 0.85));
@@ -1717,8 +1916,13 @@
         shadow.scale.setScalar(Math.max(0.65, 1 - Math.max(0, state.curBodyY) * 0.48));
       });
 
-      const controller = { root, walkTo, trigger, getLine, getBubblePos: () => { const p = root.position.clone(); p.y += 1.56 * scale; return p; } };
+      const disposePet = () => {
+        S.scene.remove(root); S.scene.remove(ring); if (fpIM) S.scene.remove(fpIM);
+        for (const f of fxList) S.scene.remove(f.m);
+      };
+      const controller = { root, walkTo, interactAt, trigger, getLine, disposePet, _cfg: cfg, getBubblePos: () => { const p = root.position.clone(); p.y += 1.56 * scale; return p; } };
       S.sheep = controller;
+      S.rebuildPet = () => { const pos = root.position.clone(), ry = root.rotation.y; disposePet(); const nc = createSheep3D(cfg); nc.root.position.copy(pos); nc.root.rotation.y = ry; return nc; };
       return controller;
     };
 
@@ -1726,7 +1930,7 @@
       T, PI, V, dm, rng: makeRng, toon, metal, basic, addOutline,
       BX, CY, SP, CN, BLOSSOM_GEO, MID_BLOSSOM_GEO, PINE_TIER_GEO, FLOWER_GEO, ROOF_PRISM_GEO, PETAL_GEO, tex,
       add, bx, cyl, ball, cone, ao, addGlow, addWaterRing,
-      addBoxObstacle, addCircleObstacle, isBlocked, resolveObstacles,
+      addBoxObstacle, addCircleObstacle, addCamCollider, isBlocked, resolveObstacles,
       addSkyDome, addInfiniteGround, addDistantHills, addClouds,
       tubeInto, mkFineTree, addMidgroundTreeRing, addMidgroundPineRing, addMidgroundPalmRing, mkPalm, mkPine, mkLampPost, mkCoastOcean, mkRiverWater, mkParticles, spawnPetalBurst,
       createSheep3D, barkMat, glassL: S.gL, glassD: S.gD, lampMat: S.lampMat

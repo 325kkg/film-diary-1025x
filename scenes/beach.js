@@ -1,4 +1,4 @@
-/* scenes/beach.js (v9) — 精雕玻璃海与海洋生态
+/* scenes/beach.js (v10) — 精雕玻璃海与海洋生态
    修复并升级：
    1. 彻底修复所有 ball().scale.set() 尺寸放大 bug（珊瑚/热带鱼/魔鬼鱼/海龟/海豚/海鸥/礁石/冲浪板全按真实比例）
    2. 精雕热带鱼（流线型旋转体机身 + 背鳍/胸鳍/分叉尾鳍 + 手绘条纹贴图：小丑鱼/蓝倒吊/蝴蝶鱼）
@@ -10,7 +10,7 @@
   global.SCN = global.SCN || {};
 
   global.SCN.beach = function (S, H) {
-    const { T, PI, V, dm, BX, SP, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, mkPalm, addMidgroundPalmRing, mkCoastOcean, spawnPetalBurst, addSkyDome, addClouds, createSheep3D, tex } = H;
+    const { T, PI, V, dm, BX, SP, toon, basic, addOutline, bx, cyl, ball, cone, ao, addGlow, addWaterRing, addBoxObstacle, addCircleObstacle, addCamCollider, mkPalm, addMidgroundPalmRing, mkCoastOcean, spawnPetalBurst, addSkyDome, addClouds, createSheep3D, tex } = H;
 
     S.tgt.set(0.0, 1.5, -0.5);
     S.th = 0.24; S.ph = 1.12; S.dB = 20.5;
@@ -216,13 +216,12 @@
     }
     kelpIM.instanceMatrix.needsUpdate = true; kelpIM.frustumCulled = false; world.add(kelpIM);
 
-    // ===== 2. 精雕热带鱼群（流线型旋转体机身 + 背鳍/胸鳍/分叉尾鳍 + 手绘条纹贴图，小巧精致 0.24–0.32m） =====
+    // ===== 2. GPU 实例化精雕热带鱼群（54 条鱼仅 3 次 Draw Call，顶点着色器驱动鱼尾摆动） =====
     const mkFishTex = (kind) => {
       const c = document.createElement('canvas'); c.width = 128; c.height = 64;
       const g = c.getContext('2d');
       if (kind === 'clown') {
         g.fillStyle = '#ff6b2b'; g.fillRect(0, 0, 128, 64);
-        // 经典黑边白环带
         for (const [x, w] of [[32, 16], [70, 18], [104, 10]]) {
           g.fillStyle = '#1c1512'; g.fillRect(x - 3, 0, w + 6, 64);
           g.fillStyle = '#fffdf8'; g.fillRect(x, 0, w, 64);
@@ -236,74 +235,96 @@
         g.fillStyle = '#fff9df'; g.fillRect(36, 0, 56, 64);
         g.fillStyle = '#24201c'; g.fillRect(20, 0, 10, 64); g.fillRect(96, 0, 10, 64);
       }
-      // 精致鱼眼
       g.fillStyle = '#ffffff'; g.beginPath(); g.arc(16, 26, 5.5, 0, PI * 2); g.fill();
       g.fillStyle = '#111111'; g.beginPath(); g.arc(15, 26, 3.2, 0, PI * 2); g.fill();
       const t = new T.CanvasTexture(c); t.needsUpdate = true; return t;
     };
 
-    // 流线型侧扁热带鱼身（沿 +X 为鱼头，-X 为鱼尾）
-    const fishBodyGeo = (() => {
+    // 单一合并精模几何体（流线机身 + 背鳍 + 燕尾分叉尾鳍，UV 映射完整）
+    const fishMergedGeo = (() => {
       const pts = [];
-      for (let i = 0; i <= 14; i++) {
-        const u = i / 14; // 0=tail, 1=nose
-        const y = (u - 0.5) * 0.24;
-        const r = Math.max(0.002, Math.sin(Math.pow(u, 0.72) * PI) * 0.068);
+      for (let i = 0; i <= 12; i++) {
+        const u = i / 12, y = (u - 0.5) * 0.24, r = Math.max(0.002, Math.sin(Math.pow(u, 0.72) * PI) * 0.068);
         pts.push(new T.Vector2(r, y));
       }
-      const g = new T.LatheGeometry(pts, 14);
-      g.rotateZ(-PI / 2); // +X = nose, -X = tail
-      g.scale(1.0, 1.15, 0.44); // 侧扁优雅体型
-      g.computeVertexNormals();
-      return g;
+      const bGeo = new T.LatheGeometry(pts, 12);
+      bGeo.rotateZ(-PI / 2); bGeo.scale(1.0, 1.15, 0.44);
+      const bNon = bGeo.index ? bGeo.toNonIndexed() : bGeo;
+
+      const sTail = new T.Shape();
+      sTail.moveTo(-0.11, 0); sTail.quadraticCurveTo(-0.15, 0.045, -0.205, 0.072);
+      sTail.quadraticCurveTo(-0.175, 0, -0.205, -0.072); sTail.quadraticCurveTo(-0.15, -0.045, -0.11, 0);
+      const tGeo = new T.ShapeGeometry(sTail, 3);
+      const tNon = tGeo.index ? tGeo.toNonIndexed() : tGeo;
+
+      const sDor = new T.Shape();
+      sDor.moveTo(0.045, 0.04); sDor.quadraticCurveTo(0.0, 0.115, -0.068, 0.082); sDor.lineTo(-0.072, 0.03); sDor.closePath();
+      const dGeo = new T.ShapeGeometry(sDor, 3);
+      const dNon = dGeo.index ? dGeo.toNonIndexed() : dGeo;
+
+      const parts = [bNon, tNon, dNon];
+      let total = 0; parts.forEach((g) => { total += g.attributes.position.count; });
+      const P = new Float32Array(total * 3), N = new Float32Array(total * 3), U = new Float32Array(total * 2);
+      let off = 0;
+      parts.forEach((g, pi) => {
+        const gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv;
+        for (let i = 0; i < gp.count; i++) {
+          const x = gp.getX(i), y = gp.getY(i), z = gp.getZ(i);
+          P[(off + i) * 3] = x; P[(off + i) * 3 + 1] = y; P[(off + i) * 3 + 2] = z;
+          N[(off + i) * 3] = gn ? gn.getX(i) : 0; N[(off + i) * 3 + 1] = gn ? gn.getY(i) : 0; N[(off + i) * 3 + 2] = gn ? gn.getZ(i) : 1;
+          // 统一按机身 X 坐标投影 UV，让条纹自然贯穿鱼身与尾鳍
+          U[(off + i) * 2] = pi === 0 && gu ? gu.getY(i) : Math.max(0.02, Math.min(0.98, 0.5 - x * 2.4));
+          U[(off + i) * 2 + 1] = pi === 0 && gu ? gu.getX(i) : 0.5 + y * 3.0;
+        }
+        off += gp.count;
+      });
+      bGeo.dispose(); tGeo.dispose(); dGeo.dispose();
+      const mg = new T.BufferGeometry();
+      mg.setAttribute('position', new T.BufferAttribute(P, 3));
+      mg.setAttribute('normal', new T.BufferAttribute(N, 3));
+      mg.setAttribute('uv', new T.BufferAttribute(U, 2));
+      mg.computeVertexNormals();
+      return mg;
     })();
 
-    // 分叉尾鳍（精致燕尾形状）
-    const tailFinGeo = (() => {
-      const s = new T.Shape();
-      s.moveTo(0, 0);
-      s.quadraticCurveTo(-0.04, 0.045, -0.095, 0.072);
-      s.quadraticCurveTo(-0.065, 0, -0.095, -0.072);
-      s.quadraticCurveTo(-0.04, -0.045, 0, 0);
-      const g = new T.ShapeGeometry(s, 4);
-      g.computeVertexNormals();
-      return g;
-    })();
-
-    // 背鳍
-    const dorsalFinGeo = (() => {
-      const s = new T.Shape();
-      s.moveTo(0.045, 0.04);
-      s.quadraticCurveTo(0.0, 0.115, -0.068, 0.082);
-      s.lineTo(-0.072, 0.03);
-      s.closePath();
-      const g = new T.ShapeGeometry(s, 4);
-      g.computeVertexNormals();
-      return g;
-    })();
-
-    const fishMats = {
-      clown: { body: toon(0xffffff, { map: mkFishTex('clown'), rim: true }), fin: toon(0xff7838, { side: T.DoubleSide }) },
-      tang:  { body: toon(0xffffff, { map: mkFishTex('tang'), rim: true }),  fin: toon(0xffe03d, { side: T.DoubleSide }) },
-      buttr: { body: toon(0xffffff, { map: mkFishTex('buttr'), rim: true }), fin: toon(0xffdf4d, { side: T.DoubleSide }) }
+    const mkFishInstMat = (kind) => {
+      const m = toon(0xffffff, { map: mkFishTex(kind), side: T.DoubleSide, rim: true });
+      m.customProgramCacheKey = () => 'beach-fish-gpu-v10-' + kind;
+      const prevF = m.onBeforeCompile;
+      m.onBeforeCompile = (sh) => {
+        if (prevF) prevF(sh);
+        sh.uniforms.uFTime = uTime;
+        sh.vertexShader = 'uniform float uFTime;\n' + sh.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           #ifdef USE_INSTANCING
+           float _fph = instanceMatrix[3].x * 2.3 + instanceMatrix[3].z * 1.9;
+           float _tailW = smoothstep(0.06, -0.20, transformed.x);
+           transformed.z += sin(uFTime * 14.5 + _fph + transformed.x * 16.0) * 0.045 * _tailW;
+           #endif`
+        );
+      };
+      return m;
     };
 
-    const fishList = [];
-    const mkTropicalFish = (kind, cx, cz, radX, radZ, speed, ph, sc) => {
-      const fg = new T.Group(), fm = fishMats[kind];
-      fg.add(new T.Mesh(fishBodyGeo, fm.body));
-      fg.add(new T.Mesh(dorsalFinGeo, fm.fin));
-      const tailPivot = new T.Group(); tailPivot.position.set(-0.11, 0, 0);
-      tailPivot.add(new T.Mesh(tailFinGeo, fm.fin));
-      fg.add(tailPivot);
-      fg.scale.setScalar(sc || 1.0);
-      world.add(fg);
-      fishList.push({ g: fg, tail: tailPivot, cx, cz, rx: radX, rz: radZ, sp: speed, ph, depthOff: 0.28 + (ph % 0.35) });
+    const fishSchools = [];
+    const buildSchool = (kind, count, cx0, cz0, rx0, rz0, spBase) => {
+      const im = new T.InstancedMesh(fishMergedGeo, mkFishInstMat(kind), count);
+      im.frustumCulled = false; world.add(im);
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push({
+          cx: cx0 + (R() - 0.5) * 3.6, cz: cz0 + (R() - 0.5) * 2.6,
+          rx: rx0 + R() * 1.4, rz: rz0 + R() * 0.9,
+          sp: spBase * (0.82 + R() * 0.36), ph: R() * 6.28,
+          sc: 0.85 + R() * 0.38, depthOff: 0.26 + R() * 0.38
+        });
+      }
+      fishSchools.push({ im, list });
     };
-
-    for (let i = 0; i < 9; i++) mkTropicalFish('clown', 3.6 + (i % 3 - 1) * 1.2, 7.2 + (i % 2) * 1.1, 1.8 + (i % 4) * 0.4, 1.2 + (i % 3) * 0.3, 0.56 + (i % 3) * 0.07, i * 0.68, 0.92 + (i % 3) * 0.14);
-    for (let i = 0; i < 9; i++) mkTropicalFish('tang', -1.8 + (i % 3 - 1) * 1.4, 8.6 + (i % 2) * 1.3, 2.3 + (i % 4) * 0.45, 1.4 + (i % 3) * 0.35, -0.50 - (i % 3) * 0.06, i * 0.72, 1.0 + (i % 3) * 0.14);
-    for (let i = 0; i < 6; i++) mkTropicalFish('buttr', 1.0 + (i % 2) * 1.8, 6.2 + (i % 3) * 0.8, 1.5 + (i % 3) * 0.35, 1.0 + (i % 2) * 0.3, 0.48 + (i % 2) * 0.08, i * 1.05, 0.88 + (i % 2) * 0.16);
+    buildSchool('clown', 20, 3.6, 7.6, 1.8, 1.2, 0.54);
+    buildSchool('tang',  20, -1.8, 9.0, 2.2, 1.4, -0.48);
+    buildSchool('buttr', 14, 1.2, 6.4, 1.5, 1.0, 0.50);
 
     // ===== 3. 精雕魔鬼鱼（优雅菱形蝠鲼翼展 0.88m + 头鳍 + 细鞭尾） =====
     const rayWingGeo = (side) => {
@@ -417,7 +438,12 @@
       mesh: oceanMesh,
       onClick: (pt) => {
         if (pt && pt.z > shoreZ(pt.x) + 4.5) triggerDolphinJump();
-        else if (pt) spawnPetalBurst(pt.clone().add(V(0, 0.3, 0)), [0xffffff, 0x8ef7ee, 0x52c4e8], 14);
+        else if (pt) {
+          spawnPetalBurst(pt.clone().add(V(0, 0.3, 0)), [0xffffff, 0x8ef7ee, 0x52c4e8], 16);
+          const tx = Math.max(-9, Math.min(9, pt.x)), tz = shoreZ(tx) - 0.55;
+          if (S.sheep && S.sheep.interactAt) S.sheep.interactAt(tx, tz, 'splash', { exact: true, faceY: 0, dur: 4.5 });
+          if (global.sydBubbleSay) global.sydBubbleSay('踩踩清凉的海浪水花呀 💦');
+        }
       }
     });
 
@@ -427,7 +453,7 @@
       cafe.position.set(hx, hy, hz); cafe.rotation.y = rot; cafe.scale.setScalar(sc); world.add(cafe);
       for (const [lx, lz] of [[-1.9, -1.2], [1.9, -1.2], [-1.9, 1.4], [1.9, 1.4]]) cyl(cafe, M.woodD, lx, 0.1, lz, 0.09, 0.7, isMain);
       bx(cafe, M.wood, 0, 0.36, 0.1, 4.2, 0.09, 3.0, isMain);
-      bx(cafe, M.wall, -0.3, 1.25, -0.25, 3.0, 1.72, 1.85, isMain);
+      const hw = bx(cafe, M.wall, -0.3, 1.25, -0.25, 3.0, 1.72, 1.85, isMain); if (isMain) addCamCollider(hw);
       bx(cafe, M.roof, 0, 2.38, -0.68, 4.0, 0.12, 1.55, isMain).rotation.x = -0.4;
       bx(cafe, M.roofD, 0, 2.38, 0.35, 4.0, 0.12, 1.55, isMain).rotation.x = 0.4;
       bx(cafe, H.glassL, -0.95, 1.32, 0.7, 0.88, 0.68, 0.06, false);
@@ -596,15 +622,17 @@
         const flap = Math.sin(t * 6.5 + g.ph) * 0.42; g.wL.rotation.z = flap; g.wR.rotation.z = -flap;
       }
 
-      // 热带鱼群灵动巡游
-      for (const f of fishList) {
-        const a = t * f.sp + f.ph;
-        const fx = f.cx + Math.cos(a) * f.rx, fz = f.cz + Math.sin(a) * f.rz;
-        const dx = -Math.sin(a) * f.rx * f.sp, dz = Math.cos(a) * f.rz * f.sp;
-        const fy = Math.min(-0.20, coastH(fx, fz) + f.depthOff + Math.sin(t * 2.1 + f.ph) * 0.07);
-        f.g.position.set(fx, fy, fz);
-        f.g.rotation.y = Math.atan2(-dz, dx);
-        f.tail.rotation.y = Math.sin(t * 14.0 + f.ph) * 0.48;
+      // GPU 实例化热带鱼群巡游（54 条仅 3 次 Draw Call）
+      for (const sc of fishSchools) {
+        for (let i = 0; i < sc.list.length; i++) {
+          const f = sc.list[i], a = t * f.sp + f.ph;
+          const fx = f.cx + Math.cos(a) * f.rx, fz = f.cz + Math.sin(a) * f.rz;
+          const dx = -Math.sin(a) * f.rx * f.sp, dz = Math.cos(a) * f.rz * f.sp;
+          const fy = Math.min(-0.18, coastH(fx, fz) + f.depthOff + Math.sin(t * 2.1 + f.ph) * 0.07);
+          dm.position.set(fx, fy, fz); dm.rotation.set(0, Math.atan2(-dz, dx), 0); dm.scale.setScalar(f.sc); dm.updateMatrix();
+          sc.im.setMatrixAt(i, dm.matrix);
+        }
+        sc.im.instanceMatrix.needsUpdate = true;
       }
 
       // 魔鬼鱼优雅拍翼滑翔
@@ -648,6 +676,21 @@
         }
       }
     });
+
+
+    // ===== 远景地标剪影：热带远海海岛群 + 远海缓行邮轮剪影（夜晚亮起暖色舷窗灯） =====
+    const islMat = toon(0x6da6b8), islTop = toon(0x529970);
+    for (const [ix, iz, rx, ry, rz] of [[-58, 96, 22, 11, 14], [48, 108, 28, 15, 16], [86, 86, 18, 9, 12]]) {
+      ell(world, islMat, ix, -1.5, iz, rx, ry, rz, false);
+      ell(world, islTop, ix + rx * 0.15, ry * 0.45, iz, rx * 0.65, ry * 0.55, rz * 0.65, false);
+    }
+    const cruise = new T.Group(); cruise.position.set(-22, 0.4, 82); world.add(cruise);
+    bx(cruise, toon(0x3a4c6b), 0, 0.6, 0, 12.0, 1.4, 2.2, false);
+    bx(cruise, toon(0xf4f7fc), 0.2, 2.0, 0, 9.6, 1.6, 1.9, false);
+    bx(cruise, toon(0xf4f7fc), 0.6, 3.2, 0, 6.8, 1.1, 1.5, false);
+    cyl(cruise, toon(0xd95048), -1.8, 4.3, 0, 0.48, 1.5, false);
+    for (let w = -4; w <= 4; w++) bx(cruise, H.glassL, w * 0.95, 2.0, -1.0, 0.45, 0.35, 0.08, false);
+    S.anim.push((dt) => { cruise.position.x += dt * 0.55; if (cruise.position.x > 75) cruise.position.x = -75; });
 
     createSheep3D({ sceneKey: 'beach', footprints: 'sand', sheepSpawn: [-0.6, coastH(-0.6, 0.8), 0.8], sheepScale: 1.0, getHeight: (x, z) => Math.max(0.08, coastH(x, z)), isWalkable: (x, z) => z < shoreZ(x) - 0.5 && z > -5.5 && Math.abs(x) < 10.5 });
   };

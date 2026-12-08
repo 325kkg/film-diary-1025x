@@ -1,4 +1,4 @@
-/* scenes/night.js (v7) — 山顶星空露营地（360° 球面无死角银河 + 有机连绵山脊 + 银河倒影镜湖 + 望远镜特写） */
+/* scenes/night.js (v10) — 山顶星空露营地（360° 球面无死角银河 + 有机连绵山脊 + 银河倒影镜湖 + 望远镜特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
@@ -84,7 +84,7 @@
         metT = 0.02;
         if (S.focus) S.focus(V(0.3, 3.2, -0.6), 15.5, 1.38, 2.0);
         if (global.SYD_AUDIO) global.SYD_AUDIO.chime();
-        if (global.sydBubbleSay) global.sydBubbleSay('快看望远镜！流星划过银河啦 🌠');
+        if (S.sheep && S.sheep.interactAt) S.sheep.interactAt(0.15, 0.25, 'stargaze', { faceY: -0.65, dur: 7.0 }); if (global.sydBubbleSay) global.sydBubbleSay('趴在望远镜旁看银河流星啦 🌠');
       }
     });
 

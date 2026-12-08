@@ -1,4 +1,4 @@
-/* scenes/meadow.js (v7) — 田园牧场花海（五瓣小雏菊花海 + 弯叶 GPU 草丛 + 蒲公英绒毛 + 彩蛋特写） */
+/* scenes/meadow.js (v10) — 田园牧场花海（五瓣小雏菊花海 + 弯叶 GPU 草丛 + 蒲公英绒毛 + 彩蛋特写） */
 (function (global) {
   'use strict';
   global.SCN = global.SCN || {};
@@ -107,7 +107,7 @@
     addBoxObstacle(sx - 1.5, sx + 1.5, sz - 0.8, sz + 0.8, 0.35);
 
     let swingBoost = 0;
-    S.clickables.push({ mesh: swG, onClick: () => { swingBoost = 1.0; spawnPetalBurst(V(sx, sy + 1.6, sz), [0xffe066, 0xff9ec4, 0xffffff], 16); if (S.focus) S.focus(V(sx - 0.4, sy + 1.5, sz), 14.5, 1.15, 1.4); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (global.sydBubbleSay) global.sydBubbleSay('荡秋千飞高高～ 🌿'); } });
+    S.clickables.push({ mesh: swG, onClick: () => { swingBoost = 1.0; spawnPetalBurst(V(sx, sy + 1.6, sz), [0xffe066, 0xff9ec4, 0xffffff], 16); if (S.focus) S.focus(V(sx - 0.4, sy + 1.5, sz), 14.5, 1.15, 1.4); if (global.SYD_AUDIO) global.SYD_AUDIO.chime(); if (S.sheep && S.sheep.interactAt) S.sheep.interactAt(sx - 0.5, sz + 1.25, 'sit', { faceY: -0.35, seatY: 0.08, dur: 5.5 }); if (global.sydBubbleSay) global.sydBubbleSay('跑来荡秋千飞高高～ 🌿'); } });
 
     S.anim.push((dt, t) => {
       if (swingBoost > 0) swingBoost = Math.max(0, swingBoost - dt * 0.38);
