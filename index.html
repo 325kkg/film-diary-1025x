@@ -856,7 +856,7 @@ const Sim=(function(){
 })();
 
 /* ===== 他的家 · 极速懒加载全景三渲二 3D 引擎 v6（CDN 竞速 + 按需加载 scenes/ + LRU 缓存 + 动态降档 + 合成白噪音 + 真实地形拾取） ===== */
-const SYD_VER='7';
+const SYD_VER='8';
 const SYD_CDN=['https://cdn.bootcdn.net/ajax/libs/three.js/r128/three.min.js','https://cdn.staticfile.net/three.js/r128/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 const SYD_KEYS=['meadow','beach','forest','snow','night','sakura','room','sydney'];
 const SYD_DEF={night:'night'};
@@ -947,6 +947,21 @@ function sydLoad(){
 }
 
 /* ===== 按场景懒加载 scenes/shared.js 与 scenes/<key>.js ===== */
+const SYD_GLTF_CDN=['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js','https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js'];
+let _sydGltfP=null;
+function sydLoadGLTF(){
+ if(window.THREE&&THREE.GLTFLoader)return Promise.resolve();
+ if(_sydGltfP)return _sydGltfP;
+ _sydGltfP=new Promise((ok,no)=>{let i=0;const next=()=>{
+  if(i>=SYD_GLTF_CDN.length){_sydGltfP=null;no(new Error('gltf'));return}
+  const s=document.createElement('script');s.src=SYD_GLTF_CDN[i++];let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;s.remove();next()}},4000);
+  s.onload=()=>{if(done)return;done=true;clearTimeout(t);window.THREE&&THREE.GLTFLoader?ok():next()};
+  s.onerror=()=>{if(done)return;done=true;clearTimeout(t);s.remove();next()};
+  document.head.appendChild(s)};next()});
+ return _sydGltfP;
+}
+window.sydLoadGLTF=sydLoadGLTF;
 function loadScriptOnce(url){
  if(SYD.scP[url])return SYD.scP[url];
  SYD.scP[url]=new Promise((ok,no)=>{
