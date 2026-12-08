@@ -1,5 +1,5 @@
 /* ============================================================================
-   scenes/shared.js (v12) — 动漫电影级公共美术库
+   scenes/shared.js (v13) — 动漫电影级公共美术库
    v8 核心升级：
    1. 树叶回退原版 5 瓣星状细叶簇（mkBlossomGeo）+ 暗色内衬体积 + 2.2× 茂盛密度 + 5-6 主枝；松树/棕榈保留精模
    2. 玻璃海物理水深透明度衰减（0-6m 极清透、6-16m 翡翠绿、16m+ 深海蓝）+ 收薄细腻蕾丝白浪
@@ -1654,7 +1654,7 @@
     const initWeather = () => {
       S.weather = S.weather || 'clear';
       S.weatherFogMul = 1.0;
-      const isSnowScene = S.key === 'snow';
+      const isSnowScene = false;
       const RAIN_N = 180, RIP_N = 28;
       const rainGeo = new T.BoxGeometry(0.018, 0.62, 0.018);
       const rainMat = basic(isSnowScene ? 0xffffff : 0xd8ecff, { transparent: true, opacity: isSnowScene ? 0.85 : 0.46 });
@@ -2091,7 +2091,7 @@
       root.scale.setScalar(scale);
       S.scene.add(root);
 
-      const state = { root, target: null, ringT: 0, action: null, actT: 0, idleTimer: 4.5, stareNight: cfg.sceneKey === 'night', blinkT: 2.8, curBodyY: 0, curHeadX: 0, stuckT: 0, propMode: null, propTimer: 0, propGoal: null, propSeatY: 0, propFaceY: 0 };
+      const state = { root, target: null, ringT: 0, action: null, actT: 0, idleTimer: 4.5, stareNight: false, blinkT: 2.8, curBodyY: 0, curHeadX: 0, stuckT: 0, propMode: null, propTimer: 0, propGoal: null, propSeatY: 0, propFaceY: 0 };
 
       const walkTo = (x, z) => {
         if (!isFinite(x) || !isFinite(z)) return false;
@@ -2113,16 +2113,12 @@
       const trigger = (kind) => { state.action = kind || 'hop'; state.actT = 0; state.propMode = null; spawnFx(kind === 'wash' ? 'bubble' : 'heart'); };
 
       const SCENE_LINES = {
-        sydney: ['点一下蓝花楹树冠，会下花瓣雨哦 🪻', '点一下复古单车或紫色长椅试试～', '树冠开得比以前更茂盛啦！'],
+        sydney: ['点一下蓝花楹树冠，会下花瓣雨哦 🪻', '整条街的商铺和咖啡馆都热闹起来啦～', '试试双指平移或右键拖动，去逛逛整条街吧！'],
         beach: ['海水清澈见底，快看浅海的热带鱼和海龟 🐠', '点一下远海跃水的海豚会有惊喜哦 🐬', '栈桥下面藏着五彩小珊瑚礁呢～'],
-        meadow: ['点一下木秋千或风车会有惊喜哦 🌿', '蒲公英和蝴蝶在花海里飞舞呀～', '野餐垫上好像有小点心！'],
         room: ['点一下红砖烟囱，会冒爱心烟圈哦 🏡', '院子外面的果树林和邻居小屋好温馨', '今晚小屋的灯一定很暖和'],
-        sakura: ['快看溪流里，有彩色小锦鲤在游呀 🎏', '点一下鸟居或石灯笼会有花瓣旋风 🌸', '溪水里映着岸边粉粉的樱花呢～'],
-        forest: ['点一下树屋风铃，萤火虫会飞出来 ✨', '阳光透过树梢洒在青苔上好柔和 🌲', '被整片大森林温柔包围着真好'],
-        snow: ['点一下雪人或火塘看看会有啥反应 ❄️', '踩在雪地里会留下一串小脚印呢 🐾', '坐在火塘边烤火暖呼呼的～'],
-        night: ['点一下黄铜望远镜，一起仰望银河流星 ✨', '360° 满天银河倒映在小镜湖里好浪漫 🌙', '四周群山松林环抱着我们呢']
+        sakura: ['快看溪流里，有彩色小锦鲤在游呀 🎏', '点一下鸟居或石灯笼会有花瓣旋风 🌸', '溪水里映着岸边粉粉的樱花呢～']
       };
-      const getLine = () => (SCENE_LINES[cfg.sceneKey] || SCENE_LINES.meadow)[Math.floor(Math.random() * 3)];
+      const getLine = () => (SCENE_LINES[cfg.sceneKey] || SCENE_LINES.sydney)[Math.floor(Math.random() * 3)];
 
       S.anim.push((dt, t) => {
         if (S.sheep !== controller) return;
