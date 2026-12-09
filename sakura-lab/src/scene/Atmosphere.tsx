@@ -1,0 +1,327 @@
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { TimeOfDay, WeatherMode } from '../types';
+import { makeRng } from './terrain';
+
+interface AtmosphereProps {
+  tod: TimeOfDay;
+  weather: WeatherMode;
+}
+
+const PALETTES: Record<
+  TimeOfDay,
+  {
+    skyTop: string;
+    skyHor: string;
+    skyBot: string;
+    fog: string;
+    fogDensity: number;
+    sunColor: string;
+    sunIntensity: number;
+    sunPos: [number, number, number];
+    hemiSky: string;
+    hemiGround: string;
+    hemiIntensity: number;
+    nightFactor: number;
+    cloudTop: string;
+    cloudShade: string;
+  }
+> = {
+  day: {
+    skyTop: '#8cc9fa',
+    skyHor: '#ffebf2',
+    skyBot: '#f5dbe5',
+    fog: '#fbeaf0',
+    fogDensity: 0.0052,
+    sunColor: '#fff5e4',
+    sunIntensity: 1.55,
+    sunPos: [14, 22, 12],
+    hemiSky: '#dceeff',
+    hemiGround: '#f2d9e2',
+    hemiIntensity: 0.9,
+    nightFactor: 0,
+    cloudTop: '#fffdf9',
+    cloudShade: '#cddbf4',
+  },
+  dusk: {
+    skyTop: '#7c6ec4',
+    skyHor: '#ffb5c0',
+    skyBot: '#d99fb4',
+    fog: '#f0b8c8',
+    fogDensity: 0.0068,
+    sunColor: '#ffa89e',
+    sunIntensity: 1.35,
+    sunPos: [-18, 9, 10],
+    hemiSky: '#e8b8e2',
+    hemiGround: '#f0b8c6',
+    hemiIntensity: 0.78,
+    nightFactor: 0.25,
+    cloudTop: '#ffe0cc',
+    cloudShade: '#9a7bb8',
+  },
+  night: {
+    skyTop: '#13173d',
+    skyHor: '#322b64',
+    skyBot: '#181b3b',
+    fog: '#262252',
+    fogDensity: 0.0085,
+    sunColor: '#9ab4ff',
+    sunIntensity: 0.55,
+    sunPos: [-10, 18, -12],
+    hemiSky: '#586bc4',
+    hemiGround: '#2b2554',
+    hemiIntensity: 0.65,
+    nightFactor: 1,
+    cloudTop: '#3a467c',
+    cloudShade: '#19204a',
+  },
+};
+
+export function Atmosphere({ tod, weather }: AtmosphereProps) {
+  const dirRef = useRef<THREE.DirectionalLight>(null);
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
+  const fogRef = useRef<THREE.FogExp2>(null);
+  const cloudsRef = useRef<THREE.Group>(null);
+
+  const skyUniforms = useMemo(
+    () => ({
+      uTop: { value: new THREE.Color(PALETTES.day.skyTop) },
+      uHor: { value: new THREE.Color(PALETTES.day.skyHor) },
+      uBot: { value: new THREE.Color(PALETTES.day.skyBot) },
+      uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.4).normalize() },
+      uSunCol: { value: new THREE.Color(PALETTES.day.sunColor) },
+      uNight: { value: 0 },
+      uTime: { value: 0 },
+    }),
+    []
+  );
+
+  const cloudMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTop: { value: new THREE.Color(PALETTES.day.cloudTop) },
+          uShade: { value: new THREE.Color(PALETTES.day.cloudShade) },
+        },
+        vertexShader: `
+          varying vec3 vN;
+          void main() {
+            vN = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTop, uShade;
+          varying vec3 vN;
+          void main() {
+            float up = smoothstep(-0.25, 0.65, vN.y);
+            vec3 c = mix(uShade, uTop, up);
+            gl_FragColor = vec4(c, 1.0);
+          }
+        `,
+      }),
+    []
+  );
+
+  const cloudData = useMemo(() => {
+    const rng = makeRng(501);
+    return Array.from({ length: 8 }, (_, i) => ({
+      angle: (i / 8) * Math.PI * 2 + rng() * 0.4,
+      radius: 48 + rng() * 24,
+      height: 20 + (rng() - 0.5) * 4,
+      scale: 1.1 + rng() * 0.7,
+      speed: 0.008 + rng() * 0.008,
+    }));
+  }, []);
+
+  const hillsGeo = useMemo(() => {
+    const rng = makeRng(502);
+    const segs = 120;
+    const geo = new THREE.PlaneGeometry(1, 1, segs, 6);
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    const baseC = new THREE.Color('#dcb8d2');
+    const topC = new THREE.Color('#f7e8f2');
+    const botC = new THREE.Color('#8e7aa3');
+    const tmp = new THREE.Color();
+    const ph1 = rng() * 6.28;
+    const ph2 = rng() * 6.28;
+    for (let i = 0; i < pos.count; i++) {
+      const u = pos.getX(i) + 0.5;
+      const v = pos.getY(i) + 0.5;
+      const ang = u * Math.PI * 2;
+      const ridge = Math.sin(v * Math.PI);
+      const n = 0.5 + 0.28 * Math.sin(ang * 7 + ph1) + 0.16 * Math.cos(ang * 13 + ph2);
+      const h = (11 + 15 * Math.max(0, Math.min(1, n))) * Math.pow(ridge, 0.85) - 2.2;
+      const rad = 74 + 34 * v;
+      pos.setXYZ(i, Math.cos(ang) * rad, h, Math.sin(ang) * rad);
+      tmp.copy(botC).lerp(baseC, 0.5).lerp(topC, Math.max(0, Math.min(1, (h + 2) / 26)));
+      cols[i * 3] = tmp.r;
+      cols[i * 3 + 1] = tmp.g;
+      cols[i * 3 + 2] = tmp.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
+
+  const targets = useMemo(
+    () => ({
+      skyTop: new THREE.Color(),
+      skyHor: new THREE.Color(),
+      skyBot: new THREE.Color(),
+      fog: new THREE.Color(),
+      sunCol: new THREE.Color(),
+      sunPos: new THREE.Vector3(),
+      hemiSky: new THREE.Color(),
+      hemiGround: new THREE.Color(),
+      cloudTop: new THREE.Color(),
+      cloudShade: new THREE.Color(),
+    }),
+    []
+  );
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const k = 1 - Math.exp(-dt * 3.5);
+    const p = PALETTES[tod];
+
+    skyUniforms.uTime.value = state.clock.elapsedTime;
+    skyUniforms.uTop.value.lerp(targets.skyTop.set(p.skyTop), k);
+    skyUniforms.uHor.value.lerp(targets.skyHor.set(p.skyHor), k);
+    skyUniforms.uBot.value.lerp(targets.skyBot.set(p.skyBot), k);
+    skyUniforms.uSunCol.value.lerp(targets.sunCol.set(p.sunColor), k);
+    skyUniforms.uNight.value += (p.nightFactor - skyUniforms.uNight.value) * k;
+
+    targets.sunPos.set(...p.sunPos);
+    skyUniforms.uSunDir.value.lerp(targets.sunPos.clone().normalize(), k);
+
+    if (dirRef.current) {
+      dirRef.current.color.lerp(targets.sunCol, k);
+      dirRef.current.intensity += (p.sunIntensity - dirRef.current.intensity) * k;
+      dirRef.current.position.lerp(targets.sunPos, k);
+    }
+    if (hemiRef.current) {
+      hemiRef.current.color.lerp(targets.hemiSky.set(p.hemiSky), k);
+      hemiRef.current.groundColor.lerp(targets.hemiGround.set(p.hemiGround), k);
+      hemiRef.current.intensity += (p.hemiIntensity - hemiRef.current.intensity) * k;
+    }
+    if (fogRef.current) {
+      const wMul = weather === 'mist' ? 1.55 : weather === 'rain' ? 1.3 : 1.0;
+      fogRef.current.color.lerp(targets.fog.set(p.fog), k);
+      fogRef.current.density += (p.fogDensity * wMul - fogRef.current.density) * k;
+    }
+
+    cloudMat.uniforms.uTop.value.lerp(targets.cloudTop.set(p.cloudTop), k);
+    cloudMat.uniforms.uShade.value.lerp(targets.cloudShade.set(p.cloudShade), k);
+
+    if (cloudsRef.current) {
+      cloudsRef.current.children.forEach((child, idx) => {
+        const c = cloudData[idx];
+        c.angle += dt * c.speed;
+        child.position.set(Math.cos(c.angle) * c.radius, c.height, Math.sin(c.angle) * c.radius);
+        child.rotation.y = -c.angle + Math.PI / 2;
+      });
+    }
+  });
+
+  return (
+    <>
+      <fogExp2 ref={fogRef} attach="fog" args={[PALETTES.day.fog, PALETTES.day.fogDensity]} />
+      <hemisphereLight ref={hemiRef} args={[PALETTES.day.hemiSky, PALETTES.day.hemiGround, PALETTES.day.hemiIntensity]} />
+      <directionalLight
+        ref={dirRef}
+        castShadow
+        position={PALETTES.day.sunPos}
+        intensity={PALETTES.day.sunIntensity}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-22}
+        shadow-camera-right={22}
+        shadow-camera-top={22}
+        shadow-camera-bottom={-22}
+        shadow-camera-near={1}
+        shadow-camera-far={75}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+      />
+
+      {/* 昼夜天体天空穹顶（太阳 + 弯月 + 繁星） */}
+      <mesh>
+        <sphereGeometry args={[210, 28, 18]} />
+        <shaderMaterial
+          side={THREE.BackSide}
+          depthWrite={false}
+          fog={false}
+          uniforms={skyUniforms}
+          vertexShader={`
+            varying vec3 vDir;
+            void main() {
+              vDir = normalize(position);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `}
+          fragmentShader={`
+            uniform vec3 uTop, uHor, uBot, uSunDir, uSunCol;
+            uniform float uNight, uTime;
+            varying vec3 vDir;
+            float h21(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
+            void main() {
+              vec3 d = normalize(vDir);
+              float h = d.y;
+              vec3 col = h >= 0.0
+                ? mix(uHor, uTop, pow(clamp(h, 0.0, 1.0), 0.55))
+                : mix(uHor, uBot, clamp(-h * 3.0, 0.0, 1.0));
+              float sDot = max(dot(d, normalize(uSunDir)), 0.0);
+              float halo = pow(sDot, 10.0) * 0.25 + pow(sDot, 160.0) * 0.9;
+              float disc = smoothstep(0.997, 0.9988, sDot);
+              col += uSunCol * (halo + disc) * (1.0 - uNight * 0.9);
+              if (uNight > 0.05 && h > 0.02) {
+                vec3 mDir = normalize(vec3(-0.42, 0.52, -0.74));
+                float mDot = dot(d, mDir);
+                float mGlow = pow(max(mDot, 0.0), 36.0) * 0.28;
+                float mDisc = smoothstep(0.9978, 0.9986, mDot);
+                float mCut = smoothstep(0.9981, 0.9988, dot(d, normalize(mDir + vec3(0.03, 0.016, 0.0))));
+                col += vec3(1.0, 0.96, 0.84) * (mDisc * (1.0 - mCut) * 1.15 + mGlow) * uNight;
+
+                vec2 uv = vec2(atan(d.z, d.x) * 30.0, asin(clamp(h, 0.0, 1.0)) * 46.0);
+                vec2 id = floor(uv), gv = fract(uv) - 0.5;
+                float rnd = h21(id);
+                if (rnd > 0.93) {
+                  float tw = 0.55 + 0.45 * sin(uTime * (2.0 + rnd * 3.0) + rnd * 40.0);
+                  float st = smoothstep(0.22, 0.02, length(gv)) * tw * smoothstep(0.04, 0.26, h);
+                  col += vec3(0.95, 0.97, 1.0) * st * uNight;
+                }
+              }
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `}
+        />
+      </mesh>
+
+      {/* 远山连绵樱色山脊 */}
+      <mesh geometry={hillsGeo}>
+        <meshStandardMaterial vertexColors roughness={0.95} metalness={0} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* 动漫蓬松积云 */}
+      <group ref={cloudsRef}>
+        {cloudData.map((c, idx) => (
+          <group key={idx} scale={c.scale}>
+            {[
+              [-1.8, 0, 0, 1.2],
+              [-0.7, 0.35, 0.12, 1.6],
+              [0.35, 0.65, -0.1, 1.85],
+              [1.4, 0.25, 0.1, 1.4],
+              [2.2, 0, 0, 1.0],
+            ].map(([lx, ly, lz, lr], j) => (
+              <mesh key={j} position={[lx, ly, lz]} scale={[lr, lr * 0.72, lr * 0.82]} material={cloudMat}>
+                <sphereGeometry args={[1, 12, 9]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+      </group>
+    </>
+  );
+}

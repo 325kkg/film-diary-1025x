@@ -1,0 +1,15 @@
+export type TimeOfDay = 'day' | 'dusk' | 'night';
+export type WeatherMode = 'clear' | 'rain' | 'mist';
+export type CameraPresetKey = 'overview' | 'bridge' | 'torii' | 'pet';
+
+export interface CameraPreset {
+  pos: [number, number, number];
+  target: [number, number, number];
+}
+
+export interface PetalBurstEvent {
+  id: number;
+  origin: [number, number, number];
+  colors?: number[];
+  count?: number;
+}

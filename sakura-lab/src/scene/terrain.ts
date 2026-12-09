@@ -1,0 +1,45 @@
+export function makeRng(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** 溪流中心线 Z(x) */
+export function streamZ(x: number): number {
+  return Math.sin(x * 0.14) * 1.5 - 0.6;
+}
+
+/** 樱花溪谷地形高度函数 Y(x, z) */
+export function getGroundH(x: number, z: number): number {
+  const dz = Math.abs(z - streamZ(x));
+  if (dz < 1.95) {
+    return -0.58 + (dz / 1.95) * 0.58;
+  }
+  return (
+    Math.min(7.8, Math.pow(Math.max(0, dz - 1.95), 1.12) * 0.15) +
+    0.24 * Math.sin(x * 0.1) * Math.cos(z * 0.1)
+  );
+}
+
+/** 拱桥表面高度（供角色过桥） */
+export function getWalkH(x: number, z: number): number {
+  if (Math.abs(x) < 1.05) {
+    const u = (z - streamZ(0)) / 2.45;
+    if (Math.abs(u) <= 1) {
+      return (1 - u * u) * 0.78 + 0.18;
+    }
+  }
+  return Math.max(0.02, getGroundH(x, z));
+}
+
+export function isWalkable(x: number, z: number): boolean {
+  if (Math.hypot(x, z) > 13.5) return false;
+  // 允许走上主红拱桥
+  if (Math.abs(x) < 0.95 && Math.abs(z - streamZ(0)) <= 2.6) return true;
+  // 其他地方避开溪流深水区
+  return Math.abs(z - streamZ(x)) > 1.85;
+}
