@@ -64,9 +64,9 @@ export function GrassField({ quality, petPosRef }: GrassFieldProps) {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.uniforms.uPetPos = windUniforms.uPetPos;
       sh.vertexShader =
-        'uniform float uTime;
+        `uniform float uTime;
 uniform vec3 uPetPos;
-' +
+` +
         sh.vertexShader.replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>

@@ -195,9 +195,9 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.vertexShader =
-        'uniform float uTime;
+        `uniform float uTime;
 varying vec3 vCardWPos;
-' +
+` +
         sh.vertexShader
           .replace(
             '#include <beginnormal_vertex>',
@@ -226,8 +226,8 @@ varying vec3 vCardWPos;
           );
 
       sh.fragmentShader =
-        'varying vec3 vCardWPos;
-' +
+        `varying vec3 vCardWPos;
+` +
         sh.fragmentShader.replace(
           '#include <dithering_fragment>',
           `// 粉色花瓣次表面散射背光透光（SSS）
