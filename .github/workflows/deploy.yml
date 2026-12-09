@@ -1,0 +1,55 @@
+name: Build & Deploy Film Diary + Sakura Lab
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install & Build sakura-lab
+        working-directory: ./sakura-lab
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site/sakura-lab
+          rsync -av --exclude='.git' --exclude='.github' --exclude='sakura-lab' --exclude='_site' ./ _site/
+          cp -r sakura-lab/dist/* _site/sakura-lab/
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
