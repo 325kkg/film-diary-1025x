@@ -42,14 +42,21 @@ export function CameraRig({ preset, presetNonce, panMode, petPosRef }: CameraRig
     ctrl.setLookAt(p.pos[0], p.pos[1], p.pos[2], p.target[0], p.target[1], p.target[2], true);
   }, [preset, presetNonce, petPosRef]);
 
-  // 切换单指旋转 / 单指平移（手机端单手漫游神器，零冲突）
-  useEffect(() => {
-    const ctrl = controlsRef.current;
-    if (!ctrl) return;
-    // CameraControls.ACTION: ROTATE=1, TRUCK=2
-    ctrl.mouseButtons.left = panMode ? 2 : 1;
-    ctrl.touches.one = panMode ? 2 : 1;
-  }, [panMode]);
+// 切换单指旋转 / 单指平移（手机端单手漫游神器，零冲突）
+useEffect(() => {
+  const ctrl = controlsRef.current;
+  if (!ctrl) return;
+  const ACTION = (ctrl.constructor as unknown as {
+    ACTION: {
+      ROTATE: typeof ctrl.mouseButtons.left;
+      TRUCK: typeof ctrl.mouseButtons.left;
+      TOUCH_ROTATE: typeof ctrl.touches.one;
+      TOUCH_TRUCK: typeof ctrl.touches.one;
+    };
+  }).ACTION;
+  ctrl.mouseButtons.left = panMode ? ACTION.TRUCK : ACTION.ROTATE;
+  ctrl.touches.one = panMode ? ACTION.TOUCH_TRUCK : ACTION.TOUCH_ROTATE;
+}, [panMode]);
 
   return (
     <CameraControls
