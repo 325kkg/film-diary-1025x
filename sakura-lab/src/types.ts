@@ -1,5 +1,6 @@
 export type TimeOfDay = 'day' | 'dusk' | 'night';
 export type WeatherMode = 'clear' | 'rain' | 'mist';
+export type QualityTier = 'cinema' | 'smooth';
 export type CameraPresetKey = 'overview' | 'bridge' | 'torii' | 'pet';
 
 export interface CameraPreset {
@@ -13,3 +14,5 @@ export interface PetalBurstEvent {
   colors?: number[];
   count?: number;
 }
+
+export type GlbSlotKey = 'sakura' | 'bridge' | 'torii' | 'lantern' | 'shrine' | 'kangkang';

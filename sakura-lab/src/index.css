@@ -37,21 +37,21 @@ canvas {
 
 .hud-title {
   pointer-events: auto;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 180, 205, 0.45);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 180, 205, 0.5);
   border-radius: 16px;
   padding: 8px 14px;
   color: #3d2c36;
-  box-shadow: 0 4px 16px rgba(80, 40, 60, 0.12);
+  box-shadow: 0 4px 18px rgba(80, 40, 60, 0.12);
 }
 
 .hud-title h1 {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 .hud-title p {
@@ -70,13 +70,13 @@ canvas {
 
 .pill-group {
   display: flex;
-  gap: 4px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 180, 205, 0.45);
+  gap: 3px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 180, 205, 0.5);
   border-radius: 999px;
-  padding: 4px;
+  padding: 3px;
   box-shadow: 0 4px 16px rgba(80, 40, 60, 0.1);
 }
 
@@ -85,13 +85,13 @@ canvas {
   background: transparent;
   color: #4d3844;
   font-size: 12px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 999px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  transition: background 0.2s, color 0.2s, transform 0.12s;
+  transition: background 0.18s, color 0.18s, transform 0.12s;
   white-space: nowrap;
 }
 
@@ -101,6 +101,12 @@ canvas {
 
 .pill-btn.active {
   background: #d95d84;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.pill-btn.cinema-on {
+  background: #6d57c2;
   color: #ffffff;
   font-weight: 600;
 }
@@ -125,15 +131,15 @@ canvas {
 
 .speech-bubble {
   background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #3d2c36;
   font-size: 13px;
   padding: 8px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 180, 205, 0.6);
+  border: 1px solid rgba(255, 180, 205, 0.65);
   box-shadow: 0 6px 20px rgba(80, 40, 60, 0.16);
-  animation: fadeUp 0.3s ease;
+  animation: fadeUp 0.28s ease;
   text-align: center;
 }
 
@@ -150,16 +156,16 @@ canvas {
 
 .preset-bar {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
   max-width: 100%;
   scrollbar-width: none;
   padding: 4px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-radius: 999px;
-  border: 1px solid rgba(255, 180, 205, 0.45);
+  border: 1px solid rgba(255, 180, 205, 0.5);
   box-shadow: 0 4px 16px rgba(80, 40, 60, 0.12);
 }
 
@@ -169,8 +175,8 @@ canvas {
 
 .hint-bar {
   font-size: 11px;
-  color: rgba(70, 48, 60, 0.78);
-  background: rgba(255, 255, 255, 0.65);
+  color: rgba(70, 48, 60, 0.8);
+  background: rgba(255, 255, 255, 0.68);
   padding: 3px 10px;
   border-radius: 999px;
   pointer-events: none;
@@ -178,15 +184,15 @@ canvas {
 }
 
 .night .hint-bar {
-  color: rgba(235, 238, 255, 0.85);
-  background: rgba(24, 28, 66, 0.6);
+  color: rgba(235, 238, 255, 0.86);
+  background: rgba(24, 28, 66, 0.62);
 }
 
 .drop-overlay {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(217, 93, 132, 0.22);
+  background: rgba(217, 93, 132, 0.24);
   backdrop-filter: blur(6px);
   border: 3px dashed #d95d84;
   display: flex;

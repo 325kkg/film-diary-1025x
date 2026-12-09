@@ -25,7 +25,7 @@ export function getGroundH(x: number, z: number): number {
   );
 }
 
-/** 拱桥表面高度（供角色过桥） */
+/** 拱桥表面高度（供康康过桥） */
 export function getWalkH(x: number, z: number): number {
   if (Math.abs(x) < 1.05) {
     const u = (z - streamZ(0)) / 2.45;
@@ -37,9 +37,7 @@ export function getWalkH(x: number, z: number): number {
 }
 
 export function isWalkable(x: number, z: number): boolean {
-  if (Math.hypot(x, z) > 13.5) return false;
-  // 允许走上主红拱桥
+  if (Math.hypot(x, z) > 13.8) return false;
   if (Math.abs(x) < 0.95 && Math.abs(z - streamZ(0)) <= 2.6) return true;
-  // 其他地方避开溪流深水区
   return Math.abs(z - streamZ(x)) > 1.85;
 }

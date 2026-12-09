@@ -1,12 +1,14 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
-import type { TimeOfDay, WeatherMode } from '../types';
+import type { QualityTier, TimeOfDay, WeatherMode } from '../types';
 import { makeRng } from './terrain';
 
 interface AtmosphereProps {
   tod: TimeOfDay;
   weather: WeatherMode;
+  quality: QualityTier;
 }
 
 const PALETTES: Record<
@@ -26,63 +28,72 @@ const PALETTES: Record<
     nightFactor: number;
     cloudTop: string;
     cloudShade: string;
+    rayOpacity: number;
+    rayColor: string;
   }
 > = {
   day: {
-    skyTop: '#8cc9fa',
+    skyTop: '#89c7fa',
     skyHor: '#ffebf2',
     skyBot: '#f5dbe5',
     fog: '#fbeaf0',
-    fogDensity: 0.0052,
+    fogDensity: 0.005,
     sunColor: '#fff5e4',
-    sunIntensity: 1.55,
+    sunIntensity: 1.65,
     sunPos: [14, 22, 12],
     hemiSky: '#dceeff',
     hemiGround: '#f2d9e2',
-    hemiIntensity: 0.9,
+    hemiIntensity: 0.92,
     nightFactor: 0,
     cloudTop: '#fffdf9',
     cloudShade: '#cddbf4',
+    rayOpacity: 0.16,
+    rayColor: '#fff3d6',
   },
   dusk: {
-    skyTop: '#7c6ec4',
-    skyHor: '#ffb5c0',
+    skyTop: '#7a6cc2',
+    skyHor: '#ffb4bf',
     skyBot: '#d99fb4',
     fog: '#f0b8c8',
-    fogDensity: 0.0068,
-    sunColor: '#ffa89e',
-    sunIntensity: 1.35,
+    fogDensity: 0.0066,
+    sunColor: '#ffa69c',
+    sunIntensity: 1.42,
     sunPos: [-18, 9, 10],
     hemiSky: '#e8b8e2',
     hemiGround: '#f0b8c6',
-    hemiIntensity: 0.78,
+    hemiIntensity: 0.8,
     nightFactor: 0.25,
     cloudTop: '#ffe0cc',
     cloudShade: '#9a7bb8',
+    rayOpacity: 0.22,
+    rayColor: '#ffc89e',
   },
   night: {
     skyTop: '#13173d',
     skyHor: '#322b64',
     skyBot: '#181b3b',
     fog: '#262252',
-    fogDensity: 0.0085,
+    fogDensity: 0.0082,
     sunColor: '#9ab4ff',
-    sunIntensity: 0.55,
+    sunIntensity: 0.58,
     sunPos: [-10, 18, -12],
     hemiSky: '#586bc4',
     hemiGround: '#2b2554',
-    hemiIntensity: 0.65,
+    hemiIntensity: 0.68,
     nightFactor: 1,
     cloudTop: '#3a467c',
     cloudShade: '#19204a',
+    rayOpacity: 0.0,
+    rayColor: '#a6c4ff',
   },
 };
 
-export function Atmosphere({ tod, weather }: AtmosphereProps) {
+export function Atmosphere({ tod, weather, quality }: AtmosphereProps) {
   const dirRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const fogRef = useRef<THREE.FogExp2>(null);
   const cloudsRef = useRef<THREE.Group>(null);
+  const fireflyRef = useRef<THREE.InstancedMesh>(null);
 
   const skyUniforms = useMemo(
     () => ({
@@ -96,6 +107,62 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
     }),
     []
   );
+
+  // 丁达尔体积光束 Shader
+  const godRayUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(PALETTES.day.rayColor) },
+      uOpacity: { value: PALETTES.day.rayOpacity },
+    }),
+    []
+  );
+
+  const godRayMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: godRayUniforms,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormalV = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime, uOpacity;
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewDir;
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            float fadeY = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.45, vUv.y);
+            float edge = pow(abs(dot(vNormalV, vViewDir)), 1.6);
+            float shimmer = 0.72 + 0.28 * sin(vUv.x * 18.0 + uTime * 0.9);
+            float alpha = fadeY * edge * shimmer * uOpacity;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
+      }),
+    [godRayUniforms]
+  );
+
+  const raySpots: [number, number, number, number][] = [
+    [-3.2, 4.8, -1.8, 1.8],
+    [2.6, 5.2, -2.4, 2.1],
+    [-0.4, 5.5, -6.5, 2.3],
+    [4.4, 4.6, 1.4, 1.6],
+  ];
 
   const cloudMat = useMemo(
     () =>
@@ -166,6 +233,21 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
     return geo;
   }, []);
 
+  // 夜晚萤火虫数据
+  const fireflies = useMemo(() => {
+    const rng = makeRng(919);
+    return Array.from({ length: 42 }, () => ({
+      bx: (rng() - 0.5) * 20,
+      by: 0.45 + rng() * 2.4,
+      bz: (rng() - 0.5) * 20,
+      rx: 0.6 + rng() * 1.4,
+      rz: 0.6 + rng() * 1.4,
+      sp: 0.45 + rng() * 0.65,
+      ph: rng() * 6.28,
+    }));
+  }, []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+
   const targets = useMemo(
     () => ({
       skyTop: new THREE.Color(),
@@ -178,16 +260,18 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
       hemiGround: new THREE.Color(),
       cloudTop: new THREE.Color(),
       cloudShade: new THREE.Color(),
+      rayColor: new THREE.Color(),
     }),
     []
   );
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
     const k = 1 - Math.exp(-dt * 3.5);
     const p = PALETTES[tod];
 
-    skyUniforms.uTime.value = state.clock.elapsedTime;
+    skyUniforms.uTime.value = t;
     skyUniforms.uTop.value.lerp(targets.skyTop.set(p.skyTop), k);
     skyUniforms.uHor.value.lerp(targets.skyHor.set(p.skyHor), k);
     skyUniforms.uBot.value.lerp(targets.skyBot.set(p.skyBot), k);
@@ -196,6 +280,11 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
 
     targets.sunPos.set(...p.sunPos);
     skyUniforms.uSunDir.value.lerp(targets.sunPos.clone().normalize(), k);
+
+    godRayUniforms.uTime.value = t;
+    godRayUniforms.uColor.value.lerp(targets.rayColor.set(p.rayColor), k);
+    const wantRay = weather === 'rain' ? 0 : p.rayOpacity;
+    godRayUniforms.uOpacity.value += (wantRay - godRayUniforms.uOpacity.value) * k;
 
     if (dirRef.current) {
       dirRef.current.color.lerp(targets.sunCol, k);
@@ -224,7 +313,30 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
         child.rotation.y = -c.angle + Math.PI / 2;
       });
     }
+
+    if (fireflyRef.current) {
+      const vis = tod === 'night' || tod === 'dusk';
+      fireflyRef.current.visible = vis;
+      if (vis) {
+        const baseScale = tod === 'night' ? 1.0 : 0.45;
+        fireflies.forEach((f, i) => {
+          const a = t * f.sp + f.ph;
+          const pulse = (0.45 + 0.55 * Math.sin(t * 2.8 + f.ph * 2.0)) * baseScale;
+          dummy.position.set(
+            f.bx + Math.cos(a) * f.rx,
+            f.by + Math.sin(t * 1.4 + f.ph) * 0.45,
+            f.bz + Math.sin(a) * f.rz
+          );
+          dummy.scale.setScalar(0.036 * pulse);
+          dummy.updateMatrix();
+          fireflyRef.current!.setMatrixAt(i, dummy.matrix);
+        });
+        fireflyRef.current.instanceMatrix.needsUpdate = true;
+      }
+    }
   });
+
+  const shadowSz = quality === 'cinema' ? 2048 : 1024;
 
   return (
     <>
@@ -235,18 +347,25 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
         castShadow
         position={PALETTES.day.sunPos}
         intensity={PALETTES.day.sunIntensity}
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-22}
-        shadow-camera-right={22}
-        shadow-camera-top={22}
-        shadow-camera-bottom={-22}
+        shadow-mapSize={[shadowSz, shadowSz]}
+        shadow-camera-left={-20}
+        shadow-camera-right={20}
+        shadow-camera-top={20}
+        shadow-camera-bottom={-20}
         shadow-camera-near={1}
-        shadow-camera-far={75}
+        shadow-camera-far={72}
         shadow-bias={-0.0004}
         shadow-normalBias={0.03}
       />
 
-      {/* 昼夜天体天空穹顶（太阳 + 弯月 + 繁星） */}
+      {/* 程序化 IBL 天光反射环境（离线零 CDN 依赖，提供真实水面与材质高光反射） */}
+      <Environment resolution={128} frames={1}>
+        <Lightformer form="rect" intensity={1.8} color="#fff6eb" position={[10, 14, 10]} scale={[14, 14, 1]} target={[0, 0, 0]} />
+        <Lightformer form="ring" intensity={1.1} color="#ffd6e7" position={[0, 18, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[32, 32, 1]} />
+        <Lightformer form="rect" intensity={0.65} color="#a9d4f5" position={[-12, 8, -12]} scale={[18, 10, 1]} target={[0, 0, 0]} />
+      </Environment>
+
+      {/* 昼夜天体天空穹顶 */}
       <mesh>
         <sphereGeometry args={[210, 28, 18]} />
         <shaderMaterial
@@ -322,6 +441,26 @@ export function Atmosphere({ tod, weather }: AtmosphereProps) {
           </group>
         ))}
       </group>
+
+      {/* 穿树丁达尔体积光束（白天 / 黄昏） */}
+      <group>
+        {raySpots.map(([rx, ry, rz, rad], idx) => (
+          <mesh
+            key={idx}
+            position={[rx, ry, rz]}
+            rotation={[0.16, 0, tod === 'dusk' ? -0.34 : 0.26]}
+            material={godRayMat}
+          >
+            <cylinderGeometry args={[rad * 0.45, rad * 1.35, 10.5, 16, 1, true]} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* 夜晚暖金萤火虫 */}
+      <instancedMesh ref={fireflyRef} args={[undefined, undefined, fireflies.length]} frustumCulled={false}>
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshBasicMaterial color="#ffe57f" toneMapped={false} />
+      </instancedMesh>
     </>
   );
 }
