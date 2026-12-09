@@ -14,5 +14,3 @@ export interface PetalBurstEvent {
   colors?: number[];
   count?: number;
 }
-
-export type GlbSlotKey = 'sakura' | 'bridge' | 'torii' | 'lantern' | 'shrine' | 'kangkang';

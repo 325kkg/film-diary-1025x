@@ -11,7 +11,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #f8e8f0;
+  background: #f5e6ef;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   user-select: none;
   -webkit-user-select: none;
@@ -175,8 +175,8 @@ canvas {
 
 .hint-bar {
   font-size: 11px;
-  color: rgba(70, 48, 60, 0.8);
-  background: rgba(255, 255, 255, 0.68);
+  color: rgba(70, 48, 60, 0.82);
+  background: rgba(255, 255, 255, 0.72);
   padding: 3px 10px;
   border-radius: 999px;
   pointer-events: none;
@@ -185,7 +185,7 @@ canvas {
 
 .night .hint-bar {
   color: rgba(235, 238, 255, 0.86);
-  background: rgba(24, 28, 66, 0.62);
+  background: rgba(24, 28, 66, 0.65);
 }
 
 .drop-overlay {

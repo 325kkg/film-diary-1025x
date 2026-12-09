@@ -41,7 +41,6 @@ function GlbModelInner({ url, targetHeight, position = [0, 0, 0], rotationY = 0,
     clone.scale.setScalar(scale);
     clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
 
-    // 统一风格化材质校准：避免外部模型过暗或像纯金属塑料
     clone.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
@@ -53,7 +52,7 @@ function GlbModelInner({ url, targetHeight, position = [0, 0, 0], rotationY = 0,
           if (std && std.isMeshStandardMaterial) {
             std.roughness = THREE.MathUtils.clamp(std.roughness ?? 0.65, 0.25, 0.92);
             std.metalness = Math.min(std.metalness ?? 0.1, 0.45);
-            std.envMapIntensity = 1.15;
+            std.envMapIntensity = 0.85;
           }
         });
       }
@@ -97,7 +96,6 @@ export interface HotSwapSlotProps {
   fallback: React.ReactNode;
 }
 
-/** 若 public/models/<name>.glb 存在则自动加载并归一化，否则无缝渲染高精内置版本 */
 export function HotSwapSlot({
   modelUrl,
   targetHeight,
@@ -135,7 +133,6 @@ export function HotSwapSlot({
   );
 }
 
-/** 整景自定义预览容器（支持拖入本地 .glb 或放置 public/models/sakura.glb） */
 export function FullSceneGlb({
   url,
   onClick,

@@ -39,5 +39,5 @@ export function getWalkH(x: number, z: number): number {
 export function isWalkable(x: number, z: number): boolean {
   if (Math.hypot(x, z) > 13.8) return false;
   if (Math.abs(x) < 0.95 && Math.abs(z - streamZ(0)) <= 2.6) return true;
-  return Math.abs(z - streamZ(x)) > 1.85;
+  return Math.abs(z - streamZ(x)) > 1.88;
 }

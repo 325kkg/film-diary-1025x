@@ -30,10 +30,10 @@ import { PetKangKang } from './scene/PetKangKang';
 import { FullSceneGlb, checkAssetExists } from './scene/GlbSlot';
 
 const PET_LINES = [
-  '快看溪流里，有彩色小锦鲤在游呀 🎏',
+  '快看溪流里，红桥和樱花都倒映在水面啦 🎏',
   '点一下樱花树冠或鸟居，会下花瓣雨哦 🌸',
-  '草海会随风起伏，康康走过去还会拨开草叶呢 🌿',
-  '把 Blender 导出的 .glb 拖进页面就能直接预览！',
+  '草地软绵绵的，康康走过去还会把草叶压平呢 🌿',
+  '把 Blender 或混元 3D 导出的 .glb 拖进页面就能预览！',
 ];
 
 function detectDefaultQuality(): QualityTier {
@@ -49,7 +49,7 @@ export default function App() {
   const [panMode, setPanMode] = useState(false);
   const [preset, setPreset] = useState<CameraPresetKey>('overview');
   const [presetNonce, setPresetNonce] = useState(0);
-  const [bubble, setBubble] = useState('欢迎来到电影级樱花溪谷 3D 实验场 🌸');
+  const [bubble, setBubble] = useState('欢迎来到电影级精修樱花溪谷 v3 🌸');
   const [walkTarget, setWalkTarget] = useState<THREE.Vector3 | null>(null);
   const [burstEvent, setBurstEvent] = useState<PetalBurstEvent | null>(null);
   const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
@@ -117,8 +117,8 @@ export default function App() {
       <Canvas
         shadows
         dpr={quality === 'cinema' ? [1, 2] : [1, 1.5]}
-        camera={{ fov: 38, near: 0.25, far: 300, position: [11.2, 8.8, 16.0] }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.96 }}
+        camera={{ fov: 38, near: 0.25, far: 300, position: [7.8, 5.1, 12.8] }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.02 }}
       >
         <CameraRig preset={preset} presetNonce={presetNonce} panMode={panMode} petPosRef={petPosRef} />
         <Atmosphere tod={tod} weather={weather} quality={quality} />
@@ -159,7 +159,15 @@ export default function App() {
               }}
             />
             {quality === 'cinema' && (
-              <ContactShadows position={[0, 0.02, 0]} opacity={0.34} scale={28} blur={2.2} far={6} resolution={512} />
+              <ContactShadows
+                position={[0, 0.02, 0]}
+                opacity={0.48}
+                scale={28}
+                blur={1.85}
+                far={6}
+                color="#332436"
+                resolution={512}
+              />
             )}
           </>
         )}
@@ -168,30 +176,28 @@ export default function App() {
 
         <EffectComposer multisampling={0}>
           <Bloom
-            intensity={tod === 'night' ? 0.88 : 0.3}
-            luminanceThreshold={tod === 'night' ? 0.62 : 0.92}
-            luminanceSmoothing={0.4}
+            intensity={tod === 'night' ? 0.9 : 0.34}
+            luminanceThreshold={tod === 'night' ? 0.6 : 0.88}
+            luminanceSmoothing={0.42}
             mipmapBlur
           />
-          <Vignette eskil={false} offset={0.28} darkness={0.34} />
+          <Vignette eskil={false} offset={0.26} darkness={0.38} />
         </EffectComposer>
       </Canvas>
 
-      {/* 顶部控制栏 */}
       <div className="hud-top">
         <div className="hud-title">
-          <h1>🌸 樱花溪谷 · 电影级实验版</h1>
+          <h1>🌸 樱花溪谷 · 电影级精修 v3</h1>
           <p>
             {customGlbUrl
               ? '自定义 GLB 预览模式'
               : quality === 'cinema'
-              ? '电影档：实时镜面倒影 · 万株风吹草海 · 体积光'
-              : '流畅档：轻量菲涅尔溪水 · 5200株草海'}
+              ? '电影档：真实水面倒影 · 蓬松樱花云 · 丁达尔光'
+              : '流畅档：轻量菲涅尔溪水 · 柔和草簇'}
           </p>
         </div>
 
         <div className="hud-right">
-          {/* 昼夜切换 */}
           <div className="pill-group">
             <button className={`pill-btn ${tod === 'day' ? 'active' : ''}`} onClick={() => setTod('day')}>
               <Sun size={14} /> 白天
@@ -204,7 +210,6 @@ export default function App() {
             </button>
           </div>
 
-          {/* 天气切换 */}
           <div className="pill-group">
             <button
               className={`pill-btn ${weather === 'clear' ? 'active' : ''}`}
@@ -226,7 +231,6 @@ export default function App() {
             </button>
           </div>
 
-          {/* 画质 + 交互工具栏 */}
           <div className="pill-group">
             <button
               className={`pill-btn ${quality === 'cinema' ? 'cinema-on' : ''}`}
@@ -265,7 +269,6 @@ export default function App() {
         </div>
       </div>
 
-      {/* 底部视角预设与台词气泡 */}
       <div className="hud-bottom">
         <div key={bubble} className="speech-bubble">
           {bubble}

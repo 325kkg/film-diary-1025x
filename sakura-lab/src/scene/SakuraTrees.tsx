@@ -5,10 +5,10 @@ import type { PetalBurstEvent, QualityTier } from '../types';
 import type { SceneTextureBundle } from './textures';
 import { getGroundH, makeRng, streamZ } from './terrain';
 
-const SAKURA_TINTS = ['#ffffff', '#ffe8f0', '#ffd4e3', '#ffc2d7', '#fff4f8'];
+const SAKURA_TINTS = ['#ffffff', '#ffeaf2', '#ffd8e6', '#ffc8dc', '#fff6f9'];
 
-/** 构造多级自然分枝的樱花树骨架几何体（树根 -> 主干 -> 5 根主枝 -> 二级分枝） */
-function buildBranchTreeGeo() {
+/** 构造自然收尖（无截断管口）的多级弯曲樱花树骨架 */
+function buildBranchTreeGeo(leanDir: number) {
   const P: number[] = [];
   const N: number[] = [];
   const U: number[] = [];
@@ -21,7 +21,7 @@ function buildBranchTreeGeo() {
     for (let i = 0; i <= segs; i++) {
       const u = i / segs;
       const pt = curve.getPoint(u);
-      const r = r0 + (r1 - r0) * u;
+      const r = r0 + (r1 - r0) * Math.pow(u, 0.85);
       const nrm = frames.normals[i];
       const bin = frames.binormals[i];
       for (let j = 0; j < radSegs; j++) {
@@ -49,16 +49,15 @@ function buildBranchTreeGeo() {
     return curve;
   };
 
-  // 优雅微倾的树干
   const trunk = addTube(
     [
       new THREE.Vector3(0, -0.15, 0),
-      new THREE.Vector3(0.22, 1.4, -0.12),
-      new THREE.Vector3(-0.14, 3.0, 0.18),
-      new THREE.Vector3(0.1, 4.3, -0.06),
+      new THREE.Vector3(0.28 * leanDir, 1.35, -0.1),
+      new THREE.Vector3(-0.12 * leanDir, 2.85, 0.16),
+      new THREE.Vector3(0.18 * leanDir, 4.15, -0.05),
     ],
-    0.34,
-    0.13,
+    0.31,
+    0.1,
     10,
     7
   );
@@ -69,44 +68,44 @@ function buildBranchTreeGeo() {
     addTube(
       [
         trunk.getPoint(0.08),
-        new THREE.Vector3(Math.cos(a) * 0.45, 0.12, Math.sin(a) * 0.45),
-        new THREE.Vector3(Math.cos(a) * 0.85, -0.12, Math.sin(a) * 0.85),
+        new THREE.Vector3(Math.cos(a) * 0.42, 0.1, Math.sin(a) * 0.42),
+        new THREE.Vector3(Math.cos(a) * 0.82, -0.12, Math.sin(a) * 0.82),
       ],
-      0.16,
-      0.05,
+      0.14,
+      0.035,
       4,
       5
     );
   }
 
-  // 5 根主枝 + 10 根二级枝杈
+  // 5 根自然收尖主枝 + 细嫩二级枝梢（末梢收细至 0.008，杜绝硬截断）
   for (let b = 0; b < 5; b++) {
-    const p0 = trunk.getPoint(0.55 + (b / 5) * 0.38);
-    const ang = (b / 5) * Math.PI * 2 + 0.25;
+    const p0 = trunk.getPoint(0.54 + (b / 5) * 0.4);
+    const ang = (b / 5) * Math.PI * 2 + 0.3 * leanDir;
     const dx = Math.cos(ang);
     const dz = Math.sin(ang);
     const limb = addTube(
       [
         p0,
-        new THREE.Vector3(p0.x + dx * 1.15, p0.y + 0.78, p0.z + dz * 1.15),
-        new THREE.Vector3(p0.x + dx * 2.35, p0.y + 1.42, p0.z + dz * 2.35),
+        new THREE.Vector3(p0.x + dx * 1.2, p0.y + 0.72, p0.z + dz * 1.2),
+        new THREE.Vector3(p0.x + dx * 2.45, p0.y + 1.28, p0.z + dz * 2.45),
       ],
-      0.12,
-      0.045,
+      0.1,
+      0.018,
       6,
       5
     );
 
     for (const side of [-1, 1]) {
-      const sp0 = limb.getPoint(0.45 + (side > 0 ? 0.35 : 0.1));
-      const sang = ang + side * 0.68;
+      const sp0 = limb.getPoint(0.42 + (side > 0 ? 0.32 : 0.12));
+      const sang = ang + side * 0.65;
       addTube(
         [
           sp0,
-          new THREE.Vector3(sp0.x + Math.cos(sang) * 1.15, sp0.y + 0.65, sp0.z + Math.sin(sang) * 1.15),
+          new THREE.Vector3(sp0.x + Math.cos(sang) * 0.95, sp0.y + 0.48, sp0.z + Math.sin(sang) * 0.95),
         ],
-        0.05,
-        0.018,
+        0.042,
+        0.008,
         4,
         4
       );
@@ -121,28 +120,60 @@ function buildBranchTreeGeo() {
   return geo;
 }
 
-/** 十字交叉双面樱花卡片几何体（消除单面卡片侧视变薄的纸片感） */
-function buildCrossCardGeo() {
-  const p1 = new THREE.PlaneGeometry(1, 1);
-  const p2 = new THREE.PlaneGeometry(1, 1);
-  p2.rotateY(Math.PI * 0.48);
-  p2.rotateX(0.28);
+/**
+ * 柔和蓬松花蓬几何体：3 片微拱水平/斜倾花垫叠加，取代 90° 竖向硬交叉纸片，
+ * 并统一烘焙球面朝上法线，形成新海诚式柔光樱花云团感！
+ */
+function buildFluffyBlossomPuffGeo() {
+  const parts: THREE.BufferGeometry[] = [];
+  const configs: [number, number, number, number][] = [
+    [0.25, 0, 0.18, 0.0],
+    [-0.32, 2.09, 0.24, 0.08],
+    [0.28, 4.18, -0.26, -0.06],
+  ];
 
-  const g1 = p1.toNonIndexed();
-  const g2 = p2.toNonIndexed();
-  const c1 = g1.attributes.position.count;
-  const c2 = g2.attributes.position.count;
+  for (const [rx, ry, rz, oy] of configs) {
+    const p = new THREE.PlaneGeometry(1, 1, 2, 2);
+    const pos = p.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      // 轻微拱起成柔软花瓣碗，消除纯平纸片感
+      const dome = (0.25 - (x * x + y * y)) * 0.26;
+      pos.setZ(i, dome);
+    }
+    p.rotateX(-Math.PI * 0.38 + rx);
+    p.rotateY(ry);
+    p.rotateZ(rz);
+    p.translate(0, oy, 0);
+    parts.push(p.toNonIndexed());
+  }
 
-  const P = new Float32Array((c1 + c2) * 3);
-  const N = new Float32Array((c1 + c2) * 3);
-  const U = new Float32Array((c1 + c2) * 2);
+  const totalVerts = parts.reduce((acc, g) => acc + g.attributes.position.count, 0);
+  const P = new Float32Array(totalVerts * 3);
+  const N = new Float32Array(totalVerts * 3);
+  const U = new Float32Array(totalVerts * 2);
 
-  P.set(g1.attributes.position.array as Float32Array, 0);
-  P.set(g2.attributes.position.array as Float32Array, c1 * 3);
-  N.set(g1.attributes.normal.array as Float32Array, 0);
-  N.set(g2.attributes.normal.array as Float32Array, c1 * 3);
-  U.set(g1.attributes.uv.array as Float32Array, 0);
-  U.set(g2.attributes.uv.array as Float32Array, c1 * 2);
+  let offset = 0;
+  for (const g of parts) {
+    const cnt = g.attributes.position.count;
+    const pArr = g.attributes.position.array as Float32Array;
+    const uArr = g.attributes.uv.array as Float32Array;
+    P.set(pArr, offset * 3);
+    U.set(uArr, offset * 2);
+
+    // 烘焙柔和球面法线（顶部迎光柔和明亮，底部自然过渡柔粉暗部）
+    for (let i = 0; i < cnt; i++) {
+      const vx = pArr[i * 3];
+      const vy = pArr[i * 3 + 1] + 0.42;
+      const vz = pArr[i * 3 + 2];
+      const len = Math.hypot(vx, vy, vz) || 1;
+      N[(offset + i) * 3] = vx / len;
+      N[(offset + i) * 3 + 1] = vy / len;
+      N[(offset + i) * 3 + 2] = vz / len;
+    }
+    offset += cnt;
+  }
 
   const merged = new THREE.BufferGeometry();
   merged.setAttribute('position', new THREE.BufferAttribute(P, 3));
@@ -176,22 +207,22 @@ interface SakuraTreesProps {
 }
 
 export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: SakuraTreesProps) {
-  const treeBranchGeo = useMemo(() => buildBranchTreeGeo(), []);
-  const cardGeo = useMemo(() => buildCrossCardGeo(), []);
+  const treeGeoA = useMemo(() => buildBranchTreeGeo(1), []);
+  const treeGeoB = useMemo(() => buildBranchTreeGeo(-1), []);
+  const puffGeo = useMemo(() => buildFluffyBlossomPuffGeo(), []);
   const petalGeo = useMemo(() => buildPetalGeo(), []);
 
   const windUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
-  // 球面法线重映射 + 粉色次表面背光透射 + GPU 微风摆动材质
   const blossomCardMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       map: textures.blossomAlphaTex,
-      alphaTest: 0.42,
-      roughness: 0.72,
+      alphaTest: 0.44,
+      roughness: 0.78,
       metalness: 0,
       side: THREE.DoubleSide,
     });
-    m.customProgramCacheKey = () => 'sakura-sss-card-v2';
+    m.customProgramCacheKey = () => 'sakura-fluffy-cloud-v3';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.vertexShader =
@@ -200,19 +231,13 @@ varying vec3 vCardWPos;
 ` +
         sh.vertexShader
           .replace(
-            '#include <beginnormal_vertex>',
-            `#include <beginnormal_vertex>
-             // 球面化平滑法线：让交叉花簇卡片呈现出动漫云朵般的饱满明暗过渡
-             objectNormal = normalize(mix(objectNormal, normalize(position + vec3(0.0, 0.35, 0.0)), 0.78));`
-          )
-          .replace(
             '#include <begin_vertex>',
             `#include <begin_vertex>
              #ifdef USE_INSTANCING
              vec3 _cBase = instanceMatrix[3].xyz;
-             float _sway = sin(uTime * 1.9 + _cBase.x * 0.7 + _cBase.z * 0.6) * 0.085;
-             transformed.x += _sway * (uv.y);
-             transformed.z += cos(uTime * 1.6 + _cBase.y * 0.9) * 0.06 * (uv.y);
+             float _sway = sin(uTime * 1.7 + _cBase.x * 0.65 + _cBase.z * 0.55) * 0.075;
+             transformed.x += _sway;
+             transformed.z += cos(uTime * 1.4 + _cBase.y * 0.8) * 0.05;
              #endif`
           )
           .replace(
@@ -230,41 +255,43 @@ varying vec3 vCardWPos;
 ` +
         sh.fragmentShader.replace(
           '#include <dithering_fragment>',
-          `// 粉色花瓣次表面散射背光透光（SSS）
+          `// 柔和樱花次表面透光与暖粉环境补光
            vec3 _vDir = normalize(cameraPosition - vCardWPos);
            float _upLight = clamp(dot(normalize(vNormal), vec3(0.0, 1.0, 0.0)) * 0.5 + 0.5, 0.0, 1.0);
-           float _rimGlow = pow(1.0 - clamp(abs(dot(normalize(vNormal), _vDir)), 0.0, 1.0), 2.2);
-           gl_FragColor.rgb += vec3(0.24, 0.09, 0.15) * (_upLight * 0.45 + _rimGlow * 0.65);
+           float _rimGlow = pow(1.0 - clamp(abs(dot(normalize(vNormal), _vDir)), 0.0, 1.0), 2.4);
+           gl_FragColor.rgb += vec3(0.18, 0.07, 0.12) * (_upLight * 0.4 + _rimGlow * 0.55);
            #include <dithering_fragment>`
         );
     };
     return m;
   }, [textures.blossomAlphaTex, windUniforms]);
 
-  const { trunkMatrices, crownEntries } = useMemo(() => {
-    const rng = makeRng(707);
+  // 走廊式构图：左右对称夹道樱花树，彻底让出中景的红拱桥 -> 青苔石阶 -> 朱红鸟居视线！
+  const { trunkMatsA, trunkMatsB, crownEntries } = useMemo(() => {
+    const rng = makeRng(709);
     const core: [number, number, number][] = [
-      [-4.6, -2.8, 6.8],
-      [4.2, -3.2, 7.2],
-      [-5.4, 2.8, 5.8],
-      [5.5, 2.4, 6.1],
-      [-2.2, -5.8, 7.6],
-      [2.8, -6.2, 6.9],
-      [-8.5, -0.5, 6.2],
-      [8.4, -1.6, 6.4],
+      [-5.8, -2.5, 6.6],
+      [5.8, -2.8, 6.8],
+      [-6.2, 3.0, 5.9],
+      [6.2, 2.8, 6.0],
+      [-4.4, -6.8, 7.1],
+      [4.6, -6.8, 6.9],
+      [-9.2, -0.5, 6.2],
+      [9.0, -1.2, 6.4],
     ];
-    const outerCount = quality === 'cinema' ? 56 : 36;
+    const outerCount = quality === 'cinema' ? 52 : 34;
     const all: [number, number, number][] = [...core];
     for (let i = 0; i < outerCount; i++) {
       const a = (i / outerCount) * Math.PI * 2 + (rng() - 0.5) * 0.24;
-      const rad = 11.5 + rng() * 38;
+      const rad = 12.2 + rng() * 36;
       const tx = Math.cos(a) * rad;
       const tz = Math.sin(a) * rad;
-      if (Math.abs(tz - streamZ(tx)) < 3.4 || (Math.abs(tx) < 2.6 && tz < -2 && tz > -34)) continue;
-      all.push([tx, tz, 5.8 + rng() * 2.4]);
+      if (Math.abs(tz - streamZ(tx)) < 3.6 || (Math.abs(tx) < 3.4 && tz < -1 && tz > -34)) continue;
+      all.push([tx, tz, 5.8 + rng() * 2.3]);
     }
 
-    const tMats: THREE.Matrix4[] = [];
+    const matsA: THREE.Matrix4[] = [];
+    const matsB: THREE.Matrix4[] = [];
     const cEntries: { mat: THREE.Matrix4; color: THREE.Color }[] = [];
     const pal = SAKURA_TINTS.map((c) => new THREE.Color(c));
     const dm = new THREE.Object3D();
@@ -278,34 +305,41 @@ varying vec3 vCardWPos;
       dm.rotation.set(0, rng() * Math.PI * 2, 0);
       dm.scale.set(sc, sc, sc);
       dm.updateMatrix();
-      tMats.push(dm.matrix.clone());
+      if (idx % 2 === 0) matsA.push(dm.matrix.clone());
+      else matsB.push(dm.matrix.clone());
 
-      const clusters = isCore ? (quality === 'cinema' ? 34 : 24) : 14;
+      // 围绕分枝末端分层铺设蓬松樱花云团（底部略收、顶部饱满）
+      const clusters = isCore ? (quality === 'cinema' ? 30 : 22) : 13;
       for (let k = 0; k < clusters; k++) {
         const ang = rng() * Math.PI * 2;
-        const r = Math.pow(rng(), 0.52) * 2.65 * sc;
-        const cy = ty + ht * 0.62 + (rng() - 0.28) * 2.05 * sc;
-        const sz = (1.35 + rng() * 0.75) * sc;
+        const r = Math.pow(rng(), 0.55) * 2.5 * sc;
+        const cy = ty + ht * 0.65 + (rng() - 0.3) * 1.75 * sc;
+        const sz = (1.28 + rng() * 0.65) * sc;
         dm.position.set(tx + Math.cos(ang) * r, cy, tz + Math.sin(ang) * r);
-        dm.rotation.set((rng() - 0.5) * 0.6, rng() * 6.28, (rng() - 0.5) * 0.6);
+        dm.rotation.set((rng() - 0.5) * 0.35, rng() * 6.28, (rng() - 0.5) * 0.35);
         dm.scale.setScalar(sz);
         dm.updateMatrix();
         cEntries.push({ mat: dm.matrix.clone(), color: pal[(idx + k) % pal.length] });
       }
     });
 
-    return { trunkMatrices: tMats, crownEntries: cEntries };
+    return { trunkMatsA: matsA, trunkMatsB: matsB, crownEntries: cEntries };
   }, [quality]);
 
-  const trunkRef = useRef<THREE.InstancedMesh>(null);
+  const trunkRefA = useRef<THREE.InstancedMesh>(null);
+  const trunkRefB = useRef<THREE.InstancedMesh>(null);
   const crownRef = useRef<THREE.InstancedMesh>(null);
   const driftRef = useRef<THREE.InstancedMesh>(null);
   const burstRef = useRef<THREE.InstancedMesh>(null);
 
   useEffect(() => {
-    if (trunkRef.current) {
-      trunkMatrices.forEach((m, i) => trunkRef.current!.setMatrixAt(i, m));
-      trunkRef.current.instanceMatrix.needsUpdate = true;
+    if (trunkRefA.current) {
+      trunkMatsA.forEach((m, i) => trunkRefA.current!.setMatrixAt(i, m));
+      trunkRefA.current.instanceMatrix.needsUpdate = true;
+    }
+    if (trunkRefB.current) {
+      trunkMatsB.forEach((m, i) => trunkRefB.current!.setMatrixAt(i, m));
+      trunkRefB.current.instanceMatrix.needsUpdate = true;
     }
     if (crownRef.current) {
       crownEntries.forEach((c, i) => {
@@ -315,25 +349,25 @@ varying vec3 vCardWPos;
       crownRef.current.instanceMatrix.needsUpdate = true;
       if (crownRef.current.instanceColor) crownRef.current.instanceColor.needsUpdate = true;
     }
-  }, [trunkMatrices, crownEntries]);
+  }, [trunkMatsA, trunkMatsB, crownEntries]);
 
   const driftData = useMemo(() => {
     const rng = makeRng(808);
     return Array.from({ length: 150 }, (_, i) => {
       const onWater = i < 45;
       const x = onWater ? -22 + rng() * 44 : -16 + rng() * 32;
-      const z = onWater ? streamZ(x) + (rng() - 0.5) * 2.6 : -16 + rng() * 32;
+      const z = onWater ? streamZ(x) + (rng() - 0.5) * 2.5 : -16 + rng() * 32;
       return {
         onWater,
         x,
-        y: onWater ? -0.05 : 0.4 + rng() * 8,
+        y: onWater ? -0.04 : 0.4 + rng() * 8,
         z,
         vx: onWater ? 0.42 + rng() * 0.3 : 0.28 + rng() * 0.28,
         vy: onWater ? 0 : -(0.38 + rng() * 0.38),
         rx: onWater ? -Math.PI / 2 : rng() * 6.28,
         ry: rng() * 6.28,
         ph: rng() * 6.28,
-        s: 0.65 + rng() * 0.55,
+        s: 0.62 + rng() * 0.5,
       };
     });
   }, []);
@@ -386,7 +420,7 @@ varying vec3 vCardWPos;
       b.rx = Math.random() * 6.28;
       b.ry = Math.random() * 6.28;
       b.ph = Math.random() * 6.28;
-      b.s = 0.75 + Math.random() * 0.65;
+      b.s = 0.72 + Math.random() * 0.6;
       b.life = 0;
       b.max = 2.6 + Math.random() * 1.2;
       burstRef.current.setColorAt(idx, cols[i % cols.length]);
@@ -463,24 +497,28 @@ varying vec3 vCardWPos;
     onTreeClick([e.point.x, e.point.y, e.point.z]);
   };
 
+  const barkMatProps = {
+    map: textures.barkPBR.map,
+    normalMap: textures.barkPBR.normalMap,
+    normalScale: new THREE.Vector2(1.3, 1.3),
+    roughnessMap: textures.barkPBR.roughnessMap,
+    roughness: 0.84,
+  };
+
   return (
     <group>
-      {/* 多级弯曲分枝樱花树干（带程序化树皮法线贴图） */}
-      <instancedMesh ref={trunkRef} args={[treeBranchGeo, undefined, trunkMatrices.length]} castShadow receiveShadow>
-        <meshStandardMaterial
-          map={textures.barkPBR.map}
-          normalMap={textures.barkPBR.normalMap}
-          normalScale={new THREE.Vector2(1.2, 1.2)}
-          roughnessMap={textures.barkPBR.roughnessMap}
-          roughness={0.9}
-        />
+      <instancedMesh ref={trunkRefA} args={[treeGeoA, undefined, trunkMatsA.length]} castShadow receiveShadow>
+        <meshStandardMaterial {...barkMatProps} />
+      </instancedMesh>
+      <instancedMesh ref={trunkRefB} args={[treeGeoB, undefined, trunkMatsB.length]} castShadow receiveShadow>
+        <meshStandardMaterial {...barkMatProps} />
       </instancedMesh>
 
-      {/* 球面法线 + SSS 背光透射樱花花簇 */}
+      {/* 蓬松樱花云团（开启阴影投射，在红桥与草地上形成斑驳树影） */}
       <instancedMesh
         ref={crownRef}
-        args={[cardGeo, blossomCardMat, crownEntries.length]}
-        castShadow={quality === 'cinema'}
+        args={[puffGeo, blossomCardMat, crownEntries.length]}
+        castShadow
         receiveShadow
         onClick={handleCrownClick}
       />

@@ -9,40 +9,73 @@ interface GrassFieldProps {
   petPosRef: MutableRefObject<THREE.Vector3>;
 }
 
-/** 构造带根部深绿 -> 尖端嫩绿顶点色渐变的尖叶草几何体 */
-function buildGrassBladeGeo() {
-  const geo = new THREE.PlaneGeometry(0.075, 0.58, 1, 4);
-  geo.translate(0, 0.29, 0);
-  const pos = geo.attributes.position;
-  const cols = new Float32Array(pos.count * 3);
-  const cRoot = new THREE.Color('#4a8c44');
-  const cMid = new THREE.Color('#78bf5c');
-  const cTip = new THREE.Color('#bce685');
+/** 构造 3 叶自然弯曲外展的柔软草簇（非单根针刺，根部与地表绿完美衔接） */
+function buildSoftGrassTuftGeo() {
+  const P: number[] = [];
+  const N: number[] = [];
+  const C: number[] = [];
+
+  const cRoot = new THREE.Color('#5d9647');
+  const cMid = new THREE.Color('#77b558');
+  const cTip = new THREE.Color('#b6de7c');
   const tmp = new THREE.Color();
 
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const u = Math.max(0, Math.min(1, y / 0.58));
-    // 越往上越尖，且带自然微弯
-    const taper = Math.pow(1 - u, 0.72);
-    pos.setX(i, x * taper);
-    pos.setZ(i, u * u * 0.08);
+  const blades = [
+    { rotY: 0, lean: 0.16, h: 0.34, w: 0.082 },
+    { rotY: 2.15, lean: 0.2, h: 0.29, w: 0.075 },
+    { rotY: 4.25, lean: 0.18, h: 0.26, w: 0.072 },
+  ];
 
-    if (u < 0.5) tmp.copy(cRoot).lerp(cMid, u * 2);
-    else tmp.copy(cMid).lerp(cTip, (u - 0.5) * 2);
-    cols[i * 3] = tmp.r;
-    cols[i * 3 + 1] = tmp.g;
-    cols[i * 3 + 2] = tmp.b;
+  const segs = 3;
+  for (const b of blades) {
+    const cosY = Math.cos(b.rotY);
+    const sinY = Math.sin(b.rotY);
+
+    const ringPts: [THREE.Vector3, THREE.Vector3, THREE.Color][] = [];
+    for (let s = 0; s <= segs; s++) {
+      const u = s / segs;
+      const halfW = (b.w * 0.5) * Math.pow(1 - u, 0.85);
+      const y = b.h * u;
+      const bend = b.lean * u * u;
+      const lx = -halfW;
+      const rx = halfW;
+
+      const pL = new THREE.Vector3(lx * cosY + bend * sinY, y, -lx * sinY + bend * cosY);
+      const pR = new THREE.Vector3(rx * cosY + bend * sinY, y, -rx * sinY + bend * cosY);
+
+      if (u < 0.5) tmp.copy(cRoot).lerp(cMid, u * 2);
+      else tmp.copy(cMid).lerp(cTip, (u - 0.5) * 2);
+      ringPts.push([pL, pR, tmp.clone()]);
+    }
+
+    for (let s = 0; s < segs; s++) {
+      const [aL, aR, colA] = ringPts[s];
+      const [bL, bR, colB] = ringPts[s + 1];
+      // 统一朝上的柔和法线，消除草丛生硬黑面
+      const pushV = (v: THREE.Vector3, col: THREE.Color) => {
+        P.push(v.x, v.y, v.z);
+        N.push(sinY * 0.25, 0.94, cosY * 0.25);
+        C.push(col.r, col.g, col.b);
+      };
+      pushV(aL, colA);
+      pushV(aR, colA);
+      pushV(bL, colB);
+      pushV(aR, colA);
+      pushV(bR, colB);
+      pushV(bL, colB);
+    }
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-  geo.computeVertexNormals();
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   return geo;
 }
 
 export function GrassField({ quality, petPosRef }: GrassFieldProps) {
-  const bladeGeo = useMemo(() => buildGrassBladeGeo(), []);
-  const maxCount = quality === 'cinema' ? 15000 : 5200;
+  const tuftGeo = useMemo(() => buildSoftGrassTuftGeo(), []);
+  const maxCount = quality === 'cinema' ? 6800 : 2800; // 每簇含 3 片柔叶 = 最高 20,400 片草叶
 
   const windUniforms = useMemo(
     () => ({
@@ -55,11 +88,11 @@ export function GrassField({ quality, petPosRef }: GrassFieldProps) {
   const grassMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.78,
+      roughness: 0.84,
       metalness: 0,
       side: THREE.DoubleSide,
     });
-    m.customProgramCacheKey = () => 'sakura-gpu-grass-v2';
+    m.customProgramCacheKey = () => 'sakura-soft-tuft-grass-v3';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.uniforms.uPetPos = windUniforms.uPetPos;
@@ -72,17 +105,19 @@ uniform vec3 uPetPos;
           `#include <begin_vertex>
            #ifdef USE_INSTANCING
            vec3 _wOrigin = instanceMatrix[3].xyz;
-           float _hMask = clamp(position.y / 0.58, 0.0, 1.0);
+           float _hMask = clamp(position.y / 0.34, 0.0, 1.0);
            float _bend = _hMask * _hMask;
-           float _gust = sin(uTime * 2.2 + _wOrigin.x * 0.42 + _wOrigin.z * 0.35) * 0.14
-                       + cos(uTime * 3.6 + _wOrigin.z * 0.85) * 0.05;
+           float _gust = sin(uTime * 1.9 + _wOrigin.x * 0.45 + _wOrigin.z * 0.38) * 0.10
+                       + cos(uTime * 3.1 + _wOrigin.z * 0.8) * 0.04;
            transformed.x += _gust * _bend;
-           transformed.z += sin(uTime * 1.8 + _wOrigin.x * 0.5) * 0.07 * _bend;
-           // 康康走过草丛时的物理拨草效果
+           transformed.z += sin(uTime * 1.5 + _wOrigin.x * 0.5) * 0.05 * _bend;
+           // 康康走过时不仅向四周拨开，还顺势压低草叶高度，彻底杜绝穿模
            vec2 _toPet = _wOrigin.xz - uPetPos.xz;
            float _pDist = length(_toPet);
-           if (_pDist < 0.95 && _pDist > 0.001) {
-             float _push = (1.0 - _pDist / 0.95) * 0.42 * _bend;
+           if (_pDist < 1.25 && _pDist > 0.001) {
+             float _t = smoothstep(0.35, 1.25, _pDist);
+             transformed.y *= mix(0.22, 1.0, _t);
+             float _push = (1.0 - _t) * 0.38 * _bend;
              vec2 _dir = normalize(_toPet);
              transformed.x += _dir.x * _push;
              transformed.z += _dir.y * _push;
@@ -94,72 +129,72 @@ uniform vec3 uPetPos;
   }, [windUniforms]);
 
   const { matrices, colors, flowerEntries, fallenPetals } = useMemo(() => {
-    const rng = makeRng(202604);
+    const rng = makeRng(202605);
     const mats: THREE.Matrix4[] = [];
     const cols: THREE.Color[] = [];
     const flw: { mat: THREE.Matrix4; color: THREE.Color }[] = [];
     const pet: { mat: THREE.Matrix4; color: THREE.Color }[] = [];
     const dm = new THREE.Object3D();
 
-    const tintGreen = new THREE.Color('#ffffff');
-    const tintSakura = new THREE.Color('#ffe0eb');
-    const flowerPalette = ['#ff8fb5', '#fff8e6', '#d5b8ff', '#ffe074'].map((c) => new THREE.Color(c));
+    const tintA = new THREE.Color('#ffffff');
+    const tintB = new THREE.Color('#eef7df');
+    const tintC = new THREE.Color('#dfeccd');
+    const flowerPalette = ['#ff9ebb', '#fff9e6', '#d9c2ff', '#ffe285'].map((c) => new THREE.Color(c));
     const petalPalette = ['#ff9ec0', '#ffb7cf', '#ffd1e0', '#ffeaf1'].map((c) => new THREE.Color(c));
 
-    // 生成最多 15000 根草，切换流畅档时直接截取前 5200 根即可
     let attempts = 0;
-    while (mats.length < 15000 && attempts < 36000) {
+    while (mats.length < 6800 && attempts < 24000) {
       attempts++;
-      const r = Math.pow(rng(), 0.58) * 19.5;
+      const r = Math.pow(rng(), 0.56) * 18.8;
       const a = rng() * Math.PI * 2;
       const gx = Math.cos(a) * r;
       const gz = Math.sin(a) * r;
 
-      // 避开溪流河道与参道石阶中线
-      if (Math.abs(gz - streamZ(gx)) < 2.05) continue;
-      if (Math.abs(gx) < 1.25 && gz < -2.6 && gz > -28) continue;
+      // 避开溪流河道、石阶参道与红拱桥出入口
+      if (Math.abs(gz - streamZ(gx)) < 2.2) continue;
+      if (Math.abs(gx) < 1.45 && gz < -2.3 && gz > -28) continue;
+      if (Math.abs(gx) < 1.35 && Math.abs(gz - streamZ(0)) < 3.1) continue;
 
       const gy = getGroundH(gx, gz);
-      const scaleH = 0.62 + rng() * 0.85;
-      const scaleW = 0.8 + rng() * 0.55;
+      const scaleH = 0.65 + rng() * 0.65;
+      const scaleW = 0.85 + rng() * 0.48;
       dm.position.set(gx, gy - 0.02, gz);
-      dm.rotation.set((rng() - 0.5) * 0.22, rng() * Math.PI * 2, (rng() - 0.5) * 0.22);
+      dm.rotation.set((rng() - 0.5) * 0.16, rng() * Math.PI * 2, (rng() - 0.5) * 0.16);
       dm.scale.set(scaleW, scaleH, scaleW);
       dm.updateMatrix();
       mats.push(dm.matrix.clone());
-      cols.push(rng() > 0.78 ? tintSakura : tintGreen);
+      const pick = rng();
+      cols.push(pick < 0.55 ? tintA : pick < 0.82 ? tintB : tintC);
 
-      // 顺带散布 320 朵小雏菊/野花
-      if (flw.length < 320 && rng() < 0.03) {
-        dm.position.set(gx, gy + 0.26 * scaleH, gz);
-        dm.rotation.set((rng() - 0.5) * 0.3, rng() * 6.28, (rng() - 0.5) * 0.3);
-        const fs = 0.75 + rng() * 0.55;
-        dm.scale.setScalar(fs);
+      if (flw.length < 240 && rng() < 0.04) {
+        dm.position.set(gx, gy + 0.18 * scaleH, gz);
+        dm.rotation.set((rng() - 0.5) * 0.25, rng() * 6.28, (rng() - 0.5) * 0.25);
+        dm.scale.setScalar(0.65 + rng() * 0.45);
         dm.updateMatrix();
         flw.push({ mat: dm.matrix.clone(), color: flowerPalette[flw.length % flowerPalette.length] });
       }
     }
 
-    // 树下密集落樱花瓣毯（320 片）
+    // 树下自然落樱地毯（集中在新树位周围）
     const treeRoots: [number, number][] = [
-      [-4.6, -2.8],
-      [4.2, -3.2],
-      [-5.4, 2.8],
-      [5.5, 2.4],
-      [-2.2, -5.8],
-      [2.8, -6.2],
+      [-5.8, -2.5],
+      [5.8, -2.8],
+      [-6.2, 3.0],
+      [6.2, 2.8],
+      [-4.4, -6.8],
+      [4.6, -6.8],
     ];
-    for (let i = 0; i < 320; i++) {
+    for (let i = 0; i < 380; i++) {
       const [tx, tz] = treeRoots[i % treeRoots.length];
       const ang = rng() * Math.PI * 2;
-      const dist = 0.35 + Math.pow(rng(), 0.65) * 3.1;
+      const dist = 0.4 + Math.pow(rng(), 0.65) * 3.4;
       const px = tx + Math.cos(ang) * dist;
       const pz = tz + Math.sin(ang) * dist;
-      if (Math.abs(pz - streamZ(px)) < 1.95) continue;
-      const py = getGroundH(px, pz) + 0.022;
+      if (Math.abs(pz - streamZ(px)) < 2.05) continue;
+      const py = getGroundH(px, pz) + 0.02;
       dm.position.set(px, py, pz);
       dm.rotation.set(-Math.PI / 2, rng() * 6.28, 0);
-      const ps = 0.07 + rng() * 0.065;
+      const ps = 0.065 + rng() * 0.06;
       dm.scale.set(ps, ps * 1.25, ps);
       dm.updateMatrix();
       pet.push({ mat: dm.matrix.clone(), color: petalPalette[i % petalPalette.length] });
@@ -211,20 +246,13 @@ uniform vec3 uPetPos;
 
   return (
     <group>
-      <instancedMesh
-        ref={grassRef}
-        args={[bladeGeo, grassMat, matrices.length]}
-        receiveShadow
-        frustumCulled={false}
-      />
+      <instancedMesh ref={grassRef} args={[tuftGeo, grassMat, matrices.length]} receiveShadow frustumCulled={false} />
 
-      {/* 草原野花 */}
       <instancedMesh ref={flowerRef} args={[undefined, undefined, flowerEntries.length]} frustumCulled={false}>
-        <circleGeometry args={[0.065, 5]} />
-        <meshStandardMaterial roughness={0.7} side={THREE.DoubleSide} />
+        <circleGeometry args={[0.058, 5]} />
+        <meshStandardMaterial roughness={0.72} side={THREE.DoubleSide} />
       </instancedMesh>
 
-      {/* 树下落樱地毯 */}
       <instancedMesh ref={carpetRef} args={[undefined, undefined, fallenPetals.length]} frustumCulled={false}>
         <circleGeometry args={[1, 6]} />
         <meshStandardMaterial roughness={0.85} side={THREE.DoubleSide} />

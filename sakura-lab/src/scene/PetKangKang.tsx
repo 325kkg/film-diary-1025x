@@ -97,7 +97,7 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
   const woolMatProps = {
     map: textures.woolPBR.map,
     normalMap: textures.woolPBR.normalMap,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.95, 0.95),
     roughnessMap: textures.woolPBR.roughnessMap,
     roughness: 0.92,
   };
@@ -120,7 +120,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
           targetHeight={1.25}
           fallback={
             <>
-              {/* 四肢 */}
               <group ref={legsRef}>
                 {[
                   [-0.18, 0.34, 0.17],
@@ -141,7 +140,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                 ))}
               </group>
 
-              {/* 蓬松绒毛身体（带手绘绒毛法线贴图） */}
               <mesh position={[0, 0.56, -0.02]} scale={[0.37, 0.33, 0.41]} castShadow>
                 <sphereGeometry args={[1, 18, 14]} />
                 <meshStandardMaterial color="#fdf9f0" {...woolMatProps} />
@@ -153,7 +151,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                 </mesh>
               ))}
 
-              {/* Q 版雕塑头部 */}
               <group position={[0, 0.76, 0.36]} scale={1.06}>
                 <mesh scale={[0.29, 0.27, 0.26]} castShadow>
                   <sphereGeometry args={[1, 18, 14]} />

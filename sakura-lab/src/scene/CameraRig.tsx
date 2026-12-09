@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import type { CameraPresetKey, CameraPreset } from '../types';
 
 export const CAMERA_PRESETS: Record<CameraPresetKey, CameraPreset> = {
-  overview: { pos: [11.2, 8.8, 16.0], target: [0, 1.8, -0.5] },
-  bridge: { pos: [5.2, 3.3, 5.6], target: [0, 0.95, -0.6] },
-  torii: { pos: [4.2, 4.0, -2.6], target: [0, 2.3, -9.2] },
-  pet: { pos: [3.0, 2.3, 6.4], target: [0.2, 0.85, 3.0] },
+  overview: { pos: [7.8, 5.1, 12.8], target: [0, 1.65, -2.8] },
+  bridge: { pos: [4.6, 2.5, 4.8], target: [0, 0.85, -1.2] },
+  torii: { pos: [3.6, 3.2, -1.8], target: [0, 2.2, -9.2] },
+  pet: { pos: [2.8, 1.8, 6.0], target: [0.2, 0.72, 3.0] },
 };
 
 interface CameraRigProps {
@@ -33,7 +33,7 @@ export function CameraRig({ preset, presetNonce, panMode, petPosRef }: CameraRig
     if (!ctrl || presetNonce === 0) return;
     if (preset === 'pet') {
       const pp = petPosRef.current;
-      ctrl.setLookAt(pp.x + 3.0, pp.y + 2.2, pp.z + 4.2, pp.x, pp.y + 0.82, pp.z, true);
+      ctrl.setLookAt(pp.x + 2.6, pp.y + 1.8, pp.z + 3.8, pp.x, pp.y + 0.72, pp.z, true);
       return;
     }
     const p = CAMERA_PRESETS[preset];
@@ -63,9 +63,9 @@ export function CameraRig({ preset, presetNonce, panMode, petPosRef }: CameraRig
       makeDefault
       smoothTime={0.28}
       draggingSmoothTime={0.14}
-      minDistance={3.0}
-      maxDistance={56}
-      minPolarAngle={0.18}
+      minDistance={2.8}
+      maxDistance={52}
+      minPolarAngle={0.22}
       maxPolarAngle={Math.PI / 2 - 0.05}
       dollySpeed={0.9}
       truckSpeed={1.6}
