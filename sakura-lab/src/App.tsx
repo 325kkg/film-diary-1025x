@@ -49,7 +49,7 @@ export default function App() {
   const [panMode, setPanMode] = useState(false);
   const [preset, setPreset] = useState<CameraPresetKey>('overview');
   const [presetNonce, setPresetNonce] = useState(0);
-  const [bubble, setBubble] = useState('欢迎来到电影级精修樱花溪谷 v5 🌸');
+  const [bubble, setBubble] = useState('欢迎来到电影级近景精修樱花溪谷 v6 🌸');
   const [walkTarget, setWalkTarget] = useState<THREE.Vector3 | null>(null);
   const [burstEvent, setBurstEvent] = useState<PetalBurstEvent | null>(null);
   const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
@@ -136,7 +136,7 @@ export default function App() {
               textures={textures}
               onGroundClick={(pt) => setWalkTarget(pt)}
             />
-            <GrassField quality={quality} petPosRef={petPosRef} />
+            <GrassField quality={quality} textures={textures} petPosRef={petPosRef} />
             <SakuraProps
               tod={tod}
               textures={textures}
@@ -161,9 +161,9 @@ export default function App() {
             {quality === 'cinema' && (
               <ContactShadows
                 position={[0, 0.02, 0]}
-                opacity={0.42}
-                scale={28}
-                blur={1.9}
+                opacity={0.32}
+                scale={36}
+                blur={2.4}
                 far={6}
                 color="#352842"
                 resolution={512}
@@ -189,7 +189,7 @@ export default function App() {
 
       <div className="hud-top">
         <div className="hud-title">
-          <h1>🌸 樱花溪谷 · 电影级精修 v5</h1>
+          <h1>🌸 樱花溪谷 · 电影级精修 v6</h1>
           <p>
             {customGlbUrl
               ? '自定义 GLB 预览模式'

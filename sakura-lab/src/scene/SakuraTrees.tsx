@@ -69,10 +69,10 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
       new THREE.Vector3(-0.12 * leanDir, 2.75, 0.16),
       new THREE.Vector3(0.16 * leanDir, 4.05, -0.05),
     ],
-    0.3,
+    0.31,
     0.095,
-    10,
-    7
+    14,
+    16
   );
 
   // 抓地树根
@@ -86,8 +86,8 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
       ],
       0.14,
       0.035,
-      4,
-      5
+      5,
+      8
     );
   }
 
@@ -113,8 +113,8 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
       ],
       0.1,
       0.016,
-      6,
-      5
+      8,
+      10
     );
 
     const lobeCenter = limb.getPoint(0.85);
@@ -131,8 +131,8 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
         ],
         0.04,
         0.008,
-        4,
-        4
+        5,
+        8
       );
       nodes.push({ pos: sub.getPoint(0.92), lobeCenter, radius: 0.88 });
     }
@@ -610,9 +610,9 @@ varying float vCrownAO;
   const barkMatProps = {
     map: textures.barkPBR.map,
     normalMap: textures.barkPBR.normalMap,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: textures.barkPBR.roughnessMap,
-    roughness: 0.82,
+    roughness: 0.94,
   };
 
   return (

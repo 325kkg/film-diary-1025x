@@ -396,10 +396,10 @@ export function Atmosphere({ tod, weather, quality }: AtmosphereProps) {
         position={PALETTES.day.sunPos}
         intensity={PALETTES.day.sunIntensity}
         shadow-mapSize={[shadowSz, shadowSz]}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
+        shadow-camera-left={-28}
+        shadow-camera-right={28}
+        shadow-camera-top={28}
+        shadow-camera-bottom={-28}
         shadow-camera-near={1}
         shadow-camera-far={68}
         shadow-bias={-0.00035}

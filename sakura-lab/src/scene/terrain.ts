@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 export function makeRng(seed: number): () => number {
   let a = seed | 0;
   return () => {
@@ -22,6 +24,16 @@ export function getGroundH(x: number, z: number): number {
   const slope = Math.min(3.1, Math.pow(Math.max(0, dz - 1.95), 1.04) * 0.085);
   const sideHill = Math.min(2.4, Math.pow(Math.max(0, Math.abs(x) - 8.5), 1.15) * 0.09);
   return slope + sideHill + 0.14 * Math.sin(x * 0.11) * Math.cos(z * 0.11);
+}
+
+/** 计算地形局部法线（用于落樱、砾石精准贴合斜坡不穿模） */
+export function getGroundNormal(x: number, z: number, out = new THREE.Vector3()): THREE.Vector3 {
+  const eps = 0.18;
+  const hL = getGroundH(x - eps, z);
+  const hR = getGroundH(x + eps, z);
+  const hD = getGroundH(x, z - eps);
+  const hU = getGroundH(x, z + eps);
+  return out.set(hL - hR, 2 * eps, hD - hU).normalize();
 }
 
 /** 拱桥表面高度（供康康过桥） */
