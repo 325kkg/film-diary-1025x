@@ -325,82 +325,194 @@ function buildWoolPBR(): PbrTextureSet {
   return { map, normalMap, roughnessMap };
 }
 
+/** 植物学级染井吉野樱花枝透明贴图：细暗枝梢 + 花苞 + 68 朵微缩自然比例樱花（含侧视透视）+ 零实心圆盘底 */
 function buildBlossomAlphaTex(): THREE.CanvasTexture {
   const size = 512;
-  const rng = makeRng(912);
+  const rng = makeRng(925);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, size, size);
 
-  const drawFlower = (cx: number, cy: number, radius: number, rot: number, tint: string, alpha: number) => {
+  const cx0 = size * 0.5;
+  const cy0 = size * 0.5;
+
+  // 1. 细腻自然弯曲的深棕细枝梢（让花朵真正长在细枝上，而非悬空贴纸）
+  const twigTips: [number, number][] = [];
+  for (let t = 0; t < 7; t++) {
+    const a = (t / 7) * Math.PI * 2 + (rng() - 0.5) * 0.4;
+    const len = 115 + rng() * 68;
+    const midX = cx0 + Math.cos(a + (rng() - 0.5) * 0.35) * (len * 0.52);
+    const midY = cy0 + Math.sin(a + (rng() - 0.5) * 0.35) * (len * 0.52);
+    const endX = cx0 + Math.cos(a) * len;
+    const endY = cy0 + Math.sin(a) * len;
+
+    ctx.strokeStyle = 'rgba(78, 50, 42, 0.88)';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx0, cy0);
+    ctx.quadraticCurveTo(midX, midY, endX, endY);
+    ctx.stroke();
+
+    twigTips.push([midX, midY], [endX, endY]);
+
+    // 二级极细嫩梢
+    for (const s of [-1, 1]) {
+      const sa = a + s * (0.42 + rng() * 0.32);
+      const slen = 42 + rng() * 38;
+      const sx = midX + Math.cos(sa) * slen;
+      const sy = midY + Math.sin(sa) * slen;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(midX, midY);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+      twigTips.push([sx, sy]);
+    }
+  }
+
+  // 2. 少量嫩红棕/青绿初春新芽小叶（增加真实植物细节）
+  for (let i = 0; i < 6; i++) {
+    const [tx, ty] = twigTips[Math.floor(rng() * twigTips.length)];
+    const a = rng() * Math.PI * 2;
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.translate(tx, ty);
+    ctx.rotate(a);
+    const lg = ctx.createLinearGradient(-16, 0, 16, 0);
+    lg.addColorStop(0, '#6a9650');
+    lg.addColorStop(1, '#98b86b');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.ellipse(10, 0, 14, 5.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 3. 绘制自然微缩单朵樱花（支持 3/4 侧视压扁，避免全部正面傻傻贴平）
+  const drawMiniBlossom = (
+    cx: number,
+    cy: number,
+    radius: number,
+    rot: number,
+    squash: number,
+    tint: string,
+    isBackLayer: boolean
+  ) => {
+    ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);
+    ctx.scale(1, squash);
+
+    // 细小红褐色花萼底座
+    ctx.fillStyle = 'rgba(138, 62, 74, 0.72)';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.24, 0, Math.PI * 2);
+    ctx.fill();
 
     for (let p = 0; p < 5; p++) {
       ctx.save();
-      ctx.rotate((p / 5) * Math.PI * 2);
+      ctx.rotate((p / 5) * Math.PI * 2 + (rng() - 0.5) * 0.08);
 
-      const grad = ctx.createRadialGradient(0, -radius * 0.14, radius * 0.06, 0, -radius * 0.56, radius * 0.96);
-      grad.addColorStop(0, '#ff8eb3');
-      grad.addColorStop(0.45, tint);
-      grad.addColorStop(1, '#fff9fb');
+      const grad = ctx.createRadialGradient(0, -radius * 0.14, radius * 0.05, 0, -radius * 0.58, radius * 0.98);
+      if (isBackLayer) {
+        grad.addColorStop(0, '#e38aa8');
+        grad.addColorStop(0.5, '#f2b8cc');
+        grad.addColorStop(1, '#fce4ec');
+      } else {
+        grad.addColorStop(0, '#f27da6');
+        grad.addColorStop(0.38, tint);
+        grad.addColorStop(1, '#fffafc');
+      }
 
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(-radius * 0.46, -radius * 0.26, -radius * 0.5, -radius * 0.88, -radius * 0.12, -radius * 0.98);
-      ctx.lineTo(0, -radius * 0.83);
-      ctx.lineTo(radius * 0.12, -radius * 0.98);
-      ctx.bezierCurveTo(radius * 0.5, -radius * 0.88, radius * 0.46, -radius * 0.26, 0, 0);
+      ctx.bezierCurveTo(-radius * 0.44, -radius * 0.26, -radius * 0.48, -radius * 0.88, -radius * 0.13, -radius * 0.98);
+      ctx.lineTo(0, -radius * 0.82);
+      ctx.lineTo(radius * 0.13, -radius * 0.98);
+      ctx.bezierCurveTo(radius * 0.48, -radius * 0.88, radius * 0.44, -radius * 0.26, 0, 0);
       ctx.closePath();
       ctx.fill();
+
+      // 极淡花瓣脉络，增强近看细节
+      ctx.strokeStyle = 'rgba(232, 132, 165, 0.22)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -radius * 0.12);
+      ctx.lineTo(0, -radius * 0.72);
+      ctx.stroke();
       ctx.restore();
     }
 
-    ctx.fillStyle = '#e3638d';
+    // 精致深玫红花芯与嫩黄花药
+    ctx.fillStyle = isBackLayer ? '#c96184' : '#d64e7c';
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.1, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 0.12, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#ffebb3';
-    ctx.lineWidth = 1.4;
-    for (let s = 0; s < 6; s++) {
-      const a = (s / 6) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * radius * 0.24, Math.sin(a) * radius * 0.24);
-      ctx.stroke();
+    if (!isBackLayer) {
+      ctx.strokeStyle = 'rgba(255, 224, 152, 0.9)';
+      ctx.lineWidth = 1.0;
+      for (let s = 0; s < 6; s++) {
+        const sa = (s / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(sa) * radius * 0.28, Math.sin(sa) * radius * 0.28);
+        ctx.stroke();
+      }
     }
-
     ctx.restore();
   };
 
-  const softCore = ctx.createRadialGradient(size / 2, size / 2, 12, size / 2, size / 2, 155);
-  softCore.addColorStop(0, 'rgba(255, 204, 222, 0.9)');
-  softCore.addColorStop(0.62, 'rgba(255, 222, 234, 0.48)');
-  softCore.addColorStop(1, 'rgba(255, 228, 238, 0)');
-  ctx.fillStyle = softCore;
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, 155, 0, Math.PI * 2);
-  ctx.fill();
+  // 未开放的深粉圆花苞（点缀在枝梢外缘，极大增加真实感）
+  const drawBud = (bx: number, by: number, r: number, rot: number) => {
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(rot);
+    ctx.fillStyle = '#e8789e';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.75, r * 1.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd6e5';
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.3, r * 0.45, r * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
 
-  const tints = ['#ffc7da', '#ffdce8', '#ffb8cf', '#ffedf3'];
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + rng() * 0.35;
-    const d = 112 + rng() * 70;
-    drawFlower(size / 2 + Math.cos(a) * d, size / 2 + Math.sin(a) * d, 35 + rng() * 16, rng() * 6.28, tints[i % tints.length], 0.96);
+  const tints = ['#ffd8e6', '#ffe8f0', '#ffc7da', '#fff2f7', '#ffd1e0'];
+
+  // 背层 32 朵微暗小花（营造簇内遮挡层次，同时保持花间透光缝隙）
+  for (let i = 0; i < 32; i++) {
+    const [tx, ty] = twigTips[i % twigTips.length];
+    const ox = tx + (rng() - 0.5) * 76;
+    const oy = ty + (rng() - 0.5) * 76;
+    if (Math.hypot(ox - cx0, oy - cy0) > 224) continue;
+    drawMiniBlossom(ox, oy, 16 + rng() * 11, rng() * 6.28, 0.62 + rng() * 0.38, tints[i % tints.length], true);
   }
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + rng() * 0.4;
-    const d = 20 + rng() * 88;
-    drawFlower(size / 2 + Math.cos(a) * d, size / 2 + Math.sin(a) * d, 46 + rng() * 17, rng() * 6.28, tints[(i + 1) % tints.length], 1.0);
+
+  // 18 颗枝梢深粉花苞
+  for (let i = 0; i < 18; i++) {
+    const [tx, ty] = twigTips[(i * 2) % twigTips.length];
+    const ox = tx + (rng() - 0.5) * 86;
+    const oy = ty + (rng() - 0.5) * 86;
+    if (Math.hypot(ox - cx0, oy - cy0) > 230) continue;
+    drawBud(ox, oy, 5.5 + rng() * 3.5, rng() * 6.28);
+  }
+
+  // 前层 38 朵通透明亮主樱花（自然微缩比例：15~26px）
+  for (let i = 0; i < 38; i++) {
+    const [tx, ty] = twigTips[(i * 3) % twigTips.length];
+    const ox = tx + (rng() - 0.5) * 72;
+    const oy = ty + (rng() - 0.5) * 72;
+    if (Math.hypot(ox - cx0, oy - cy0) > 220) continue;
+    drawMiniBlossom(ox, oy, 15 + rng() * 11, rng() * 6.28, 0.65 + rng() * 0.35, tints[(i + 2) % tints.length], false);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }
