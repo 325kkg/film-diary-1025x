@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
+import { EffectComposer, Bloom, Vignette, BrightnessContrast, HueSaturation } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import {
   Sun,
@@ -30,8 +30,8 @@ import { PetKangKang } from './scene/PetKangKang';
 import { FullSceneGlb, checkAssetExists } from './scene/GlbSlot';
 
 const PET_LINES = [
-  '快看溪流里，红桥和樱花都倒映在水面啦 🎏',
-  '点一下樱花树冠或鸟居，会下花瓣雨哦 🌸',
+  '快看清澈溪水里，红桥倒影和小锦鲤都在呢 🎏',
+  '抬头看蓝天积云和满树樱花，太治愈啦 🌸',
   '草地软绵绵的，康康走过去还会把草叶压平呢 🌿',
   '把 Blender 或混元 3D 导出的 .glb 拖进页面就能预览！',
 ];
@@ -49,7 +49,7 @@ export default function App() {
   const [panMode, setPanMode] = useState(false);
   const [preset, setPreset] = useState<CameraPresetKey>('overview');
   const [presetNonce, setPresetNonce] = useState(0);
-  const [bubble, setBubble] = useState('欢迎来到电影级精修樱花溪谷 v3 🌸');
+  const [bubble, setBubble] = useState('欢迎来到电影级精修樱花溪谷 v4 🌸');
   const [walkTarget, setWalkTarget] = useState<THREE.Vector3 | null>(null);
   const [burstEvent, setBurstEvent] = useState<PetalBurstEvent | null>(null);
   const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export default function App() {
   }, []);
 
   const triggerBurst = useCallback((origin: [number, number, number], message?: string, colors?: number[]) => {
-    setBurstEvent({ id: Date.now() + Math.random(), origin, colors, count: 30 });
+    setBurstEvent({ id: Date.now() + Math.random(), origin, colors, count: 32 });
     if (message) setBubble(message);
   }, []);
 
@@ -117,8 +117,8 @@ export default function App() {
       <Canvas
         shadows
         dpr={quality === 'cinema' ? [1, 2] : [1, 1.5]}
-        camera={{ fov: 38, near: 0.25, far: 300, position: [7.8, 5.1, 12.8] }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.02 }}
+        camera={{ fov: 40, near: 0.25, far: 300, position: [5.8, 2.75, 11.2] }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
       >
         <CameraRig preset={preset} presetNonce={presetNonce} panMode={panMode} petPosRef={petPosRef} />
         <Atmosphere tod={tod} weather={weather} quality={quality} />
@@ -161,11 +161,11 @@ export default function App() {
             {quality === 'cinema' && (
               <ContactShadows
                 position={[0, 0.02, 0]}
-                opacity={0.48}
+                opacity={0.42}
                 scale={28}
-                blur={1.85}
+                blur={1.9}
                 far={6}
-                color="#332436"
+                color="#352842"
                 resolution={512}
               />
             )}
@@ -176,24 +176,26 @@ export default function App() {
 
         <EffectComposer multisampling={0}>
           <Bloom
-            intensity={tod === 'night' ? 0.9 : 0.34}
-            luminanceThreshold={tod === 'night' ? 0.6 : 0.88}
-            luminanceSmoothing={0.42}
+            intensity={tod === 'night' ? 0.85 : 0.22}
+            luminanceThreshold={tod === 'night' ? 0.62 : 0.94}
+            luminanceSmoothing={0.38}
             mipmapBlur
           />
-          <Vignette eskil={false} offset={0.26} darkness={0.38} />
+          <BrightnessContrast brightness={0.01} contrast={0.04} />
+          <HueSaturation hue={0} saturation={0.06} />
+          <Vignette eskil={false} offset={0.28} darkness={0.32} />
         </EffectComposer>
       </Canvas>
 
       <div className="hud-top">
         <div className="hud-title">
-          <h1>🌸 樱花溪谷 · 电影级精修 v3</h1>
+          <h1>🌸 樱花溪谷 · 电影级精修 v4</h1>
           <p>
             {customGlbUrl
               ? '自定义 GLB 预览模式'
               : quality === 'cinema'
-              ? '电影档：真实水面倒影 · 蓬松樱花云 · 丁达尔光'
-              : '流畅档：轻量菲涅尔溪水 · 柔和草簇'}
+              ? '电影档：清澈镜面倒影 · 丝绒草海 · 动漫调色'
+              : '流畅档：轻量菲涅尔溪水 · 柔和草海'}
           </p>
         </div>
 

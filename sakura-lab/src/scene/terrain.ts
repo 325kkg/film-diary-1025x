@@ -13,16 +13,15 @@ export function streamZ(x: number): number {
   return Math.sin(x * 0.14) * 1.5 - 0.6;
 }
 
-/** 樱花溪谷地形高度函数 Y(x, z) */
+/** 樱花溪谷舒缓地形高度 Y(x, z)：中轴缓升留出天空视野，左右缓丘自然环抱 */
 export function getGroundH(x: number, z: number): number {
   const dz = Math.abs(z - streamZ(x));
   if (dz < 1.95) {
     return -0.58 + (dz / 1.95) * 0.58;
   }
-  return (
-    Math.min(7.8, Math.pow(Math.max(0, dz - 1.95), 1.12) * 0.15) +
-    0.24 * Math.sin(x * 0.1) * Math.cos(z * 0.1)
-  );
+  const slope = Math.min(3.1, Math.pow(Math.max(0, dz - 1.95), 1.04) * 0.085);
+  const sideHill = Math.min(2.4, Math.pow(Math.max(0, Math.abs(x) - 8.5), 1.15) * 0.09);
+  return slope + sideHill + 0.14 * Math.sin(x * 0.11) * Math.cos(z * 0.11);
 }
 
 /** 拱桥表面高度（供康康过桥） */

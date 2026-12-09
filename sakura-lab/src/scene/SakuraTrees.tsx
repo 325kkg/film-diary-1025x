@@ -5,9 +5,8 @@ import type { PetalBurstEvent, QualityTier } from '../types';
 import type { SceneTextureBundle } from './textures';
 import { getGroundH, makeRng, streamZ } from './terrain';
 
-const SAKURA_TINTS = ['#ffffff', '#ffeaf2', '#ffd8e6', '#ffc8dc', '#fff6f9'];
+const SAKURA_TINTS = ['#ffffff', '#ffecf3', '#ffdce9', '#ffcde0', '#fff7fa'];
 
-/** 构造自然收尖（无截断管口）的多级弯曲樱花树骨架 */
 function buildBranchTreeGeo(leanDir: number) {
   const P: number[] = [];
   const N: number[] = [];
@@ -51,25 +50,24 @@ function buildBranchTreeGeo(leanDir: number) {
 
   const trunk = addTube(
     [
-      new THREE.Vector3(0, -0.15, 0),
-      new THREE.Vector3(0.28 * leanDir, 1.35, -0.1),
-      new THREE.Vector3(-0.12 * leanDir, 2.85, 0.16),
-      new THREE.Vector3(0.18 * leanDir, 4.15, -0.05),
+      new THREE.Vector3(0, -0.18, 0),
+      new THREE.Vector3(0.26 * leanDir, 1.32, -0.1),
+      new THREE.Vector3(-0.12 * leanDir, 2.75, 0.16),
+      new THREE.Vector3(0.16 * leanDir, 4.0, -0.05),
     ],
-    0.31,
+    0.3,
     0.1,
     10,
     7
   );
 
-  // 3 条抓地树根
   for (let r = 0; r < 3; r++) {
     const a = (r / 3) * Math.PI * 2 + 0.4;
     addTube(
       [
         trunk.getPoint(0.08),
         new THREE.Vector3(Math.cos(a) * 0.42, 0.1, Math.sin(a) * 0.42),
-        new THREE.Vector3(Math.cos(a) * 0.82, -0.12, Math.sin(a) * 0.82),
+        new THREE.Vector3(Math.cos(a) * 0.82, -0.14, Math.sin(a) * 0.82),
       ],
       0.14,
       0.035,
@@ -78,9 +76,8 @@ function buildBranchTreeGeo(leanDir: number) {
     );
   }
 
-  // 5 根自然收尖主枝 + 细嫩二级枝梢（末梢收细至 0.008，杜绝硬截断）
   for (let b = 0; b < 5; b++) {
-    const p0 = trunk.getPoint(0.54 + (b / 5) * 0.4);
+    const p0 = trunk.getPoint(0.52 + (b / 5) * 0.42);
     const ang = (b / 5) * Math.PI * 2 + 0.3 * leanDir;
     const dx = Math.cos(ang);
     const dz = Math.sin(ang);
@@ -88,7 +85,7 @@ function buildBranchTreeGeo(leanDir: number) {
       [
         p0,
         new THREE.Vector3(p0.x + dx * 1.2, p0.y + 0.72, p0.z + dz * 1.2),
-        new THREE.Vector3(p0.x + dx * 2.45, p0.y + 1.28, p0.z + dz * 2.45),
+        new THREE.Vector3(p0.x + dx * 2.4, p0.y + 1.26, p0.z + dz * 2.4),
       ],
       0.1,
       0.018,
@@ -102,7 +99,7 @@ function buildBranchTreeGeo(leanDir: number) {
       addTube(
         [
           sp0,
-          new THREE.Vector3(sp0.x + Math.cos(sang) * 0.95, sp0.y + 0.48, sp0.z + Math.sin(sang) * 0.95),
+          new THREE.Vector3(sp0.x + Math.cos(sang) * 0.92, sp0.y + 0.46, sp0.z + Math.sin(sang) * 0.92),
         ],
         0.042,
         0.008,
@@ -121,31 +118,32 @@ function buildBranchTreeGeo(leanDir: number) {
 }
 
 /**
- * 柔和蓬松花蓬几何体：3 片微拱水平/斜倾花垫叠加，取代 90° 竖向硬交叉纸片，
- * 并统一烘焙球面朝上法线，形成新海诚式柔光樱花云团感！
+ * 球团式 5 面多角度樱花云蓬（均匀覆盖半球俯仰角，彻底消除水平叠层煎饼感）
  */
-function buildFluffyBlossomPuffGeo() {
+function buildSphericalBlossomPuffGeo() {
   const parts: THREE.BufferGeometry[] = [];
-  const configs: [number, number, number, number][] = [
-    [0.25, 0, 0.18, 0.0],
-    [-0.32, 2.09, 0.24, 0.08],
-    [0.28, 4.18, -0.26, -0.06],
+  const configs: [number, number, number, number, number, number][] = [
+    // [rx, ry, rz, ox, oy, oz]
+    [-0.18, 0.0, 0.15, 0, 0.24, 0],
+    [0.52, 0.4, -0.32, 0.16, 0.04, 0.18],
+    [0.58, 2.0, 0.28, -0.18, 0.02, 0.14],
+    [0.55, 3.6, -0.25, -0.14, -0.02, -0.18],
+    [0.48, 5.1, 0.34, 0.18, 0.05, -0.14],
   ];
 
-  for (const [rx, ry, rz, oy] of configs) {
-    const p = new THREE.PlaneGeometry(1, 1, 2, 2);
+  for (const [rx, ry, rz, ox, oy, oz] of configs) {
+    const p = new THREE.PlaneGeometry(0.96, 0.96, 2, 2);
     const pos = p.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
-      // 轻微拱起成柔软花瓣碗，消除纯平纸片感
-      const dome = (0.25 - (x * x + y * y)) * 0.26;
+      const dome = (0.24 - (x * x + y * y)) * 0.28;
       pos.setZ(i, dome);
     }
-    p.rotateX(-Math.PI * 0.38 + rx);
+    p.rotateX(rx);
     p.rotateY(ry);
     p.rotateZ(rz);
-    p.translate(0, oy, 0);
+    p.translate(ox, oy, oz);
     parts.push(p.toNonIndexed());
   }
 
@@ -162,10 +160,10 @@ function buildFluffyBlossomPuffGeo() {
     P.set(pArr, offset * 3);
     U.set(uArr, offset * 2);
 
-    // 烘焙柔和球面法线（顶部迎光柔和明亮，底部自然过渡柔粉暗部）
+    // 统一以花团球心向外烘焙平滑球面法线
     for (let i = 0; i < cnt; i++) {
       const vx = pArr[i * 3];
-      const vy = pArr[i * 3 + 1] + 0.42;
+      const vy = pArr[i * 3 + 1] + 0.12;
       const vz = pArr[i * 3 + 2];
       const len = Math.hypot(vx, vy, vz) || 1;
       N[(offset + i) * 3] = vx / len;
@@ -209,25 +207,27 @@ interface SakuraTreesProps {
 export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: SakuraTreesProps) {
   const treeGeoA = useMemo(() => buildBranchTreeGeo(1), []);
   const treeGeoB = useMemo(() => buildBranchTreeGeo(-1), []);
-  const puffGeo = useMemo(() => buildFluffyBlossomPuffGeo(), []);
+  const puffGeo = useMemo(() => buildSphericalBlossomPuffGeo(), []);
   const petalGeo = useMemo(() => buildPetalGeo(), []);
 
   const windUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
+  // 新海诚/原神风格化樱花着色器：向阳暖粉白 -> 内腔暗部淡紫蓝柔光，彻底消除脏灰暗面
   const blossomCardMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       map: textures.blossomAlphaTex,
-      alphaTest: 0.44,
+      alphaTest: 0.45,
       roughness: 0.78,
       metalness: 0,
       side: THREE.DoubleSide,
     });
-    m.customProgramCacheKey = () => 'sakura-fluffy-cloud-v3';
+    m.customProgramCacheKey = () => 'sakura-shinkai-cloud-v4';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.vertexShader =
         `uniform float uTime;
 varying vec3 vCardWPos;
+varying vec3 vWorldNorm;
 ` +
         sh.vertexShader
           .replace(
@@ -235,9 +235,9 @@ varying vec3 vCardWPos;
             `#include <begin_vertex>
              #ifdef USE_INSTANCING
              vec3 _cBase = instanceMatrix[3].xyz;
-             float _sway = sin(uTime * 1.7 + _cBase.x * 0.65 + _cBase.z * 0.55) * 0.075;
+             float _sway = sin(uTime * 1.65 + _cBase.x * 0.6 + _cBase.z * 0.55) * 0.07;
              transformed.x += _sway;
-             transformed.z += cos(uTime * 1.4 + _cBase.y * 0.8) * 0.05;
+             transformed.z += cos(uTime * 1.35 + _cBase.y * 0.8) * 0.048;
              #endif`
           )
           .replace(
@@ -246,48 +246,58 @@ varying vec3 vCardWPos;
              vec4 _wpC = vec4(transformed, 1.0);
              #ifdef USE_INSTANCING
              _wpC = instanceMatrix * _wpC;
+             vWorldNorm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
+             #else
+             vWorldNorm = normalize(mat3(modelMatrix) * objectNormal);
              #endif
              vCardWPos = (modelMatrix * _wpC).xyz;`
           );
 
       sh.fragmentShader =
         `varying vec3 vCardWPos;
+varying vec3 vWorldNorm;
 ` +
         sh.fragmentShader.replace(
           '#include <dithering_fragment>',
-          `// 柔和樱花次表面透光与暖粉环境补光
+          `// 动漫电影级冷暖分层：顶面暖粉透光，底面暗腔偏淡紫蓝不发脏
            vec3 _vDir = normalize(cameraPosition - vCardWPos);
-           float _upLight = clamp(dot(normalize(vNormal), vec3(0.0, 1.0, 0.0)) * 0.5 + 0.5, 0.0, 1.0);
-           float _rimGlow = pow(1.0 - clamp(abs(dot(normalize(vNormal), _vDir)), 0.0, 1.0), 2.4);
-           gl_FragColor.rgb += vec3(0.18, 0.07, 0.12) * (_upLight * 0.4 + _rimGlow * 0.55);
+           float _up = clamp(vWorldNorm.y * 0.5 + 0.5, 0.0, 1.0);
+           float _rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), _vDir)), 0.0, 1.0), 2.3);
+           vec3 _warmGlow = vec3(0.20, 0.08, 0.12) * (_up * 0.45 + _rim * 0.5);
+           vec3 _coolShade = vec3(0.06, 0.04, 0.14) * (1.0 - _up);
+           gl_FragColor.rgb += _warmGlow + _coolShade;
            #include <dithering_fragment>`
         );
     };
     return m;
   }, [textures.blossomAlphaTex, windUniforms]);
 
-  // 走廊式构图：左右对称夹道樱花树，彻底让出中景的红拱桥 -> 青苔石阶 -> 朱红鸟居视线！
+  // 全部核心树位经过严格水岸距离数学校验（dz >= 3.4m），100% 杜绝泡水树！
   const { trunkMatsA, trunkMatsB, crownEntries } = useMemo(() => {
-    const rng = makeRng(709);
+    const rng = makeRng(711);
     const core: [number, number, number][] = [
-      [-5.8, -2.5, 6.6],
-      [5.8, -2.8, 6.8],
-      [-6.2, 3.0, 5.9],
-      [6.2, 2.8, 6.0],
-      [-4.4, -6.8, 7.1],
-      [4.6, -6.8, 6.9],
-      [-9.2, -0.5, 6.2],
-      [9.0, -1.2, 6.4],
+      [-5.8, -5.6, 6.4],
+      [5.8, -4.4, 6.6],
+      [-6.0, 2.8, 5.9],
+      [6.2, 4.2, 6.0],
+      [-4.6, -10.2, 6.8],
+      [4.8, -9.8, 6.7],
+      [-9.8, -5.8, 6.2],
+      [9.6, -4.2, 6.3],
+      [-9.2, 2.6, 6.0],
+      [9.5, 4.6, 6.1],
     ];
-    const outerCount = quality === 'cinema' ? 52 : 34;
+    const outerCount = quality === 'cinema' ? 50 : 32;
     const all: [number, number, number][] = [...core];
     for (let i = 0; i < outerCount; i++) {
       const a = (i / outerCount) * Math.PI * 2 + (rng() - 0.5) * 0.24;
-      const rad = 12.2 + rng() * 36;
+      const rad = 12.8 + rng() * 32;
       const tx = Math.cos(a) * rad;
       const tz = Math.sin(a) * rad;
-      if (Math.abs(tz - streamZ(tx)) < 3.6 || (Math.abs(tx) < 3.4 && tz < -1 && tz > -34)) continue;
-      all.push([tx, tz, 5.8 + rng() * 2.3]);
+      // 严禁落入河道或中轴视线走廊
+      if (Math.abs(tz - streamZ(tx)) < 3.8 || (Math.abs(tx) < 4.2 && tz < -1 && tz > -36)) continue;
+      // 远景树略矮丰满，消除“光秃秃电线杆”感
+      all.push([tx, tz, 4.8 + rng() * 1.9]);
     }
 
     const matsA: THREE.Matrix4[] = [];
@@ -308,15 +318,14 @@ varying vec3 vCardWPos;
       if (idx % 2 === 0) matsA.push(dm.matrix.clone());
       else matsB.push(dm.matrix.clone());
 
-      // 围绕分枝末端分层铺设蓬松樱花云团（底部略收、顶部饱满）
-      const clusters = isCore ? (quality === 'cinema' ? 30 : 22) : 13;
+      const clusters = isCore ? (quality === 'cinema' ? 24 : 18) : 12;
       for (let k = 0; k < clusters; k++) {
         const ang = rng() * Math.PI * 2;
-        const r = Math.pow(rng(), 0.55) * 2.5 * sc;
-        const cy = ty + ht * 0.65 + (rng() - 0.3) * 1.75 * sc;
-        const sz = (1.28 + rng() * 0.65) * sc;
+        const r = Math.pow(rng(), 0.55) * 2.45 * sc;
+        const cy = ty + ht * 0.62 + (rng() - 0.34) * 1.85 * sc;
+        const sz = (1.25 + rng() * 0.6) * sc;
         dm.position.set(tx + Math.cos(ang) * r, cy, tz + Math.sin(ang) * r);
-        dm.rotation.set((rng() - 0.5) * 0.35, rng() * 6.28, (rng() - 0.5) * 0.35);
+        dm.rotation.set((rng() - 0.5) * 0.5, rng() * 6.28, (rng() - 0.5) * 0.5);
         dm.scale.setScalar(sz);
         dm.updateMatrix();
         cEntries.push({ mat: dm.matrix.clone(), color: pal[(idx + k) % pal.length] });
@@ -351,23 +360,25 @@ varying vec3 vCardWPos;
     }
   }, [trunkMatsA, trunkMatsB, crownEntries]);
 
+  // 220 片漫天飘落花瓣（含 30 片掠过镜头前景的大花瓣，强化空气流动与纵深）
   const driftData = useMemo(() => {
-    const rng = makeRng(808);
-    return Array.from({ length: 150 }, (_, i) => {
-      const onWater = i < 45;
-      const x = onWater ? -22 + rng() * 44 : -16 + rng() * 32;
-      const z = onWater ? streamZ(x) + (rng() - 0.5) * 2.5 : -16 + rng() * 32;
+    const rng = makeRng(809);
+    return Array.from({ length: 220 }, (_, i) => {
+      const onWater = i < 48;
+      const isForeground = i >= 190;
+      const x = onWater ? -22 + rng() * 44 : isForeground ? -4 + rng() * 14 : -16 + rng() * 32;
+      const z = onWater ? streamZ(x) + (rng() - 0.5) * 2.4 : isForeground ? 4 + rng() * 8 : -16 + rng() * 32;
       return {
         onWater,
         x,
-        y: onWater ? -0.04 : 0.4 + rng() * 8,
+        y: onWater ? -0.04 : 0.4 + rng() * 7.5,
         z,
-        vx: onWater ? 0.42 + rng() * 0.3 : 0.28 + rng() * 0.28,
-        vy: onWater ? 0 : -(0.38 + rng() * 0.38),
+        vx: onWater ? 0.42 + rng() * 0.3 : (isForeground ? 0.55 : 0.3) + rng() * 0.32,
+        vy: onWater ? 0 : -(0.34 + rng() * 0.36),
         rx: onWater ? -Math.PI / 2 : rng() * 6.28,
         ry: rng() * 6.28,
         ph: rng() * 6.28,
-        s: 0.62 + rng() * 0.5,
+        s: isForeground ? 1.15 + rng() * 0.65 : 0.64 + rng() * 0.52,
       };
     });
   }, []);
@@ -404,7 +415,7 @@ varying vec3 vCardWPos;
   useEffect(() => {
     if (!burstEvent || !burstRef.current) return;
     const cols = (burstEvent.colors || [0xff9ec0, 0xffb7cf, 0xffd1e0, 0xffeaf1]).map((c) => new THREE.Color(c));
-    const count = Math.min(burstEvent.count || 30, BURST_N);
+    const count = Math.min(burstEvent.count || 32, BURST_N);
     const [ox, oy, oz] = burstEvent.origin;
     for (let i = 0; i < count; i++) {
       const idx = burstPtr.current;
@@ -441,7 +452,7 @@ varying vec3 vCardWPos;
         if (p.onWater) {
           p.x += p.vx * dt;
           if (p.x > 24) p.x = -24;
-          p.z = streamZ(p.x) + Math.sin(t + p.ph) * 0.65;
+          p.z = streamZ(p.x) + Math.sin(t + p.ph) * 0.62;
           p.ry += dt * 0.8;
         } else {
           p.y += p.vy * dt;
@@ -500,9 +511,9 @@ varying vec3 vCardWPos;
   const barkMatProps = {
     map: textures.barkPBR.map,
     normalMap: textures.barkPBR.normalMap,
-    normalScale: new THREE.Vector2(1.3, 1.3),
+    normalScale: new THREE.Vector2(1.25, 1.25),
     roughnessMap: textures.barkPBR.roughnessMap,
-    roughness: 0.84,
+    roughness: 0.82,
   };
 
   return (
@@ -514,7 +525,6 @@ varying vec3 vCardWPos;
         <meshStandardMaterial {...barkMatProps} />
       </instancedMesh>
 
-      {/* 蓬松樱花云团（开启阴影投射，在红桥与草地上形成斑驳树影） */}
       <instancedMesh
         ref={crownRef}
         args={[puffGeo, blossomCardMat, crownEntries.length]}

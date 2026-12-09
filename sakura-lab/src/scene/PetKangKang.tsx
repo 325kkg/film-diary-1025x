@@ -114,6 +114,12 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
         onPetClick();
       }}
     >
+      {/* 柔和接地投影，让康康与草地/木桥扎实贴合 */}
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.42, 16]} />
+        <meshBasicMaterial color="#2a2433" transparent opacity={0.28} depthWrite={false} />
+      </mesh>
+
       <group ref={bodyRef}>
         <HotSwapSlot
           modelUrl="./models/kangkang.glb"
@@ -130,11 +136,11 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                   <group key={i} position={[lx, ly, lz]}>
                     <mesh position={[0, -0.14, 0]} castShadow>
                       <cylinderGeometry args={[0.06, 0.05, 0.24, 10]} />
-                      <meshStandardMaterial color="#6f5346" roughness={0.85} />
+                      <meshStandardMaterial color="#705447" roughness={0.88} />
                     </mesh>
                     <mesh position={[0, -0.27, 0.01]} scale={[0.065, 0.045, 0.075]} castShadow>
                       <sphereGeometry args={[1, 10, 8]} />
-                      <meshStandardMaterial color="#3b2a23" roughness={0.7} />
+                      <meshStandardMaterial color="#3b2a23" roughness={0.78} />
                     </mesh>
                   </group>
                 ))}
@@ -154,7 +160,7 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
               <group position={[0, 0.76, 0.36]} scale={1.06}>
                 <mesh scale={[0.29, 0.27, 0.26]} castShadow>
                   <sphereGeometry args={[1, 18, 14]} />
-                  <meshStandardMaterial color="#6f5346" roughness={0.8} />
+                  <meshStandardMaterial color="#705447" roughness={0.86} />
                 </mesh>
                 {[
                   [0, 0.25, 0.05, 0.17],
@@ -175,14 +181,14 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                     castShadow
                   >
                     <sphereGeometry args={[1, 10, 8]} />
-                    <meshStandardMaterial color="#6f5346" roughness={0.85} />
+                    <meshStandardMaterial color="#705447" roughness={0.88} />
                   </mesh>
                 ))}
                 {[-1, 1].map((sx) => (
                   <group key={sx} position={[sx * 0.12, 0.03, 0.24]} rotation={[0, sx * 0.24, 0]}>
                     <mesh scale={[0.055, 0.064, 0.036]}>
                       <sphereGeometry args={[1, 12, 10]} />
-                      <meshStandardMaterial color="#1f1410" roughness={0.14} />
+                      <meshStandardMaterial color="#1f1410" roughness={0.18} />
                     </mesh>
                     <mesh position={[-0.016, 0.022, 0.034]}>
                       <sphereGeometry args={[0.016, 8, 6]} />
@@ -192,16 +198,17 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                 ))}
                 <mesh position={[0, -0.035, 0.27]} scale={[0.042, 0.028, 0.024]}>
                   <sphereGeometry args={[1, 8, 6]} />
-                  <meshStandardMaterial color="#f2a2a8" roughness={0.55} />
+                  <meshStandardMaterial color="#f2a2a8" roughness={0.62} />
                 </mesh>
+                {/* 莫兰迪雾霾蓝绒面派对帽，色彩与古风樱花庭院更协调 */}
                 <group position={[0, 0.36, -0.01]} rotation={[0, 0, -0.08]}>
                   <mesh position={[0, 0.15, 0]} castShadow>
                     <coneGeometry args={[0.14, 0.32, 12]} />
-                    <meshStandardMaterial color="#5892e8" roughness={0.62} />
+                    <meshStandardMaterial color="#6789bd" roughness={0.78} />
                   </mesh>
                   <mesh position={[0, 0.32, 0]}>
                     <sphereGeometry args={[0.055, 10, 8]} />
-                    <meshStandardMaterial color="#ffd559" roughness={0.45} />
+                    <meshStandardMaterial color="#f2ca68" roughness={0.62} />
                   </mesh>
                 </group>
               </group>

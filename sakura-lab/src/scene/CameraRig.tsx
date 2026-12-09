@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import type { CameraPresetKey, CameraPreset } from '../types';
 
 export const CAMERA_PRESETS: Record<CameraPresetKey, CameraPreset> = {
-  overview: { pos: [7.8, 5.1, 12.8], target: [0, 1.65, -2.8] },
-  bridge: { pos: [4.6, 2.5, 4.8], target: [0, 0.85, -1.2] },
-  torii: { pos: [3.6, 3.2, -1.8], target: [0, 2.2, -9.2] },
-  pet: { pos: [2.8, 1.8, 6.0], target: [0.2, 0.72, 3.0] },
+  overview: { pos: [5.8, 2.75, 11.2], target: [0, 2.05, -4.8] },
+  bridge: { pos: [4.4, 2.2, 4.9], target: [0, 0.95, -1.5] },
+  torii: { pos: [3.4, 2.5, -1.6], target: [0, 2.3, -9.2] },
+  pet: { pos: [2.6, 1.55, 5.8], target: [0.2, 0.72, 3.0] },
 };
 
 interface CameraRigProps {
@@ -23,7 +23,7 @@ export function CameraRig({ preset, presetNonce, panMode, petPosRef }: CameraRig
   useEffect(() => {
     const ctrl = controlsRef.current;
     if (!ctrl) return;
-    ctrl.setBoundary(new THREE.Box3(new THREE.Vector3(-42, 0.2, -42), new THREE.Vector3(42, 24, 42)));
+    ctrl.setBoundary(new THREE.Box3(new THREE.Vector3(-42, 0.25, -42), new THREE.Vector3(42, 24, 42)));
     const p = CAMERA_PRESETS.overview;
     ctrl.setLookAt(p.pos[0], p.pos[1], p.pos[2], p.target[0], p.target[1], p.target[2], false);
   }, []);
@@ -33,7 +33,7 @@ export function CameraRig({ preset, presetNonce, panMode, petPosRef }: CameraRig
     if (!ctrl || presetNonce === 0) return;
     if (preset === 'pet') {
       const pp = petPosRef.current;
-      ctrl.setLookAt(pp.x + 2.6, pp.y + 1.8, pp.z + 3.8, pp.x, pp.y + 0.72, pp.z, true);
+      ctrl.setLookAt(pp.x + 2.5, pp.y + 1.55, pp.z + 3.6, pp.x, pp.y + 0.72, pp.z, true);
       return;
     }
     const p = CAMERA_PRESETS[preset];
@@ -66,7 +66,7 @@ export function CameraRig({ preset, presetNonce, panMode, petPosRef }: CameraRig
       minDistance={2.8}
       maxDistance={52}
       minPolarAngle={0.22}
-      maxPolarAngle={Math.PI / 2 - 0.05}
+      maxPolarAngle={Math.PI / 2 - 0.04}
       dollySpeed={0.9}
       truckSpeed={1.6}
       azimuthRotateSpeed={0.75}
