@@ -1,5 +1,5 @@
 import { type MutableRefObject, useEffect, useMemo, useRef } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { QualityTier } from '../types';
 import type { SceneTextureBundle } from './textures';
@@ -11,13 +11,12 @@ interface GrassFieldProps {
   petPosRef: MutableRefObject<THREE.Vector3>;
 }
 
-/** 构造 4 叶高密柔韧弯曲草簇（根部与地表绿 100% 同色融合，告别稀疏小尖刺） */
+/** 构造 4 叶高密柔韧弯曲草簇（根部与地表绿 100% 同色融合） */
 function buildVelvetGrassClumpGeo() {
   const P: number[] = [];
   const N: number[] = [];
   const C: number[] = [];
 
-  // 根部精准对齐 SakuraTerrain 的草地色 (#7cb359)，中上段柔和过渡为春日暖嫩绿
   const cRoot = new THREE.Color('#74a852');
   const cMid = new THREE.Color('#8ec262');
   const cTip = new THREE.Color('#c2e37d');
@@ -95,71 +94,98 @@ function buildNotchedPetalGeo() {
   return g;
 }
 
-function buildLeafyShrubGeo() {
-  const parts: THREE.BufferGeometry[] = [];
-  const cards: [number, number, number, number, number, number, number][] = [
-    [0, 0.34, 0, -0.22, 0.0, 0.15, 0.96],
-    [0.24, 0.26, 0.18, 0.42, 0.5, -0.2, 0.82],
-    [-0.26, 0.26, 0.16, 0.46, 2.0, 0.2, 0.8],
-    [-0.18, 0.26, -0.24, 0.44, 3.6, -0.2, 0.82],
-    [0.22, 0.27, -0.2, 0.4, 5.1, 0.2, 0.8],
-    [0, 0.46, 0.05, -0.5, 1.2, 0.1, 0.72],
-  ];
-  for (const [ox, oy, oz, rx, ry, rz, s] of cards) {
-    const p = new THREE.PlaneGeometry(s, s, 2, 2);
-    const pos = p.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      pos.setZ(i, (0.2 - (x * x + y * y)) * 0.22);
-    }
-    p.rotateX(rx);
-    p.rotateY(ry);
-    p.rotateZ(rz);
-    p.translate(ox, oy, oz);
-    parts.push(p.toNonIndexed());
+/**
+ * 100% 真 3D 精雕庭院灌木（每丛含 72 片带 V 形折痕的独立 3D 绿叶，片片分明！）
+ * 彻底告别扁平交叉纸片，内层深森绿 -> 外层嫩芽绿自然立体过渡
+ */
+function build3DLeafyShrubGeo() {
+  const rng = makeRng(6611);
+  const P: number[] = [];
+  const N: number[] = [];
+  const C: number[] = [];
+
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const fN = new THREE.Vector3();
+
+  const cDeep = new THREE.Color('#2c5729');
+  const cMid = new THREE.Color('#4d853c');
+  const cLight = new THREE.Color('#8bc458');
+  const cSunTip = new THREE.Color('#b8df74');
+  const tmpBase = new THREE.Color();
+  const tmpMid = new THREE.Color();
+  const tmpTip = new THREE.Color();
+
+  const pushTri = (
+    p0: THREE.Vector3,
+    p1: THREE.Vector3,
+    p2: THREE.Vector3,
+    c0: THREE.Color,
+    c1: THREE.Color,
+    c2: THREE.Color,
+    outDir: THREE.Vector3
+  ) => {
+    e1.subVectors(p1, p0);
+    e2.subVectors(p2, p0);
+    fN.crossVectors(e1, e2).normalize();
+    fN.lerp(outDir, 0.38).normalize();
+    P.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+    N.push(fN.x, fN.y, fN.z, fN.x, fN.y, fN.z, fN.x, fN.y, fN.z);
+    C.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b);
+  };
+
+  const totalLeaves = 72;
+  for (let i = 0; i < totalLeaves; i++) {
+    const isOuter = i >= 26;
+    // 半球斐波那契均匀排布 + 自然微扰
+    const u = (i + 0.5) / totalLeaves;
+    const phi = Math.acos(1 - u * 0.92);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i + (rng() - 0.5) * 0.35;
+
+    const rShell = isOuter ? 0.22 + rng() * 0.22 : 0.08 + rng() * 0.14;
+    const bx = Math.sin(phi) * Math.cos(theta) * rShell * 1.15;
+    const by = Math.cos(phi) * rShell * 0.82 + 0.06;
+    const bz = Math.sin(phi) * Math.sin(theta) * rShell * 1.15;
+
+    const base = new THREE.Vector3(bx, by, bz);
+    const outDir = new THREE.Vector3(bx, by + 0.14, bz).normalize();
+    const side = new THREE.Vector3(-outDir.z, 0, outDir.x);
+    if (side.lengthSq() < 0.001) side.set(1, 0, 0);
+    side.normalize();
+    const up = new THREE.Vector3().crossVectors(side, outDir).normalize();
+
+    const len = (isOuter ? 0.19 : 0.22) + rng() * 0.08;
+    const w = len * (0.34 + rng() * 0.08);
+    const fold = len * 0.1;
+
+    const p0 = base.clone();
+    const pMidC = base.clone().addScaledVector(outDir, len * 0.5).addScaledVector(up, -fold * 0.35);
+    const pMidL = base.clone().addScaledVector(outDir, len * 0.46).addScaledVector(side, w).addScaledVector(up, fold);
+    const pMidR = base.clone().addScaledVector(outDir, len * 0.46).addScaledVector(side, -w).addScaledVector(up, fold);
+    const pTip = base.clone().addScaledVector(outDir, len).addScaledVector(up, -fold * 0.85);
+
+    const hT = THREE.MathUtils.clamp(by / 0.42, 0, 1);
+    tmpBase.copy(cDeep).lerp(cMid, isOuter ? 0.35 + hT * 0.4 : 0.15);
+    tmpMid.copy(cMid).lerp(cLight, isOuter ? 0.45 + hT * 0.45 : 0.2);
+    tmpTip.copy(cLight).lerp(cSunTip, isOuter ? 0.35 + hT * 0.65 : 0.15);
+
+    pushTri(p0, pMidL, pMidC, tmpBase, tmpMid, tmpMid, outDir);
+    pushTri(p0, pMidC, pMidR, tmpBase, tmpMid, tmpMid, outDir);
+    pushTri(pMidL, pTip, pMidC, tmpMid, tmpTip, tmpMid, outDir);
+    pushTri(pMidC, pTip, pMidR, tmpMid, tmpTip, tmpMid, outDir);
   }
-  const total = parts.reduce((acc, g) => acc + g.attributes.position.count, 0);
-  const P = new Float32Array(total * 3);
-  const N = new Float32Array(total * 3);
-  const U = new Float32Array(total * 2);
-  let off = 0;
-  for (const g of parts) {
-    const cnt = g.attributes.position.count;
-    const pa = g.attributes.position.array as Float32Array;
-    const ua = g.attributes.uv.array as Float32Array;
-    P.set(pa, off * 3);
-    U.set(ua, off * 2);
-    for (let i = 0; i < cnt; i++) {
-      const vx = pa[i * 3];
-      const vy = pa[i * 3 + 1] + 0.18;
-      const vz = pa[i * 3 + 2];
-      const l = Math.hypot(vx, vy, vz) || 1;
-      N[(off + i) * 3] = vx / l;
-      N[(off + i) * 3 + 1] = vy / l;
-      N[(off + i) * 3 + 2] = vz / l;
-    }
-    off += cnt;
-  }
-  const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  merged.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  merged.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-  return merged;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  return geo;
 }
 
 export function GrassField({ quality, textures, petPosRef }: GrassFieldProps) {
-  const shrubTex = useLoader(THREE.TextureLoader, './textures/shrub_cluster.png');
-  useEffect(() => {
-    shrubTex.colorSpace = THREE.SRGBColorSpace;
-    shrubTex.anisotropy = 4;
-    shrubTex.needsUpdate = true;
-  }, [shrubTex]);
-
   const clumpGeo = useMemo(() => buildVelvetGrassClumpGeo(), []);
   const petalGeo = useMemo(() => buildNotchedPetalGeo(), []);
-  const shrubGeo = useMemo(() => buildLeafyShrubGeo(), []);
-  // 电影档 18,500 簇 × 4 叶 = 74,000 片丝绒草海；流畅档 7,500 簇 = 30,000 片
+  const shrubGeo = useMemo(() => build3DLeafyShrubGeo(), []);
   const maxCount = quality === 'cinema' ? 18500 : 7500;
 
   const windUniforms = useMemo(
@@ -170,7 +196,6 @@ export function GrassField({ quality, textures, petPosRef }: GrassFieldProps) {
     []
   );
 
-  // 吉卜力/原神式风浪草海着色器：整片草海同步涌动暖金绿风浪波纹 + 根部与地表无缝融色
   const grassMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -178,7 +203,7 @@ export function GrassField({ quality, textures, petPosRef }: GrassFieldProps) {
       metalness: 0,
       side: THREE.DoubleSide,
     });
-    m.customProgramCacheKey = () => 'sakura-ghibli-wave-grass-v7';
+    m.customProgramCacheKey = () => 'sakura-ghibli-wave-grass-v8';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.uniforms.uPetPos = windUniforms.uPetPos;
@@ -197,13 +222,11 @@ varying float vWindWave;
            #ifdef USE_INSTANCING
            vec3 _wOrigin = instanceMatrix[3].xyz;
            float _bend = _hMask * _hMask;
-           // 大尺度吉卜力滚动草浪风场
            float _macroWave = sin(uTime * 1.45 - _wOrigin.x * 0.28 - _wOrigin.z * 0.24) * 0.5 + 0.5;
            float _gust = (_macroWave * 0.14 - 0.04) + sin(uTime * 2.8 + _wOrigin.x * 0.75 + _wOrigin.z * 0.65) * 0.03;
            vWindWave = _macroWave;
            transformed.x += _gust * _bend;
            transformed.z += (_macroWave * 0.07 - 0.02) * _bend;
-           // 康康走过草海时顺势压平并拨开草叶
            vec2 _toPet = _wOrigin.xz - uPetPos.xz;
            float _pDist = length(_toPet);
            if (_pDist < 1.28 && _pDist > 0.001) {
@@ -225,13 +248,11 @@ varying float vWindWave;
           .replace(
             '#include <normal_fragment_begin>',
             `#include <normal_fragment_begin>
-             // 统一柔顺朝上法线，彻底消除背面发黑锯齿
              normal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), 0.88));`
           )
           .replace(
             '#include <dithering_fragment>',
-            `// 风浪掠过草海时的暖金绿高光波纹，把视线聚合成连绵丝绒草毯
-             float _waveSheen = smoothstep(0.45, 0.95, vWindWave) * vBladeTip;
+            `float _waveSheen = smoothstep(0.45, 0.95, vWindWave) * vBladeTip;
              gl_FragColor.rgb += vec3(0.07, 0.095, 0.02) * _waveSheen;
              #include <dithering_fragment>`
           );
@@ -259,9 +280,8 @@ varying float vWindWave;
 
     const flowerPalette = ['#ffffff', '#fff6fa', '#fffbe6', '#f2e8ff'].map((c) => new THREE.Color(c));
     const petalPalette = ['#ffabc7', '#ffc2d6', '#ffd9e6', '#fff0f5'].map((c) => new THREE.Color(c));
-    const shrubPalette = ['#ffffff', '#f2fae8', '#e8f4dd', '#f8fdee'].map((c) => new THREE.Color(c));
+    const shrubPalette = ['#ffffff', '#f4fce9', '#eaf5df', '#f9fdef'].map((c) => new THREE.Color(c));
 
-    // 高密聚焦分布：75% 的草海集中在相机核心 0..11.5m 溪谷区域，彻底铺满形成绵密丝绒草毯！
     let attempts = 0;
     while (mats.length < 18500 && attempts < 62000) {
       attempts++;
@@ -278,7 +298,6 @@ varying float vWindWave;
 
       const gy = getGroundH(gx, gz);
       const distFade = r > 13.5 ? Math.max(0.32, 1 - (r - 13.5) / 6.0) : 1;
-      // 柔和自然斑块起伏（短绒草 + 丰盈中草自然混生）
       const meadowPatch = 0.5 + 0.5 * Math.sin(gx * 0.28 + gz * 0.24) * Math.cos(gx * 0.17 - gz * 0.31);
       const scaleH = (0.58 + meadowPatch * 0.36 + rng() * 0.32) * distFade;
       const scaleW = 0.85 + rng() * 0.42;
@@ -289,7 +308,6 @@ varying float vWindWave;
       dm.updateMatrix();
       mats.push(dm.matrix.clone());
 
-      // 色彩跟随地表斑块自然变化，消除单根孤立感
       tmpCol.copy(cPatchC).lerp(cPatchB, meadowPatch).lerp(cPatchA, rng() * 0.35);
       cols.push(tmpCol.clone());
 
@@ -305,7 +323,6 @@ varying float vWindWave;
       }
     }
 
-    // 手绘笔触庭院灌木（严格远离水面）
     const keyShrubs: [number, number, number][] = [
       [-3.1, 2.5, 0.95],
       [-3.6, -4.4, 1.05],
@@ -321,19 +338,19 @@ varying float vWindWave;
       if (Math.abs(sz - streamZ(sx)) < 3.25) return;
       dm.position.set(sx, getGroundH(sx, sz) - 0.04, sz);
       dm.rotation.set(0, rng() * 6.28, 0);
-      dm.scale.set(sc * 1.25, sc * 1.05, sc * 1.25);
+      dm.scale.set(sc * 1.18, sc * 1.05, sc * 1.18);
       dm.updateMatrix();
       shr.push({ mat: dm.matrix.clone(), color: shrubPalette[idx % shrubPalette.length] });
     });
 
-    for (let i = 0; i < 72; i++) {
-      const ang = (i / 72) * Math.PI * 2 + (rng() - 0.5) * 0.25;
+    for (let i = 0; i < 68; i++) {
+      const ang = (i / 68) * Math.PI * 2 + (rng() - 0.5) * 0.25;
       const rad = 10.5 + rng() * 19;
       const sx = Math.cos(ang) * rad;
       const sz = Math.sin(ang) * rad;
       if (Math.abs(sz - streamZ(sx)) < 3.35) continue;
       if (Math.abs(sx) < 2.4 && sz < -2 && sz > -30) continue;
-      const sc = 1.0 + rng() * 1.15;
+      const sc = 0.95 + rng() * 1.1;
       dm.position.set(sx, getGroundH(sx, sz) - 0.06, sz);
       dm.rotation.set(0, rng() * 6.28, 0);
       dm.scale.set(sc * (1.05 + rng() * 0.25), sc * (0.9 + rng() * 0.3), sc * (1.05 + rng() * 0.25));
@@ -433,14 +450,9 @@ varying float vWindWave;
     <group>
       <instancedMesh ref={grassRef} args={[clumpGeo, grassMat, matrices.length]} receiveShadow frustumCulled={false} />
 
+      {/* 100% 真 3D 精雕 72 叶庭院灌木（片片分明，彻底消除交叉贴片感） */}
       <instancedMesh ref={shrubRef} args={[shrubGeo, undefined, shrubEntries.length]} castShadow receiveShadow>
-        <meshStandardMaterial
-          map={shrubTex}
-          alphaTest={0.38}
-          roughness={0.86}
-          metalness={0}
-          side={THREE.DoubleSide}
-        />
+        <meshStandardMaterial vertexColors roughness={0.78} metalness={0} side={THREE.DoubleSide} />
       </instancedMesh>
 
       <instancedMesh ref={flowerRef} args={[undefined, undefined, flowerEntries.length]} frustumCulled={false}>
