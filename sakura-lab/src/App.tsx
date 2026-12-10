@@ -49,7 +49,7 @@ export default function App() {
   const [panMode, setPanMode] = useState(false);
   const [preset, setPreset] = useState<CameraPresetKey>('overview');
   const [presetNonce, setPresetNonce] = useState(0);
-  const [bubble, setBubble] = useState('欢迎来到康康潮玩级精修版 v10 🌸');
+  const [bubble, setBubble] = useState('欢迎来到康康丝滑柔绒精修版 v11 🌸');
   const [walkTarget, setWalkTarget] = useState<THREE.Vector3 | null>(null);
   const [burstEvent, setBurstEvent] = useState<PetalBurstEvent | null>(null);
   const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
@@ -191,7 +191,7 @@ export default function App() {
 
       <div className="hud-top">
         <div className="hud-title">
-          <h1>🌸 樱花溪谷 · 电影级精修 v10</h1>
+          <h1>🌸 樱花溪谷 · 电影级精修 v11</h1>
           <p>
             {customGlbUrl
               ? '自定义 GLB 预览模式'

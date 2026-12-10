@@ -13,39 +13,74 @@ interface PetKangKangProps {
 }
 
 /**
- * 1. 浑然一体雕塑级圆滚滚羊毛身体（高细分有机云团置换，彻底告别“葡萄拼球感”与硬沟缝）
+ * 辅助函数：将任意索引球体网格的重合缝线顶点法线做平滑平均，彻底消除任何硬棱或接缝
+ */
+function smoothSeamNormals(g: THREE.BufferGeometry) {
+  g.computeVertexNormals();
+  const pos = g.attributes.position;
+  const nrm = g.attributes.normal;
+  const buckets = new Map<string, number[]>();
+
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+    const list = buckets.get(key);
+    if (list) list.push(i);
+    else buckets.set(key, [i]);
+  }
+
+  buckets.forEach((idxs) => {
+    if (idxs.length <= 1) return;
+    let nx = 0,
+      ny = 0,
+      nz = 0;
+    for (const i of idxs) {
+      nx += nrm.getX(i);
+      ny += nrm.getY(i);
+      nz += nrm.getZ(i);
+    }
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    for (const i of idxs) {
+      nrm.setXYZ(i, nx, ny, nz);
+    }
+  });
+  nrm.needsUpdate = true;
+}
+
+/**
+ * 1. 丝滑蓬松雕塑级圆滚滚羊毛身体（索引 SphereGeometry + 缝线法线焊接，100% 柔润无三角硬棱！）
  */
 function buildSculptedWoolBodyGeo() {
-  const g = new THREE.IcosahedronGeometry(1, 4);
+  const g = new THREE.SphereGeometry(1, 48, 36);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
 
-    // 紧实可爱的 Q 版圆滚滚比例（微宽肩胸 + 饱满圆润臀部）
     const sx = x * 0.42;
     const sy = y * 0.35;
     const sz = z * 0.46;
 
-    // 多频柔和卷毛云团起伏（绝无生硬球体接缝）
+    // 柔和圆润的云团卷毛起伏（纯 3D 连续函数，无硬折面）
     const puff =
-      0.032 * Math.sin(x * 7.2 + y * 5.8) * Math.cos(z * 6.5) +
-      0.022 * Math.cos(x * 11.4 - z * 9.8 + y * 4.2) +
-      0.012 * Math.sin(y * 15.0 + x * 13.0);
+      0.026 * Math.sin(x * 6.5 + y * 5.2) * Math.cos(z * 6.0) +
+      0.016 * Math.cos(x * 10.2 - z * 8.8 + y * 3.8);
 
     const len = Math.hypot(x, y, z) || 1;
     pos.setXYZ(i, sx + (x / len) * puff, sy + (y / len) * puff, sz + (z / len) * puff);
   }
-  g.computeVertexNormals();
+  smoothSeamNormals(g);
   return g;
 }
 
 /**
- * 2. 蓬松毛绒球几何体（用于围领卷毛、刘海、尾巴、腿部毛袖与帽顶毛线球）
+ * 2. 丝滑圆润毛绒球几何体（用于围领卷毛、刘海、尾巴、腿部毛袖、帽檐白边与帽顶毛线球）
  */
-function buildFluffyPuffGeo(detail = 3, amp = 0.095) {
-  const g = new THREE.IcosahedronGeometry(1, detail);
+function buildFluffyPuffGeo(wSegs = 24, hSegs = 18, amp = 0.068) {
+  const g = new THREE.SphereGeometry(1, wSegs, hSegs);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -53,41 +88,78 @@ function buildFluffyPuffGeo(detail = 3, amp = 0.095) {
     const z = pos.getZ(i);
     const n =
       1.0 +
-      amp * Math.sin(x * 6.4 + y * 5.2) * Math.cos(z * 6.1) +
-      amp * 0.55 * Math.cos(x * 11.2 - z * 10.4);
+      amp * Math.sin(x * 5.8 + y * 4.8) * Math.cos(z * 5.6) +
+      amp * 0.45 * Math.cos(x * 9.5 - z * 9.0);
     pos.setXYZ(i, x * n, y * n, z * n);
   }
-  g.computeVertexNormals();
+  smoothSeamNormals(g);
   return g;
 }
 
 /**
- * 3. 雕塑级 Q 版小羊头部（圆润鼓脸颊 + 微凸可爱吻部 + 轻微眼窝包裹，告别“光滑巧克力蛋”与“暴眼”）
+ * 3. 密闭光滑派对帽几何体（手写无缝圆锥网格，彻底杜绝 ConeGeometry 多段撕裂透空 Bug！）
+ */
+function buildWatertightHatGeo() {
+  const radSegs = 40;
+  const ringSegs = 6;
+  const rTop = 0.012;
+  const rBot = 0.138;
+  const height = 0.33;
+
+  const P: number[] = [];
+  const U: number[] = [];
+  const I: number[] = [];
+
+  for (let r = 0; r <= ringSegs; r++) {
+    const v = r / ringSegs; // 0 = 帽顶, 1 = 帽檐
+    const rad = rTop + (rBot - rTop) * v;
+    const py = height * (1 - v);
+    for (let s = 0; s <= radSegs; s++) {
+      const u = s / radSegs;
+      const ang = u * Math.PI * 2;
+      P.push(Math.cos(ang) * rad, py, Math.sin(ang) * rad);
+      U.push(u, v);
+    }
+  }
+
+  const stride = radSegs + 1;
+  for (let r = 0; r < ringSegs; r++) {
+    for (let s = 0; s < radSegs; s++) {
+      const a = r * stride + s;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      I.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  geo.setIndex(I);
+  smoothSeamNormals(geo);
+  return geo;
+}
+
+/**
+ * 4. 雕塑级 Q 版小羊头部（圆润鼓脸颊 + 微凸可爱吻部 + 轻微眼窝包裹）
  */
 function buildSculptedHeadGeo() {
-  const g = new THREE.SphereGeometry(1, 32, 24);
+  const g = new THREE.SphereGeometry(1, 36, 28);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
+    let x = pos.getX(i) * 0.285;
+    let y = pos.getY(i) * 0.265;
+    let z = pos.getZ(i) * 0.265;
 
-    // 基础 Q 版圆润头型
-    x *= 0.285;
-    y *= 0.265;
-    z *= 0.265;
-
-    // 微微鼓起的可爱肉肉脸颊（下侧向外微丰）
     const cheek = Math.exp(-Math.pow((y + 0.05) / 0.11, 2) - Math.pow((z - 0.07) / 0.14, 2));
     x += Math.sign(x) * cheek * 0.024;
 
-    // 柔和微凸小吻部（鼻子与微笑嘴的自然底座）
     if (z > 0.08) {
       const snout = Math.exp(-Math.pow(x / 0.12, 2) - Math.pow((y + 0.045) / 0.09, 2));
       z += snout * 0.036;
     }
 
-    // 双眼位置轻微内凹眼窝，让眼球温润嵌合不外凸
     if (z > 0.12) {
       const eyeL = Math.exp(-Math.pow((x + 0.105) / 0.062, 2) - Math.pow((y - 0.028) / 0.062, 2));
       const eyeR = Math.exp(-Math.pow((x - 0.105) / 0.062, 2) - Math.pow((y - 0.028) / 0.062, 2));
@@ -96,63 +168,59 @@ function buildSculptedHeadGeo() {
 
     pos.setXYZ(i, x, y, z);
   }
-  g.computeVertexNormals();
+  smoothSeamNormals(g);
   return g;
 }
 
 /**
- * 4. 自然微垂曲面小羊耳（带温柔弧度与内侧微凹耳廓，告别“棕色香肠”）
+ * 5. 饱满圆润自然微垂小羊耳
  */
 function buildSculptedEarGeo() {
-  const g = new THREE.SphereGeometry(1, 20, 14);
+  const g = new THREE.SphereGeometry(1, 24, 16);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i); // +1 = 耳尖, -1 = 耳根
+    const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const u = (x + 1) * 0.5; // 0..1
+    const u = (x + 1) * 0.5;
 
-    const taper = 0.55 + 0.45 * Math.sin(Math.pow(u, 0.72) * Math.PI);
+    const taper = 0.58 + 0.42 * Math.sin(Math.pow(u, 0.72) * Math.PI);
     const ex = u * 0.24;
-    // 自然垂坠弧线
-    const droop = -u * u * 0.065;
-    const ey = y * 0.062 * taper + droop;
-    // 前侧微凹（z > 0），形成精致耳廓
-    let ez = z * 0.036 * taper;
-    if (z > 0 && u > 0.18 && u < 0.88) {
-      ez *= 0.42;
+    const droop = -u * u * 0.06;
+    const ey = y * 0.066 * taper + droop;
+    let ez = z * 0.044 * taper;
+    if (z > 0 && u > 0.2 && u < 0.85) {
+      ez *= 0.48;
     }
     pos.setXYZ(i, ex, ey, ez);
   }
-  g.computeVertexNormals();
+  smoothSeamNormals(g);
   return g;
 }
 
 /**
- * 5. 精致偶蹄小羊蹄（带前方自然小分叉缺口）
+ * 6. 精致偶蹄小羊蹄（带前方小分叉缺口）
  */
 function buildClovenHoofGeo() {
-  const g = new THREE.SphereGeometry(1, 18, 12);
+  const g = new THREE.SphereGeometry(1, 20, 14);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i) * 0.062;
     let y = pos.getY(i) * 0.046;
     let z = pos.getZ(i) * 0.072;
-    // 底部踏平稳重落地
     if (y < -0.022) y = -0.022;
-    // 前端偶蹄分叉小凹槽
     if (z > 0.025) {
       const cleft = Math.exp(-Math.pow(x / 0.015, 2));
       z -= cleft * 0.018;
     }
     pos.setXYZ(i, x, y, z);
   }
-  g.computeVertexNormals();
+  smoothSeamNormals(g);
   return g;
 }
 
 /**
- * 6. 温柔 ω 微笑小嘴曲线几何体
+ * 7. 温柔 ω 微笑小嘴曲线
  */
 function buildSmileGeo() {
   const curve = new THREE.CatmullRomCurve3([
@@ -166,7 +234,7 @@ function buildSmileGeo() {
 }
 
 /**
- * 7. 灵动动漫手绘眼球贴图（深焦糖虹膜 + 琥珀下月牙反光 + 烘焙双高光，彻底杜绝“悬浮白石子”）
+ * 8. 灵动动漫手绘眼球贴图（深焦糖虹膜 + 琥珀月牙反光 + 烘焙双高光）
  */
 function buildKangkangEyeTex(): THREE.CanvasTexture {
   const size = 256;
@@ -174,7 +242,6 @@ function buildKangkangEyeTex(): THREE.CanvasTexture {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  // 柔和深焦糖褐虹膜底色
   const bg = ctx.createRadialGradient(128, 128, 16, 128, 128, 128);
   bg.addColorStop(0, '#160d0a');
   bg.addColorStop(0.55, '#2b1912');
@@ -183,7 +250,6 @@ function buildKangkangEyeTex(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
 
-  // 下半圈温暖琥珀焦糖月牙反光（动漫潮玩级有神灵魂！）
   const glow = ctx.createRadialGradient(128, 178, 8, 128, 178, 72);
   glow.addColorStop(0, 'rgba(214, 144, 92, 0.88)');
   glow.addColorStop(0.55, 'rgba(168, 96, 56, 0.45)');
@@ -193,13 +259,11 @@ function buildKangkangEyeTex(): THREE.CanvasTexture {
   ctx.arc(128, 174, 72, 0, Math.PI * 2);
   ctx.fill();
 
-  // 中央深邃瞳孔
   ctx.fillStyle = '#120a08';
   ctx.beginPath();
   ctx.arc(128, 126, 46, 0, Math.PI * 2);
   ctx.fill();
 
-  // 主高光（左上方饱满柔白椭圆）+ 右下小星光点（烘焙于角膜内，侧面绝不穿帮！）
   ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
   ctx.beginPath();
   ctx.ellipse(92, 86, 26, 22, -0.35, 0, Math.PI * 2);
@@ -217,7 +281,7 @@ function buildKangkangEyeTex(): THREE.CanvasTexture {
 }
 
 /**
- * 8. 512px 莫兰迪天蓝针织毛毡派对帽贴图（细腻毛毡纤维 + 奶油波点 + 精致缝线）
+ * 9. 512px 莫兰迪天蓝针织毛毡波点派对帽贴图
  */
 function buildPartyHatTex(): THREE.CanvasTexture {
   const size = 512;
@@ -226,35 +290,32 @@ function buildPartyHatTex(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createLinearGradient(0, 0, 0, size);
-  grad.addColorStop(0, '#5a7fb8');
-  grad.addColorStop(0.55, '#6c92c9');
-  grad.addColorStop(1, '#5579b0');
+  grad.addColorStop(0, '#5a80ba');
+  grad.addColorStop(0.55, '#6e94cc');
+  grad.addColorStop(1, '#587db5');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // 细腻毛毡编织微纹
-  for (let i = 0; i < 4800; i++) {
+  for (let i = 0; i < 4200; i++) {
     const x = (i * 73.1) % size;
     const y = (i * 137.7) % size;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(32,48,82,0.07)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(32,48,82,0.06)';
     ctx.fillRect(x, y, 3, 1.5);
   }
 
-  // 俏皮柔和奶油黄/白小波点（保持经典蓝色派对帽辨识度，质感大幅升级）
   for (let row = 0; row < 5; row++) {
     const y = 78 + row * 86;
     const cols = 8;
     for (let c = 0; c < cols; c++) {
       const x = ((c + (row % 2) * 0.5) / cols) * size;
-      ctx.fillStyle = (row + c) % 3 === 0 ? 'rgba(255, 236, 178, 0.85)' : 'rgba(255, 252, 245, 0.78)';
+      ctx.fillStyle = (row + c) % 3 === 0 ? 'rgba(255, 238, 182, 0.88)' : 'rgba(255, 252, 245, 0.82)';
       ctx.beginPath();
-      ctx.arc(x, y, 11, 0, Math.PI * 2);
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // 底部一圈精致奶油细滚边线
-  ctx.fillStyle = 'rgba(255, 248, 235, 0.65)';
+  ctx.fillStyle = 'rgba(255, 248, 235, 0.72)';
   ctx.fillRect(0, size - 26, size, 8);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -266,7 +327,7 @@ function buildPartyHatTex(): THREE.CanvasTexture {
 }
 
 /**
- * 9. 零 UV 接缝、零麻点坑洞的 3D 柔绒棉花糖羊毛材质（带逆光绒毛柔边 Fresnel + 奶油樱粉暗部）
+ * 10. 干净奶油棉花糖 3D 柔绒材质（零硬面、零脏灰，带温暖奶油樱粉阴影补光与逆光绒边）
  */
 function createPlushFleeceMaterial(baseColor: string, key: string) {
   const m = new THREE.MeshStandardMaterial({
@@ -274,7 +335,7 @@ function createPlushFleeceMaterial(baseColor: string, key: string) {
     roughness: 0.94,
     metalness: 0.0,
   });
-  m.customProgramCacheKey = () => `kangkang-plush-fleece-v10-${key}`;
+  m.customProgramCacheKey = () => `kangkang-plush-fleece-v11-${key}`;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader =
       `varying vec3 vObjPos;
@@ -296,31 +357,31 @@ varying vec3 vWorldNorm;
 ` +
       sh.fragmentShader.replace(
         '#include <dithering_fragment>',
-        `// 纯 3D 空间柔和卷毛微质感（绝对零 UV 接缝、零极点拉伸、零火山石麻点！）
-         float _curl = sin(vObjPos.x * 26.0 + sin(vObjPos.y * 22.0)) * cos(vObjPos.z * 26.0 + cos(vObjPos.x * 19.0));
-         gl_FragColor.rgb *= (0.97 + 0.045 * _curl);
+        `// 极柔细 3D 绒毛织感（柔和不脏、无任何坑洞）
+         float _curl = sin(vObjPos.x * 24.0 + sin(vObjPos.y * 20.0)) * cos(vObjPos.z * 24.0 + cos(vObjPos.x * 18.0));
+         gl_FragColor.rgb *= (0.985 + 0.025 * _curl);
 
-         // 逆光绒毛柔边（Fresnel Fuzz）+ 干净柔和淡粉紫阴影补光，告别脏灰
+         // 逆光棉花糖柔边（Fresnel Fuzz）+ 干净暖奶油暗部补光，彻底提亮背光面
          vec3 _vDir = normalize(cameraPosition - vWorldPos);
          float _ndv = clamp(dot(normalize(vWorldNorm), _vDir), 0.0, 1.0);
-         float _rimFuzz = pow(1.0 - _ndv, 2.3);
+         float _rimFuzz = pow(1.0 - _ndv, 2.2);
          float _shade = 1.0 - clamp(vWorldNorm.y * 0.5 + 0.5, 0.0, 1.0);
-         gl_FragColor.rgb += vec3(0.22, 0.20, 0.21) * _rimFuzz * 0.72;
-         gl_FragColor.rgb += vec3(0.08, 0.05, 0.10) * _shade * 0.55;
+         gl_FragColor.rgb += vec3(0.24, 0.22, 0.21) * _rimFuzz * 0.68;
+         gl_FragColor.rgb += vec3(0.14, 0.11, 0.13) * _shade * 0.65;
          #include <dithering_fragment>`
       );
   };
   return m;
 }
 
-/** 温润焦糖奶茶棕皮肤短绒材质（带柔和边缘绒感，不发黑不塑料） */
+/** 温润焦糖奶茶棕皮肤短绒材质 */
 function createCaramelSkinMaterial() {
   const m = new THREE.MeshStandardMaterial({
-    color: '#7c5c4b',
+    color: '#7f5e4d',
     roughness: 0.88,
     metalness: 0.0,
   });
-  m.customProgramCacheKey = () => 'kangkang-caramel-skin-v10';
+  m.customProgramCacheKey = () => 'kangkang-caramel-skin-v11';
   m.onBeforeCompile = (sh) => {
     sh.vertexShader =
       `varying vec3 vSkinWPos;
@@ -340,40 +401,37 @@ varying vec3 vSkinWNorm;
         '#include <dithering_fragment>',
         `vec3 _sv = normalize(cameraPosition - vSkinWPos);
          float _srim = pow(1.0 - clamp(dot(normalize(vSkinWNorm), _sv), 0.0, 1.0), 2.5);
-         gl_FragColor.rgb += vec3(0.14, 0.10, 0.09) * _srim;
+         gl_FragColor.rgb += vec3(0.15, 0.11, 0.09) * _srim;
          #include <dithering_fragment>`
       );
   };
   return m;
 }
 
-// 脖颈一圈蓬松围领毛坐标
 const NECK_RUFF: [number, number, number, number][] = [
-  [0, 0.57, 0.34, 0.14],
-  [-0.13, 0.58, 0.31, 0.13],
-  [0.13, 0.58, 0.31, 0.13],
-  [-0.21, 0.65, 0.23, 0.125],
-  [0.21, 0.65, 0.23, 0.125],
-  [-0.14, 0.75, 0.16, 0.13],
-  [0.14, 0.75, 0.16, 0.13],
-  [0, 0.77, 0.14, 0.135],
+  [0, 0.57, 0.34, 0.145],
+  [-0.13, 0.58, 0.31, 0.135],
+  [0.13, 0.58, 0.31, 0.135],
+  [-0.21, 0.65, 0.23, 0.13],
+  [0.21, 0.65, 0.23, 0.13],
+  [-0.14, 0.75, 0.16, 0.132],
+  [0.14, 0.75, 0.16, 0.132],
+  [0, 0.77, 0.14, 0.138],
 ];
 
-// 轻盈蓬松的 7 团额前卷毛刘海（自然贴合脑门弧度，告别三块硬石头）
 const FOREHEAD_CURLS: [number, number, number, number][] = [
-  [0, 0.215, 0.105, 0.105],
-  [-0.088, 0.205, 0.102, 0.092],
-  [0.088, 0.205, 0.102, 0.092],
-  [-0.155, 0.17, 0.075, 0.08],
-  [0.155, 0.17, 0.075, 0.08],
-  [-0.055, 0.24, 0.035, 0.095],
-  [0.055, 0.24, 0.035, 0.095],
+  [0, 0.215, 0.105, 0.108],
+  [-0.088, 0.205, 0.102, 0.095],
+  [0.088, 0.205, 0.102, 0.095],
+  [-0.155, 0.17, 0.075, 0.082],
+  [0.155, 0.17, 0.075, 0.082],
+  [-0.055, 0.24, 0.035, 0.098],
+  [0.055, 0.24, 0.035, 0.098],
 ];
 
-// 帽檐一圈紧贴绒毛白边（12 颗紧密小绒球）
 const HAT_TRIM_PUFFS = Array.from({ length: 12 }, (_, i) => {
   const a = (i / 12) * Math.PI * 2;
-  return [Math.cos(a) * 0.135, 0.01, Math.sin(a) * 0.135] as [number, number, number];
+  return [Math.cos(a) * 0.136, 0.01, Math.sin(a) * 0.136] as [number, number, number];
 });
 
 export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: PetKangKangProps) {
@@ -390,10 +448,10 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
   const targetRef = useRef<THREE.Vector3 | null>(null);
   const blinkState = useRef({ nextAt: 2.8, progress: 0 });
 
-  // 全部高精雕塑几何与专属材质
   const assets = useMemo(() => {
     const bodyGeo = buildSculptedWoolBodyGeo();
-    const puffGeo = buildFluffyPuffGeo(3, 0.09);
+    const puffGeo = buildFluffyPuffGeo(24, 18, 0.068);
+    const hatGeo = buildWatertightHatGeo();
     const headGeo = buildSculptedHeadGeo();
     const earGeo = buildSculptedEarGeo();
     const hoofGeo = buildClovenHoofGeo();
@@ -401,14 +459,15 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
     const eyeTex = buildKangkangEyeTex();
     const hatTex = buildPartyHatTex();
 
-    const fleeceCreamMat = createPlushFleeceMaterial('#fffdf7', 'cream');
-    const fleeceWarmMat = createPlushFleeceMaterial('#fbf5ea', 'warm');
-    const pomMat = createPlushFleeceMaterial('#f5cf6b', 'pom');
+    const fleeceCreamMat = createPlushFleeceMaterial('#fffef9', 'cream');
+    const fleeceWarmMat = createPlushFleeceMaterial('#fcf7ee', 'warm');
+    const pomMat = createPlushFleeceMaterial('#f7d372', 'pom');
     const skinMat = createCaramelSkinMaterial();
 
     return {
       bodyGeo,
       puffGeo,
+      hatGeo,
       headGeo,
       earGeo,
       hoofGeo,
@@ -426,6 +485,7 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
     return () => {
       assets.bodyGeo.dispose();
       assets.puffGeo.dispose();
+      assets.hatGeo.dispose();
       assets.headGeo.dispose();
       assets.earGeo.dispose();
       assets.hoofGeo.dispose();
@@ -479,7 +539,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
 
     petPosRef.current.copy(root.position);
 
-    // 呼吸微浮 / 轻快小碎步 / 点击开心转圈跳
     let wantY = Math.sin(t * 2.5) * 0.018;
     let rotY = 0;
     let bodyRoll = 0;
@@ -497,7 +556,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
     body.rotation.y = rotY;
     body.rotation.z += (bodyRoll - body.rotation.z) * Math.min(1, dt * 10);
 
-    // 四肢俏皮弹性小碎步
     if (legsRef.current) {
       legsRef.current.children.forEach((leg, i) => {
         const phase = i === 0 || i === 3 ? 0 : Math.PI;
@@ -506,7 +564,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
       });
     }
 
-    // 鲜活待机微动画 1：可爱歪头卖萌
     if (headRef.current) {
       const idleTilt = moving ? Math.sin(t * 7) * 0.05 : Math.sin(t * 0.9) * 0.085;
       const idleNod = moving ? Math.abs(Math.sin(t * 14)) * 0.05 : Math.sin(t * 1.45) * 0.035;
@@ -514,22 +571,19 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
       headRef.current.rotation.x += (idleNod - headRef.current.rotation.x) * Math.min(1, dt * 6);
     }
 
-    // 鲜活待机微动画 2：耳朵轻抖与跳跃扇动
     if (earLRef.current && earRRef.current) {
       const twitch = Math.pow(Math.max(0, Math.sin(t * 2.1) * Math.sin(t * 5.7)), 6) * 0.22;
       const flap = hopTimer.current > 0 ? Math.sin(t * 26) * 0.32 : moving ? Math.sin(t * 14) * 0.1 : 0;
-      earLRef.current.rotation.z = 0.28 + twitch + flap;
-      earRRef.current.rotation.z = -0.28 - twitch * 0.6 - flap;
+      earLRef.current.rotation.z = 0.26 + twitch + flap;
+      earRRef.current.rotation.z = -0.26 - twitch * 0.6 - flap;
     }
 
-    // 鲜活待机微动画 3：小圆尾巴开心摇摆
     if (tailRef.current) {
       const wagSpeed = hopTimer.current > 0 ? 22 : moving ? 14 : 5.2;
       const wagAmp = hopTimer.current > 0 ? 0.45 : moving ? 0.28 : 0.16;
       tailRef.current.rotation.y = Math.sin(t * wagSpeed) * wagAmp;
     }
 
-    // 鲜活待机微动画 4：自然眨眼
     if (eyesRef.current) {
       const bs = blinkState.current;
       if (t >= bs.nextAt && bs.progress === 0) {
@@ -548,7 +602,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
     }
   });
 
-  // 略微自然外展的稳重可爱站姿
   const legSpecs: { pos: [number, number, number]; splayZ: number; splayX: number }[] = [
     { pos: [-0.165, 0.36, 0.165], splayZ: -0.055, splayX: 0.04 },
     { pos: [0.165, 0.36, 0.165], splayZ: 0.055, splayX: 0.04 },
@@ -568,7 +621,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
         onPetClick();
       }}
     >
-      {/* 柔和接地投影 */}
       <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.45, 20]} />
         <meshBasicMaterial color="#2a2433" transparent opacity={0.28} depthWrite={false} />
@@ -580,11 +632,10 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
           targetHeight={1.25}
           fallback={
             <>
-              {/* 1. 精致渐细小短腿 + 上端蓬松羊毛裤管 + 偶蹄分叉羊蹄（绝无圆柱顶盖穿帮） */}
+              {/* 1. 精致渐细小短腿 + 丝滑羊毛裤管 + 偶蹄分叉羊蹄 */}
               <group ref={legsRef}>
                 {legSpecs.map((ls, i) => (
                   <group key={i} position={ls.pos} rotation={[ls.splayX, 0, ls.splayZ]}>
-                    {/* 上腿蓬松毛绒袖口（自然包住大腿根部） */}
                     <mesh
                       geometry={assets.puffGeo}
                       material={assets.fleeceWarmMat}
@@ -592,11 +643,9 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                       scale={[0.105, 0.095, 0.105]}
                       castShadow
                     />
-                    {/* 温润微锥形腿部（顶部深嵌羊毛内） */}
                     <mesh position={[0, -0.15, 0]} material={assets.skinMat} castShadow>
                       <cylinderGeometry args={[0.056, 0.046, 0.28, 16]} />
                     </mesh>
-                    {/* 偶蹄分叉微亮角质羊蹄 */}
                     <mesh geometry={assets.hoofGeo} position={[0, -0.295, 0.008]} castShadow>
                       <meshStandardMaterial color="#3c2a24" roughness={0.44} metalness={0.05} />
                     </mesh>
@@ -604,7 +653,7 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                 ))}
               </group>
 
-              {/* 2. 浑然一体雕塑级圆滚滚棉花糖羊毛身体 + 脖颈围领毛 */}
+              {/* 2. 丝滑圆润棉花糖羊毛身体 + 脖颈围领毛（零多边形三角硬棱！） */}
               <mesh
                 geometry={assets.bodyGeo}
                 material={assets.fleeceCreamMat}
@@ -623,7 +672,7 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                 />
               ))}
 
-              {/* 3. 会开心摇摆的蓬松小圆羊尾 */}
+              {/* 3. 会开心摇摆的丝滑小圆羊尾 */}
               <group ref={tailRef} position={[0, 0.56, -0.45]}>
                 <mesh
                   geometry={assets.puffGeo}
@@ -634,12 +683,11 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                 />
               </group>
 
-              {/* 4. 雕塑级灵动头部（带眨眼、歪头、抖耳微动画） */}
+              {/* 4. 雕塑级灵动头部 */}
               <group ref={headRef} position={[0, 0.72, 0.34]} scale={1.04}>
-                {/* 温润焦糖奶茶棕雕塑脸庞 */}
                 <mesh geometry={assets.headGeo} material={assets.skinMat} castShadow receiveShadow />
 
-                {/* 7 团轻盈蓬松额前卷毛刘海 */}
+                {/* 7 团丝滑蓬松额前卷毛刘海 */}
                 {FOREHEAD_CURLS.map(([bx, by, bz, br], i) => (
                   <mesh
                     key={i}
@@ -651,29 +699,29 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                   />
                 ))}
 
-                {/* 落于卷毛上的一片极精致小樱花瓣（与场景自然呼应，保持原风格） */}
+                {/* 落于卷毛上的一片小樱花瓣 */}
                 <mesh position={[0.11, 0.255, 0.13]} rotation={[-0.65, 0.4, -0.35]} scale={[0.042, 0.042, 0.042]}>
                   <circleGeometry args={[1, 7]} />
                   <meshStandardMaterial color="#ffb8d0" roughness={0.65} side={THREE.DoubleSide} />
                 </mesh>
 
-                {/* 自然下垂双耳（带柔嫩浅粉耳廓内耳） */}
-                <group ref={earLRef} position={[-0.24, 0.03, -0.01]} rotation={[0.08, 0.22, 0.28]}>
+                {/* 自然下垂饱满双耳 */}
+                <group ref={earLRef} position={[-0.24, 0.03, -0.01]} rotation={[0.06, 0.28, 0.26]}>
                   <mesh geometry={assets.earGeo} material={assets.skinMat} rotation={[0, Math.PI, 0]} castShadow />
-                  <mesh position={[-0.115, -0.018, 0.014]} rotation={[0, 0, 0.22]} scale={[0.082, 0.028, 0.009]}>
+                  <mesh position={[-0.115, -0.018, 0.016]} rotation={[0, 0, 0.2]} scale={[0.082, 0.03, 0.01]}>
                     <sphereGeometry args={[1, 12, 8]} />
-                    <meshStandardMaterial color="#e8a4aa" roughness={0.85} />
+                    <meshStandardMaterial color="#eba7ad" roughness={0.85} />
                   </mesh>
                 </group>
-                <group ref={earRRef} position={[0.24, 0.03, -0.01]} rotation={[0.08, -0.22, -0.28]}>
+                <group ref={earRRef} position={[0.24, 0.03, -0.01]} rotation={[0.06, -0.28, -0.26]}>
                   <mesh geometry={assets.earGeo} material={assets.skinMat} castShadow />
-                  <mesh position={[0.115, -0.018, 0.014]} rotation={[0, 0, -0.22]} scale={[0.082, 0.028, 0.009]}>
+                  <mesh position={[0.115, -0.018, 0.016]} rotation={[0, 0, -0.2]} scale={[0.082, 0.03, 0.01]}>
                     <sphereGeometry args={[1, 12, 8]} />
-                    <meshStandardMaterial color="#e8a4aa" roughness={0.85} />
+                    <meshStandardMaterial color="#eba7ad" roughness={0.85} />
                   </mesh>
                 </group>
 
-                {/* 嵌入式灵动焦糖琥珀双眼（高光烘焙于角膜内，侧面零穿帮，支持自然眨眼） */}
+                {/* 嵌入式灵动焦糖琥珀双眼 */}
                 <group ref={eyesRef} position={[0, 0.026, 0]}>
                   {[-1, 1].map((sx) => (
                     <group key={sx} position={[sx * 0.106, 0, 0.222]} rotation={[0, sx * 0.34, 0]}>
@@ -681,7 +729,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                         <sphereGeometry args={[1, 20, 16]} />
                         <meshStandardMaterial map={assets.eyeTex} roughness={0.08} metalness={0.05} />
                       </mesh>
-                      {/* 温柔弧形上眼睑 */}
                       <mesh position={[0, 0.038, 0.012]} rotation={[0.22, 0, -sx * 0.14]}>
                         <torusGeometry args={[0.044, 0.0065, 8, 16, Math.PI * 0.85]} />
                         <meshStandardMaterial color="#3b261e" roughness={0.85} />
@@ -696,10 +743,10 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                     key={sx}
                     position={[sx * 0.165, -0.042, 0.205]}
                     rotation={[0.05, sx * 0.56, 0]}
-                    scale={[0.044, 0.028, 0.01]}
+                    scale={[0.046, 0.03, 0.01]}
                   >
                     <sphereGeometry args={[1, 12, 10]} />
-                    <meshStandardMaterial color="#f28c9c" transparent opacity={0.52} roughness={0.95} />
+                    <meshStandardMaterial color="#f58fa0" transparent opacity={0.58} roughness={0.95} />
                   </mesh>
                 ))}
 
@@ -712,14 +759,11 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                   <meshStandardMaterial color="#422a22" roughness={0.85} />
                 </mesh>
 
-                {/* 5. 精雕莫兰迪天蓝针织波点派对帽（36 边形光滑锥身 + 贴合白色毛绒帽檐 + 蓬松毛线顶球） */}
+                {/* 5. 完好密闭光滑莫兰迪天蓝波点派对帽（彻底修复垂直条纹破面！） */}
                 <group position={[0, 0.27, 0.025]} rotation={[-0.08, 0, -0.07]}>
-                  {/* 36 段高精光滑帽身（配毛毡波点贴图） */}
-                  <mesh position={[0, 0.165, 0]} castShadow>
-                    <coneGeometry args={[0.136, 0.33, 36, 4]} />
-                    <meshStandardMaterial map={assets.hatTex} roughness={0.86} />
+                  <mesh geometry={assets.hatGeo} position={[0, 0, 0]} castShadow>
+                    <meshStandardMaterial map={assets.hatTex} roughness={0.86} side={THREE.DoubleSide} />
                   </mesh>
-                  {/* 紧贴帽檐的一圈白色毛绒滚边（完美遮盖佩戴接缝） */}
                   {HAT_TRIM_PUFFS.map(([hx, hy, hz], k) => (
                     <mesh
                       key={k}
@@ -729,7 +773,6 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
                       scale={0.034}
                     />
                   ))}
-                  {/* 帽顶蓬松暖黄毛线绒球（Pom-pom，告别光滑黄台球） */}
                   <mesh
                     geometry={assets.puffGeo}
                     material={assets.pomMat}
