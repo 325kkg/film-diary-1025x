@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette, BrightnessContrast, HueSaturation } from '@react-three/postprocessing';
@@ -49,7 +49,7 @@ export default function App() {
   const [panMode, setPanMode] = useState(false);
   const [preset, setPreset] = useState<CameraPresetKey>('overview');
   const [presetNonce, setPresetNonce] = useState(0);
-  const [bubble, setBubble] = useState('欢迎来到电影级近景精修樱花溪谷 v6 🌸');
+  const [bubble, setBubble] = useState('欢迎来到电影级植被重构樱花溪谷 v7 🌸');
   const [walkTarget, setWalkTarget] = useState<THREE.Vector3 | null>(null);
   const [burstEvent, setBurstEvent] = useState<PetalBurstEvent | null>(null);
   const [customGlbUrl, setCustomGlbUrl] = useState<string | null>(null);
@@ -136,18 +136,20 @@ export default function App() {
               textures={textures}
               onGroundClick={(pt) => setWalkTarget(pt)}
             />
-            <GrassField quality={quality} textures={textures} petPosRef={petPosRef} />
+            <Suspense fallback={null}><GrassField quality={quality} textures={textures} petPosRef={petPosRef} /></Suspense>
             <SakuraProps
               tod={tod}
               textures={textures}
               onInteract={(pos, msg, cols) => triggerBurst(pos, msg, cols)}
             />
-            <SakuraTrees
-              quality={quality}
-              textures={textures}
-              burstEvent={burstEvent}
-              onTreeClick={(pos) => triggerBurst(pos, '微风拂过，樱花瓣飘落啦 🌸')}
-            />
+            <Suspense fallback={null}>
+              <SakuraTrees
+                quality={quality}
+                textures={textures}
+                burstEvent={burstEvent}
+                onTreeClick={(pos) => triggerBurst(pos, '微风拂过，樱花瓣飘落啦 🌸')}
+              />
+            </Suspense>
             <PetKangKang
               textures={textures}
               walkTarget={walkTarget}
@@ -189,7 +191,7 @@ export default function App() {
 
       <div className="hud-top">
         <div className="hud-title">
-          <h1>🌸 樱花溪谷 · 电影级精修 v6</h1>
+          <h1>🌸 樱花溪谷 · 电影级精修 v7</h1>
           <p>
             {customGlbUrl
               ? '自定义 GLB 预览模式'

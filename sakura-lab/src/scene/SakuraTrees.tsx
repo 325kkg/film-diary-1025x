@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ThreeEvent, useFrame } from '@react-three/fiber';
+import { ThreeEvent, useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { PetalBurstEvent, QualityTier } from '../types';
 import type { SceneTextureBundle } from './textures';
 import { getGroundH, makeRng, streamZ } from './terrain';
 
-const SAKURA_TINTS = ['#ffffff', '#fff2f6', '#ffe4ee', '#ffd9e7', '#fff8fa'];
+const SAKURA_TINTS = ['#ffffff', '#fff5f8', '#ffebf2', '#ffe0eb', '#fff9fb'];
 
 interface BranchNode {
   pos: THREE.Vector3;
   lobeCenter: THREE.Vector3;
   radius: number;
+  isLobeCore?: boolean;
 }
 
 interface TreeSkeleton {
@@ -19,7 +20,7 @@ interface TreeSkeleton {
   crownCenter: THREE.Vector3;
 }
 
-/** 构造多级弯曲樱花树骨架，并精确记录所有主枝、二级枝、三级嫩梢的花簇生长锚点 */
+/** 构造自然苍劲弯曲的樱花老树骨架（枝梢长度适中，刚好托起花蓬不穿帮） */
 function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
   const P: number[] = [];
   const N: number[] = [];
@@ -65,9 +66,9 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
   const trunk = addTube(
     [
       new THREE.Vector3(0, -0.18, 0),
-      new THREE.Vector3(0.26 * leanDir, 1.32, -0.1),
-      new THREE.Vector3(-0.12 * leanDir, 2.75, 0.16),
-      new THREE.Vector3(0.16 * leanDir, 4.05, -0.05),
+      new THREE.Vector3(0.28 * leanDir, 1.3, -0.12),
+      new THREE.Vector3(-0.14 * leanDir, 2.7, 0.16),
+      new THREE.Vector3(0.14 * leanDir, 3.85, -0.06),
     ],
     0.31,
     0.095,
@@ -75,7 +76,6 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
     16
   );
 
-  // 抓地树根
   for (let r = 0; r < 3; r++) {
     const a = (r / 3) * Math.PI * 2 + 0.4;
     addTube(
@@ -91,50 +91,54 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
     );
   }
 
-  // 顶部中央主冠锚点
   const topTip = trunk.getPoint(1.0);
   nodes.push({
     pos: topTip.clone().add(new THREE.Vector3(0, 0.55, 0)),
-    lobeCenter: topTip.clone().add(new THREE.Vector3(0, 0.4, 0)),
-    radius: 1.25,
+    lobeCenter: topTip.clone().add(new THREE.Vector3(0, 0.45, 0)),
+    radius: 1.35,
+    isLobeCore: true,
   });
 
-  // 5 根大主枝 + 10 根二级分枝，花簇精准附着在枝梢周围，自然留出枝间透气天窗
+  // 5 根自然扭曲主枝 + 二级枝杈，枝梢刚好藏入花云内层
   for (let b = 0; b < 5; b++) {
-    const p0 = trunk.getPoint(0.5 + (b / 5) * 0.44);
+    const p0 = trunk.getPoint(0.48 + (b / 5) * 0.45);
     const ang = (b / 5) * Math.PI * 2 + 0.3 * leanDir;
     const dx = Math.cos(ang);
     const dz = Math.sin(ang);
+    const perpX = -dz;
+    const perpZ = dx;
+    const twist = (b % 2 === 0 ? 1 : -1) * 0.24;
+
     const limb = addTube(
       [
         p0,
-        new THREE.Vector3(p0.x + dx * 1.25, p0.y + 0.72, p0.z + dz * 1.25),
-        new THREE.Vector3(p0.x + dx * 2.55, p0.y + 1.24, p0.z + dz * 2.55),
+        new THREE.Vector3(p0.x + dx * 1.05 + perpX * twist, p0.y + 0.68, p0.z + dz * 1.05 + perpZ * twist),
+        new THREE.Vector3(p0.x + dx * 2.05, p0.y + 1.12, p0.z + dz * 2.05),
       ],
-      0.1,
-      0.016,
+      0.105,
+      0.018,
       8,
       10
     );
 
-    const lobeCenter = limb.getPoint(0.85);
-    nodes.push({ pos: limb.getPoint(0.68), lobeCenter, radius: 0.95 });
-    nodes.push({ pos: limb.getPoint(1.0), lobeCenter, radius: 1.1 });
+    const lobeCenter = limb.getPoint(0.92);
+    nodes.push({ pos: limb.getPoint(0.75), lobeCenter, radius: 1.02 });
+    nodes.push({ pos: limb.getPoint(1.0), lobeCenter, radius: 1.18, isLobeCore: true });
 
     for (const side of [-1, 1]) {
-      const sp0 = limb.getPoint(0.4 + (side > 0 ? 0.34 : 0.14));
-      const sang = ang + side * 0.68;
+      const sp0 = limb.getPoint(0.44 + (side > 0 ? 0.3 : 0.12));
+      const sang = ang + side * 0.65;
       const sub = addTube(
         [
           sp0,
-          new THREE.Vector3(sp0.x + Math.cos(sang) * 1.02, sp0.y + 0.44, sp0.z + Math.sin(sang) * 1.02),
+          new THREE.Vector3(sp0.x + Math.cos(sang) * 0.78, sp0.y + 0.38, sp0.z + Math.sin(sang) * 0.78),
         ],
-        0.04,
-        0.008,
+        0.038,
+        0.01,
         5,
         8
       );
-      nodes.push({ pos: sub.getPoint(0.92), lobeCenter, radius: 0.88 });
+      nodes.push({ pos: sub.getPoint(0.95), lobeCenter, radius: 0.94 });
     }
   }
 
@@ -143,17 +147,31 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   geo.setIndex(I);
-  return { geo, nodes, crownCenter: new THREE.Vector3(0.08 * leanDir, 4.35, 0) };
+  return { geo, nodes, crownCenter: new THREE.Vector3(0.08 * leanDir, 4.25, 0) };
 }
 
-/** 微拱单面花枝卡片（配合顶点着色器软朝向镜头 Billboard，零扁平纸片侧边与交叉硬缝） */
+/** 柔和雕塑感 3D 体积花蓬内芯（提供真实 3D 体积厚重感并包裹枝梢，绝无中空穿帮） */
+function buildOrganicCoreGeo() {
+  const g = new THREE.IcosahedronGeometry(1, 2);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const n = 0.86 + 0.16 * Math.sin(x * 3.4 + y * 2.7) * Math.cos(z * 3.1);
+    pos.setXYZ(i, x * n * 1.15, y * n * 0.76, z * n * 1.15);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 function buildSprigQuadGeo() {
   const g = new THREE.PlaneGeometry(1, 1, 2, 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
-    pos.setZ(i, (0.25 - (x * x + y * y)) * 0.16);
+    pos.setZ(i, (0.25 - (x * x + y * y)) * 0.18);
   }
   g.computeVertexNormals();
   return g;
@@ -184,140 +202,193 @@ interface SakuraTreesProps {
 }
 
 export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: SakuraTreesProps) {
+  const [puffTexA, puffTexB] = useLoader(THREE.TextureLoader, [
+    './textures/sakura_puff_a.png',
+    './textures/sakura_puff_b.png',
+  ]);
+
+  useEffect(() => {
+    [puffTexA, puffTexB].forEach((t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+    });
+  }, [puffTexA, puffTexB]);
+
   const skelA = useMemo(() => buildBranchTreeSkeleton(1), []);
   const skelB = useMemo(() => buildBranchTreeSkeleton(-1), []);
+  const coreCloudGeo = useMemo(() => buildOrganicCoreGeo(), []);
   const petalGeo = useMemo(() => buildPetalGeo(), []);
 
   const windUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
-  // 按枝梢锚点生成高密度微缩植物学花簇 + 整冠球面法线 + 冠内径向 AO + 独立旋转角
-  const { trunkMatsA, trunkMatsB, sprigGeo, sprigMats, sprigColors } = useMemo(() => {
-    const rng = makeRng(715);
-    const core: [number, number, number][] = [
-      [-5.8, -5.6, 6.4],
-      [5.8, -4.4, 6.6],
-      [-6.0, 2.8, 5.9],
-      [6.2, 4.2, 6.0],
-      [-4.6, -10.2, 6.8],
-      [4.8, -9.8, 6.7],
-      [-9.8, -5.8, 6.2],
-      [9.6, -4.2, 6.3],
-      [-9.2, 2.6, 6.0],
-      [9.5, 4.6, 6.1],
-    ];
-    const outerCount = quality === 'cinema' ? 46 : 30;
-    const all: [number, number, number][] = [...core];
-    for (let i = 0; i < outerCount; i++) {
-      const a = (i / outerCount) * Math.PI * 2 + (rng() - 0.5) * 0.24;
-      const rad = 12.8 + rng() * 32;
-      const tx = Math.cos(a) * rad;
-      const tz = Math.sin(a) * rad;
-      if (Math.abs(tz - streamZ(tx)) < 3.8 || (Math.abs(tx) < 4.2 && tz < -1 && tz > -36)) continue;
-      all.push([tx, tz, 4.8 + rng() * 1.9]);
-    }
-
-    const matsA: THREE.Matrix4[] = [];
-    const matsB: THREE.Matrix4[] = [];
-    const sMats: THREE.Matrix4[] = [];
-    const sCols: THREE.Color[] = [];
-    const crownNorms: number[] = [];
-    const crownAOs: number[] = [];
-    const rolls: number[] = [];
-
-    const pal = SAKURA_TINTS.map((c) => new THREE.Color(c));
-    const dm = new THREE.Object3D();
-    const rotYQuat = new THREE.Quaternion();
-    const yAxis = new THREE.Vector3(0, 1, 0);
-    const tmpPos = new THREE.Vector3();
-    const tmpCenter = new THREE.Vector3();
-    const tmpLobe = new THREE.Vector3();
-    const tmpN1 = new THREE.Vector3();
-    const tmpN2 = new THREE.Vector3();
-
-    all.forEach(([tx, tz, ht], idx) => {
-      const ty = getGroundH(tx, tz);
-      const isCore = idx < core.length;
-      const sc = ht / 6.2;
-      const treeRotY = rng() * Math.PI * 2;
-      const skel = idx % 2 === 0 ? skelA : skelB;
-
-      dm.position.set(tx, ty, tz);
-      dm.rotation.set(0, treeRotY, 0);
-      dm.scale.set(sc, sc, sc);
-      dm.updateMatrix();
-      if (idx % 2 === 0) matsA.push(dm.matrix.clone());
-      else matsB.push(dm.matrix.clone());
-
-      rotYQuat.setFromAxisAngle(yAxis, treeRotY);
-      tmpCenter.copy(skel.crownCenter).applyQuaternion(rotYQuat).multiplyScalar(sc).add(new THREE.Vector3(tx, ty, tz));
-
-      // 核心近景树：每个枝梢锚点分布 7~8 个微缩花簇（总计 ~150 簇/树），体积细腻轻盈、毫无纸片感
-      const perNode = isCore ? (quality === 'cinema' ? 8 : 5) : 3;
-
-      for (const node of skel.nodes) {
-        tmpLobe.copy(node.lobeCenter).applyQuaternion(rotYQuat).multiplyScalar(sc).add(new THREE.Vector3(tx, ty, tz));
-
-        for (let k = 0; k < perNode; k++) {
-          const theta = rng() * Math.PI * 2;
-          const phi = Math.acos(2 * rng() - 1);
-          const dist = Math.pow(rng(), 0.58) * node.radius * sc;
-
-          const ox = Math.sin(phi) * Math.cos(theta) * dist;
-          const oy = Math.cos(phi) * dist * 0.72;
-          const oz = Math.sin(phi) * Math.sin(theta) * dist;
-
-          tmpPos
-            .copy(node.pos)
-            .applyQuaternion(rotYQuat)
-            .multiplyScalar(sc)
-            .add(new THREE.Vector3(tx + ox, ty + oy, tz + oz));
-
-          // Billboard 矩阵必须保持单位旋转（仅平移 + 均匀缩放），由顶点着色器完成视角对齐
-          const cardScale = (isCore ? 0.62 + rng() * 0.42 : 0.92 + rng() * 0.55) * sc;
-          dm.position.copy(tmpPos);
-          dm.rotation.set(0, 0, 0);
-          dm.scale.setScalar(cardScale);
-          dm.updateMatrix();
-          sMats.push(dm.matrix.clone());
-
-          // 整冠球面法线（70% 整树球心向外 + 30% 分枝花团中心向外），实现动漫电影级平滑立体光影
-          tmpN1.copy(tmpPos).sub(tmpCenter);
-          tmpN1.y += 0.55 * sc;
-          tmpN1.normalize();
-          tmpN2.copy(tmpPos).sub(tmpLobe).normalize();
-          tmpN1.lerp(tmpN2, 0.3).normalize();
-          crownNorms.push(tmpN1.x, tmpN1.y, tmpN1.z);
-
-          // 冠内径向 AO：贴近主干与底部的花簇更深邃，外缘向阳花梢通透明亮
-          const dCenter = tmpPos.distanceTo(tmpCenter) / (3.1 * sc);
-          const hNorm = THREE.MathUtils.clamp((tmpPos.y - (ty + ht * 0.38)) / (ht * 0.58), 0, 1);
-          const ao = THREE.MathUtils.clamp(0.56 + dCenter * 0.24 + hNorm * 0.26, 0.54, 1.0);
-          crownAOs.push(ao);
-
-          rolls.push(rng() * Math.PI * 2);
-          sCols.push(pal[(idx + k) % pal.length]);
-        }
+  // 双层混合树冠数据：3D 体积核心 + 双套离线手绘笔触樱花云卡片（消除重复感）
+  const { trunkMatsA, trunkMatsB, coreMats, sprigGeoA, sprigMatsA, sprigColsA, sprigGeoB, sprigMatsB, sprigColsB } =
+    useMemo(() => {
+      const rng = makeRng(721);
+      const core: [number, number, number][] = [
+        [-5.8, -5.6, 6.4],
+        [5.8, -4.4, 6.6],
+        [-6.0, 2.8, 5.9],
+        [6.2, 4.2, 6.0],
+        [-4.6, -10.2, 6.8],
+        [4.8, -9.8, 6.7],
+        [-9.8, -5.8, 6.2],
+        [9.6, -4.2, 6.3],
+        [-9.2, 2.6, 6.0],
+        [9.5, 4.6, 6.1],
+      ];
+      const outerCount = quality === 'cinema' ? 46 : 30;
+      const all: [number, number, number][] = [...core];
+      for (let i = 0; i < outerCount; i++) {
+        const a = (i / outerCount) * Math.PI * 2 + (rng() - 0.5) * 0.24;
+        const rad = 12.8 + rng() * 32;
+        const tx = Math.cos(a) * rad;
+        const tz = Math.sin(a) * rad;
+        if (Math.abs(tz - streamZ(tx)) < 3.8 || (Math.abs(tx) < 4.2 && tz < -1 && tz > -36)) continue;
+        all.push([tx, tz, 4.8 + rng() * 1.9]);
       }
-    });
 
-    const baseQuad = buildSprigQuadGeo();
-    baseQuad.setAttribute('aCrownNormal', new THREE.InstancedBufferAttribute(new Float32Array(crownNorms), 3));
-    baseQuad.setAttribute('aCrownAO', new THREE.InstancedBufferAttribute(new Float32Array(crownAOs), 1));
-    baseQuad.setAttribute('aRoll', new THREE.InstancedBufferAttribute(new Float32Array(rolls), 1));
+      const matsA: THREE.Matrix4[] = [];
+      const matsB: THREE.Matrix4[] = [];
+      const cMats: THREE.Matrix4[] = [];
 
-    return {
-      trunkMatsA: matsA,
-      trunkMatsB: matsB,
-      sprigGeo: baseQuad,
-      sprigMats: sMats,
-      sprigColors: sCols,
+      const sMatsA: THREE.Matrix4[] = [];
+      const sColsA: THREE.Color[] = [];
+      const normsA: number[] = [];
+      const aosA: number[] = [];
+      const rollsA: number[] = [];
+
+      const sMatsB: THREE.Matrix4[] = [];
+      const sColsB: THREE.Color[] = [];
+      const normsB: number[] = [];
+      const aosB: number[] = [];
+      const rollsB: number[] = [];
+
+      const pal = SAKURA_TINTS.map((c) => new THREE.Color(c));
+      const dm = new THREE.Object3D();
+      const rotYQuat = new THREE.Quaternion();
+      const yAxis = new THREE.Vector3(0, 1, 0);
+      const tmpPos = new THREE.Vector3();
+      const tmpCenter = new THREE.Vector3();
+      const tmpLobe = new THREE.Vector3();
+      const tmpN1 = new THREE.Vector3();
+      const tmpN2 = new THREE.Vector3();
+
+      all.forEach(([tx, tz, ht], idx) => {
+        const ty = getGroundH(tx, tz);
+        const isCore = idx < core.length;
+        const sc = ht / 6.2;
+        const treeRotY = rng() * Math.PI * 2;
+        const skel = idx % 2 === 0 ? skelA : skelB;
+
+        dm.position.set(tx, ty, tz);
+        dm.rotation.set(0, treeRotY, 0);
+        dm.scale.set(sc, sc, sc);
+        dm.updateMatrix();
+        if (idx % 2 === 0) matsA.push(dm.matrix.clone());
+        else matsB.push(dm.matrix.clone());
+
+        rotYQuat.setFromAxisAngle(yAxis, treeRotY);
+        tmpCenter.copy(skel.crownCenter).applyQuaternion(rotYQuat).multiplyScalar(sc).add(new THREE.Vector3(tx, ty, tz));
+
+        const perNode = isCore ? (quality === 'cinema' ? 8 : 5) : 3;
+
+        for (const node of skel.nodes) {
+          tmpLobe.copy(node.lobeCenter).applyQuaternion(rotYQuat).multiplyScalar(sc).add(new THREE.Vector3(tx, ty, tz));
+
+          // 内层 3D 体积核心（仅放在主花团中心，尺寸略小于外层花羽，提供扎实 3D 雕塑光影）
+          if (node.isLobeCore) {
+            tmpPos.copy(node.pos).applyQuaternion(rotYQuat).multiplyScalar(sc).add(new THREE.Vector3(tx, ty, tz));
+            dm.position.copy(tmpPos);
+            dm.rotation.set((rng() - 0.5) * 0.4, rng() * 6.28, (rng() - 0.5) * 0.4);
+            dm.scale.setScalar(node.radius * 0.62 * sc);
+            dm.updateMatrix();
+            cMats.push(dm.matrix.clone());
+          }
+
+          for (let k = 0; k < perNode; k++) {
+            const theta = rng() * Math.PI * 2;
+            const phi = Math.acos(2 * rng() - 1);
+            const dist = (0.28 + Math.pow(rng(), 0.52) * 0.85) * node.radius * sc;
+
+            const ox = Math.sin(phi) * Math.cos(theta) * dist;
+            const oy = Math.cos(phi) * dist * 0.72;
+            const oz = Math.sin(phi) * Math.sin(theta) * dist;
+
+            tmpPos
+              .copy(node.pos)
+              .applyQuaternion(rotYQuat)
+              .multiplyScalar(sc)
+              .add(new THREE.Vector3(tx + ox, ty + oy, tz + oz));
+
+            const cardScale = (isCore ? 0.86 + rng() * 0.48 : 1.15 + rng() * 0.62) * sc;
+            dm.position.copy(tmpPos);
+            dm.rotation.set(0, 0, 0);
+            dm.scale.setScalar(cardScale);
+            dm.updateMatrix();
+
+            tmpN1.copy(tmpPos).sub(tmpCenter);
+            tmpN1.y += 0.55 * sc;
+            tmpN1.normalize();
+            tmpN2.copy(tmpPos).sub(tmpLobe).normalize();
+            tmpN1.lerp(tmpN2, 0.35).normalize();
+
+            const dCenter = tmpPos.distanceTo(tmpCenter) / (3.1 * sc);
+            const hNorm = THREE.MathUtils.clamp((tmpPos.y - (ty + ht * 0.36)) / (ht * 0.58), 0, 1);
+            const ao = THREE.MathUtils.clamp(0.58 + dCenter * 0.22 + hNorm * 0.26, 0.56, 1.0);
+            const roll = rng() * Math.PI * 2;
+            const col = pal[(idx + k) % pal.length];
+
+            if ((idx + k) % 2 === 0) {
+              sMatsA.push(dm.matrix.clone());
+              sColsA.push(col);
+              normsA.push(tmpN1.x, tmpN1.y, tmpN1.z);
+              aosA.push(ao);
+              rollsA.push(roll);
+            } else {
+              sMatsB.push(dm.matrix.clone());
+              sColsB.push(col);
+              normsB.push(tmpN1.x, tmpN1.y, tmpN1.z);
+              aosB.push(ao);
+              rollsB.push(roll);
+            }
+          }
+        }
+      });
+
+      const gA = buildSprigQuadGeo();
+      gA.setAttribute('aCrownNormal', new THREE.InstancedBufferAttribute(new Float32Array(normsA), 3));
+      gA.setAttribute('aCrownAO', new THREE.InstancedBufferAttribute(new Float32Array(aosA), 1));
+      gA.setAttribute('aRoll', new THREE.InstancedBufferAttribute(new Float32Array(rollsA), 1));
+
+      const gB = buildSprigQuadGeo();
+      gB.setAttribute('aCrownNormal', new THREE.InstancedBufferAttribute(new Float32Array(normsB), 3));
+      gB.setAttribute('aCrownAO', new THREE.InstancedBufferAttribute(new Float32Array(aosB), 1));
+      gB.setAttribute('aRoll', new THREE.InstancedBufferAttribute(new Float32Array(rollsB), 1));
+
+      return {
+        trunkMatsA: matsA,
+        trunkMatsB: matsB,
+        coreMats: cMats,
+        sprigGeoA: gA,
+        sprigMatsA: sMatsA,
+        sprigColsA: sColsA,
+        sprigGeoB: gB,
+        sprigMatsB: sMatsB,
+        sprigColsB: sColsB,
+      };
+    }, [quality, skelA, skelB]);
+
+  useEffect(() => {
+    return () => {
+      sprigGeoA.dispose();
+      sprigGeoB.dispose();
     };
-  }, [quality, skelA, skelB]);
+  }, [sprigGeoA, sprigGeoB]);
 
-  useEffect(() => () => sprigGeo.dispose(), [sprigGeo]);
-
-  // 植物学软 Billboard + 整冠法线 + 冠内深粉暗腔 AO + 次表面背光透射材质
-  const { blossomMat, blossomDepthMat } = useMemo(() => {
+  // 动漫电影级三段冷暖光影材质构造器（顶面奶油白 -> 中调樱粉 -> 暗腔暖紫玫）
+  const { matA, depthMatA, matB, depthMatB, coreMat } = useMemo(() => {
     const injectBillboardVertex = (vertexShader: string, isStandard: boolean) => {
       const header = isStandard
         ? `uniform float uTime;
@@ -333,7 +404,6 @@ attribute float aRoll;
 `;
 
       let vs = header + vertexShader;
-
       if (isStandard) {
         vs = vs.replace(
           '#include <beginnormal_vertex>',
@@ -349,14 +419,14 @@ attribute float aRoll;
          #ifdef USE_INSTANCING
            vec3 _instPos = instanceMatrix[3].xyz;
            float _instScale = length(instanceMatrix[0].xyz);
-           float _wind = sin(uTime * 1.85 + _instPos.x * 0.72 + _instPos.z * 0.65) * 0.085;
-           float _ang = aRoll + _wind * 1.3;
+           float _wind = sin(uTime * 1.7 + _instPos.x * 0.68 + _instPos.z * 0.62) * 0.08;
+           float _ang = aRoll + _wind * 1.25;
            float _cR = cos(_ang);
            float _sR = sin(_ang);
            vec2 _rotXY = vec2(transformed.x * _cR - transformed.y * _sR, transformed.x * _sR + transformed.y * _cR);
            vec4 _centerWorld = modelMatrix * vec4(_instPos, 1.0);
            _centerWorld.x += _wind * 0.85;
-           _centerWorld.z += cos(uTime * 1.45 + _instPos.y * 0.9) * 0.055;
+           _centerWorld.z += cos(uTime * 1.35 + _instPos.y * 0.85) * 0.05;
            mvPosition = viewMatrix * _centerWorld;
            mvPosition.xy += _rotXY * _instScale;
            mvPosition.z += transformed.z * _instScale;
@@ -382,61 +452,76 @@ attribute float aRoll;
       return vs;
     };
 
-    const m = new THREE.MeshStandardMaterial({
-      map: textures.blossomAlphaTex,
-      alphaTest: 0.34,
-      roughness: 0.82,
-      metalness: 0,
-      side: THREE.DoubleSide,
-    });
-    m.customProgramCacheKey = () => 'sakura-botanical-billboard-v5';
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = windUniforms.uTime;
-      sh.vertexShader = injectBillboardVertex(sh.vertexShader, true);
-      sh.fragmentShader =
-        `varying vec3 vCardWPos;
+    const makePair = (tex: THREE.Texture, key: string) => {
+      const m = new THREE.MeshStandardMaterial({
+        map: tex,
+        alphaTest: 0.36,
+        roughness: 0.86,
+        metalness: 0,
+        side: THREE.DoubleSide,
+      });
+      m.customProgramCacheKey = () => `sakura-painterly-v7-${key}`;
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = windUniforms.uTime;
+        sh.vertexShader = injectBillboardVertex(sh.vertexShader, true);
+        sh.fragmentShader =
+          `varying vec3 vCardWPos;
 varying vec3 vWorldNorm;
 varying float vCrownAO;
 ` +
-        sh.fragmentShader.replace(
-          '#include <dithering_fragment>',
-          `// 冠内径向 AO（外缘亮白粉、内腔柔深玫紫），营造真实体积感
-           vec3 _innerTint = mix(vec3(0.84, 0.68, 0.78), vec3(1.04, 1.02, 1.02), vCrownAO);
-           gl_FragColor.rgb *= _innerTint;
-           // 阳光穿透花瓣的次表面散射背光（SSS）
-           vec3 _vDir = normalize(cameraPosition - vCardWPos);
-           float _up = clamp(vWorldNorm.y * 0.5 + 0.5, 0.0, 1.0);
-           float _rim = pow(1.0 - clamp(abs(dot(normalize(vWorldNorm), _vDir)), 0.0, 1.0), 2.2);
-           gl_FragColor.rgb += vec3(0.18, 0.07, 0.11) * (_up * 0.42 + _rim * 0.45) * vCrownAO;
-           #include <dithering_fragment>`
-        );
+          sh.fragmentShader.replace(
+            '#include <dithering_fragment>',
+            `// 动漫电影级三段色温分离：内腔暖紫玫、向阳奶油樱白
+             vec3 _innerTint = mix(vec3(0.86, 0.66, 0.78), vec3(1.06, 1.03, 1.02), vCrownAO);
+             gl_FragColor.rgb *= _innerTint;
+             vec3 _vDir = normalize(cameraPosition - vCardWPos);
+             float _up = clamp(vWorldNorm.y * 0.5 + 0.5, 0.0, 1.0);
+             float _rim = pow(1.0 - clamp(abs(dot(normalize(vWorldNorm), _vDir)), 0.0, 1.0), 2.1);
+             gl_FragColor.rgb += vec3(0.20, 0.08, 0.12) * (_up * 0.45 + _rim * 0.48) * vCrownAO;
+             #include <dithering_fragment>`
+          );
+      };
+
+      const dmMat = new THREE.MeshDepthMaterial({
+        depthPacking: THREE.RGBADepthPacking,
+        map: tex,
+        alphaTest: 0.45,
+      });
+      dmMat.customProgramCacheKey = () => `sakura-painterly-depth-v7-${key}`;
+      dmMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = windUniforms.uTime;
+        sh.vertexShader = injectBillboardVertex(sh.vertexShader, false);
+      };
+      return { m, dmMat };
     };
 
-    // 同步定制阴影深度材质，让 Billboard 花簇也能投出精细斑驳的花影
-    const dmMat = new THREE.MeshDepthMaterial({
-      depthPacking: THREE.RGBADepthPacking,
-      map: textures.blossomAlphaTex,
-      alphaTest: 0.42,
+    const pA = makePair(puffTexA, 'A');
+    const pB = makePair(puffTexB, 'B');
+
+    // 内层柔和 3D 体积核心材质（柔和暖粉紫，绝不发黑）
+    const cMat = new THREE.MeshStandardMaterial({
+      color: '#f2adc6',
+      roughness: 0.94,
+      metalness: 0,
     });
-    dmMat.customProgramCacheKey = () => 'sakura-botanical-depth-v5';
-    dmMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = windUniforms.uTime;
-      sh.vertexShader = injectBillboardVertex(sh.vertexShader, false);
-    };
-
-    return { blossomMat: m, blossomDepthMat: dmMat };
-  }, [textures.blossomAlphaTex, windUniforms]);
+    return { matA: pA.m, depthMatA: pA.dmMat, matB: pB.m, depthMatB: pB.dmMat, coreMat: cMat };
+  }, [puffTexA, puffTexB, windUniforms]);
 
   useEffect(() => {
     return () => {
-      blossomMat.dispose();
-      blossomDepthMat.dispose();
+      matA.dispose();
+      depthMatA.dispose();
+      matB.dispose();
+      depthMatB.dispose();
+      coreMat.dispose();
     };
-  }, [blossomMat, blossomDepthMat]);
+  }, [matA, depthMatA, matB, depthMatB, coreMat]);
 
   const trunkRefA = useRef<THREE.InstancedMesh>(null);
   const trunkRefB = useRef<THREE.InstancedMesh>(null);
-  const crownRef = useRef<THREE.InstancedMesh>(null);
+  const coreCloudRef = useRef<THREE.InstancedMesh>(null);
+  const crownRefA = useRef<THREE.InstancedMesh>(null);
+  const crownRefB = useRef<THREE.InstancedMesh>(null);
   const driftRef = useRef<THREE.InstancedMesh>(null);
   const burstRef = useRef<THREE.InstancedMesh>(null);
 
@@ -449,17 +534,28 @@ varying float vCrownAO;
       trunkMatsB.forEach((m, i) => trunkRefB.current!.setMatrixAt(i, m));
       trunkRefB.current.instanceMatrix.needsUpdate = true;
     }
-    if (crownRef.current) {
-      sprigMats.forEach((m, i) => {
-        crownRef.current!.setMatrixAt(i, m);
-        crownRef.current!.setColorAt(i, sprigColors[i]);
-      });
-      crownRef.current.instanceMatrix.needsUpdate = true;
-      if (crownRef.current.instanceColor) crownRef.current.instanceColor.needsUpdate = true;
+    if (coreCloudRef.current) {
+      coreMats.forEach((m, i) => coreCloudRef.current!.setMatrixAt(i, m));
+      coreCloudRef.current.instanceMatrix.needsUpdate = true;
     }
-  }, [trunkMatsA, trunkMatsB, sprigMats, sprigColors]);
+    if (crownRefA.current) {
+      sprigMatsA.forEach((m, i) => {
+        crownRefA.current!.setMatrixAt(i, m);
+        crownRefA.current!.setColorAt(i, sprigColsA[i]);
+      });
+      crownRefA.current.instanceMatrix.needsUpdate = true;
+      if (crownRefA.current.instanceColor) crownRefA.current.instanceColor.needsUpdate = true;
+    }
+    if (crownRefB.current) {
+      sprigMatsB.forEach((m, i) => {
+        crownRefB.current!.setMatrixAt(i, m);
+        crownRefB.current!.setColorAt(i, sprigColsB[i]);
+      });
+      crownRefB.current.instanceMatrix.needsUpdate = true;
+      if (crownRefB.current.instanceColor) crownRefB.current.instanceColor.needsUpdate = true;
+    }
+  }, [trunkMatsA, trunkMatsB, coreMats, sprigMatsA, sprigColsA, sprigMatsB, sprigColsB]);
 
-  // 220 片飘落花瓣（含前景掠镜大花瓣）
   const driftData = useMemo(() => {
     const rng = makeRng(809);
     return Array.from({ length: 220 }, (_, i) => {
@@ -624,11 +720,23 @@ varying float vCrownAO;
         <meshStandardMaterial {...barkMatProps} />
       </instancedMesh>
 
-      {/* 植物学微缩花枝软 Billboard 树冠（附带定制阴影深度材质） */}
+      {/* 内层 3D 体积樱花蓬核（赋予饱满雕塑体积与枝梢自然包裹） */}
+      <instancedMesh ref={coreCloudRef} args={[coreCloudGeo, coreMat, coreMats.length]} receiveShadow />
+
+      {/* 外层双套手绘水彩笔触樱花云团 */}
       <instancedMesh
-        ref={crownRef}
-        args={[sprigGeo, blossomMat, sprigMats.length]}
-        customDepthMaterial={blossomDepthMat}
+        ref={crownRefA}
+        args={[sprigGeoA, matA, sprigMatsA.length]}
+        customDepthMaterial={depthMatA}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+        onClick={handleCrownClick}
+      />
+      <instancedMesh
+        ref={crownRefB}
+        args={[sprigGeoB, matB, sprigMatsB.length]}
+        customDepthMaterial={depthMatB}
         castShadow
         receiveShadow
         frustumCulled={false}
