@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { MeshReflectorMaterial } from '@react-three/drei';
 import * as THREE from 'three';
@@ -18,9 +18,9 @@ function buildTerrainGeo(size: number, segs: number, yOff: number, dropInner: bo
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const cols = new Float32Array(pos.count * 3);
-  const cDeepBed = new THREE.Color('#477c8c');
-  const cShallowBed = new THREE.Color('#82aba6');
-  const cWetBank = new THREE.Color('#756c5b');
+  const cDeepBed = new THREE.Color('#3b6e7d');
+  const cShallowBed = new THREE.Color('#7ca6a1');
+  const cWetBank = new THREE.Color('#6f6757');
   const cGrassA = new THREE.Color('#7cb359');
   const cGrassB = new THREE.Color('#8ec468');
   const cMoss = new THREE.Color('#699e50');
@@ -57,7 +57,7 @@ function buildTerrainGeo(size: number, segs: number, yOff: number, dropInner: bo
 }
 
 function buildReflectorRiverGeo() {
-  const g = new THREE.PlaneGeometry(210, 5.1, 110, 12);
+  const g = new THREE.PlaneGeometry(210, 4.9, 110, 12);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -68,7 +68,6 @@ function buildReflectorRiverGeo() {
   return g;
 }
 
-/** 圆润自然河岸石几何体 */
 function buildBoulderGeo() {
   const g = new THREE.IcosahedronGeometry(1, 2);
   const pos = g.attributes.position;
@@ -83,37 +82,181 @@ function buildBoulderGeo() {
   return g;
 }
 
-/** 雕塑级流线型锦鲤身体（尖吻 -> 饱满肩背 -> 细长尾柄，告别塑料鱼雷） */
-function buildKoiBodyGeo() {
-  const g = new THREE.SphereGeometry(1, 18, 12);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i); // +1 = 鱼头, -1 = 尾柄
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    // 沿鱼身前宽后窄的自然纺锤曲线
-    const t = (x + 1) * 0.5; // 0 = 尾, 1 = 头
-    const profile = t > 0.68 ? Math.pow((1 - t) / 0.32, 0.55) : Math.pow(t / 0.68, 0.72);
-    const widthScale = 0.088 * (0.28 + 0.72 * profile);
-    const heightScale = 0.072 * (0.3 + 0.7 * profile);
-    pos.setXYZ(i, x * 0.25, y * heightScale + Math.sin(t * Math.PI) * 0.008, z * widthScale);
+/** 真实手绘锦鲤鱼鳞与绯红/墨黑花纹贴图（红白 Kohaku / 大正三色 Sanke / 黄金 Yamabuki） */
+function buildKoiTexture(variant: 'kohaku' | 'sanke' | 'gold'): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // 底色渐变（背部珠光亮泽，腹部柔和乳白）
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+  if (variant === 'gold') {
+    baseGrad.addColorStop(0, '#f5b832');
+    baseGrad.addColorStop(0.5, '#ffd45c');
+    baseGrad.addColorStop(1, '#fff3c4');
+  } else {
+    baseGrad.addColorStop(0, '#faf4ed');
+    baseGrad.addColorStop(0.5, '#fffcf8');
+    baseGrad.addColorStop(1, '#ede3d8');
   }
-  g.computeVertexNormals();
-  return g;
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // 细腻鱼鳞微网纹
+  ctx.strokeStyle = variant === 'gold' ? 'rgba(196, 128, 20, 0.22)' : 'rgba(180, 168, 158, 0.2)';
+  ctx.lineWidth = 1;
+  for (let row = 0; row < h; row += 10) {
+    for (let col = 24; col < w - 34; col += 12) {
+      const ox = (row / 10) % 2 === 0 ? 0 : 6;
+      ctx.beginPath();
+      ctx.arc(col + ox, row, 6, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+    }
+  }
+
+  // 有机水墨绯红斑块（贴合真实锦鲤脊背花纹，绝非鼓包球体！）
+  if (variant === 'kohaku' || variant === 'sanke') {
+    const drawOrganicPatch = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    // 头顶“丹顶”/肩部大绯红斑 + 腰尾绯斑
+    drawOrganicPatch(202, 64, 24, 26, '#d93d24');
+    drawOrganicPatch(152, 62, 34, 32, '#e3482b');
+    drawOrganicPatch(86, 66, 26, 22, '#d93d24');
+
+    if (variant === 'sanke') {
+      drawOrganicPatch(168, 48, 12, 10, '#221f24');
+      drawOrganicPatch(120, 74, 14, 11, '#262329');
+      drawOrganicPatch(74, 54, 10, 8, '#221f24');
+    }
+  }
+
+  // 腮盖柔细弧线
+  ctx.strokeStyle = 'rgba(130, 108, 96, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(198, 64, 22, Math.PI * 0.65, Math.PI * 1.35);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
 }
 
-/** 飘逸叉形锦鲤尾鳍几何体 */
-function buildKoiTailGeo() {
-  const sh = new THREE.Shape();
-  sh.moveTo(0, 0);
-  sh.quadraticCurveTo(-0.08, 0.04, -0.15, 0.095);
-  sh.quadraticCurveTo(-0.11, 0.015, -0.075, 0);
-  sh.quadraticCurveTo(-0.11, -0.015, -0.15, -0.095);
-  sh.quadraticCurveTo(-0.08, -0.04, 0, 0);
-  const g = new THREE.ShapeGeometry(sh, 6);
-  g.rotateX(Math.PI / 2); // 水平微展飘逸尾鳍
-  g.computeVertexNormals();
-  return g;
+/** 构造一体成型的高精流线锦鲤身体 + 飘逸分叉尾鳍（供 GPU 顶点着色器整体 S 型扭动游弋） */
+function buildUnifiedKoiGeo() {
+  const P: number[] = [];
+  const N: number[] = [];
+  const U: number[] = [];
+  const I: number[] = [];
+  let vc = 0;
+
+  // 1. 高精流线纺锤鱼身（沿 X 轴：+0.26 鱼吻 -> -0.24 尾柄）
+  const lenSegs = 22;
+  const radSegs = 14;
+  for (let i = 0; i <= lenSegs; i++) {
+    const u = i / lenSegs; // 0 = 尾柄, 1 = 鱼吻
+    const x = -0.24 + u * 0.5;
+    // 自然流线锦鲤轮廓：头部圆润略收，肩背丰满，后半段优雅收细至尾柄
+    const profile =
+      u > 0.72
+        ? Math.pow(Math.max(0.001, (1 - u) / 0.28), 0.52)
+        : 0.16 + 0.84 * Math.pow(u / 0.72, 0.78);
+    const halfW = 0.072 * profile;
+    const halfH = 0.064 * profile;
+    const archY = Math.sin(u * Math.PI) * 0.008;
+
+    for (let j = 0; j < radSegs; j++) {
+      const a = (j / radSegs) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const py = archY + sa * halfH;
+      const pz = ca * halfW;
+      P.push(x, py, pz);
+      const nx = (u - 0.5) * 0.25;
+      const ny = sa;
+      const nz = ca;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      N.push(nx / nl, ny / nl, nz / nl);
+      // 俯视 UV 映射：u 沿鱼身，v 对应脊背中线到两侧
+      U.push(u, 0.5 + ca * 0.45);
+    }
+  }
+  for (let i = 0; i < lenSegs; i++) {
+    for (let j = 0; j < radSegs; j++) {
+      const a = vc + i * radSegs + j;
+      const b = vc + i * radSegs + ((j + 1) % radSegs);
+      const c = a + radSegs;
+      const d = b + radSegs;
+      I.push(a, c, b, b, c, d);
+    }
+  }
+  vc += (lenSegs + 1) * radSegs;
+
+  // 2. 飘逸轻纱状分叉尾鳍（与尾柄无缝衔接，随 GPU 波浪同步摆动）
+  const tailSegs = 6;
+  for (let i = 0; i <= tailSegs; i++) {
+    const t = i / tailSegs;
+    const x = -0.23 - t * 0.16;
+    const spread = 0.015 + t * 0.095;
+    const notch = t > 0.45 ? (t - 0.45) * 0.06 : 0;
+    // 上下分叉与中缝
+    P.push(x, 0.012 * (1 - t), spread);
+    P.push(x + notch, 0.004, 0);
+    P.push(x, 0.012 * (1 - t), -spread);
+    N.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    U.push(0.05, 0.85, 0.05, 0.5, 0.05, 0.15);
+  }
+  for (let i = 0; i < tailSegs; i++) {
+    const r0 = vc + i * 3;
+    const r1 = r0 + 3;
+    I.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+    I.push(r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+  }
+  vc += (tailSegs + 1) * 3;
+
+  // 3. 左右飘逸胸鳍（自然向后展开）
+  for (const side of [-1, 1]) {
+    const base = vc;
+    P.push(0.1, -0.012, side * 0.058);
+    P.push(0.05, -0.022, side * 0.145);
+    P.push(-0.03, -0.024, side * 0.125);
+    P.push(-0.01, -0.014, side * 0.055);
+    for (let k = 0; k < 4; k++) {
+      N.push(0, 1, 0);
+      U.push(0.1, 0.5);
+    }
+    I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    vc += 4;
+  }
+
+  // 4. 脊背流线背鳍
+  const dBase = vc;
+  P.push(0.06, 0.062, 0);
+  P.push(-0.02, 0.105, 0);
+  P.push(-0.12, 0.088, 0);
+  P.push(-0.11, 0.044, 0);
+  for (let k = 0; k < 4; k++) {
+    N.push(0, 0, 1);
+    U.push(0.45, 0.5);
+  }
+  I.push(dBase, dBase + 1, dBase + 2, dBase, dBase + 2, dBase + 3);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  geo.setIndex(I);
+  return geo;
 }
 
 export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraTerrainProps) {
@@ -121,8 +264,48 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
   const outerGeo = useMemo(() => buildTerrainGeo(240, 52, -0.02, true), []);
   const riverXYGeo = useMemo(() => buildReflectorRiverGeo(), []);
   const boulderGeo = useMemo(() => buildBoulderGeo(), []);
-  const koiBodyGeo = useMemo(() => buildKoiBodyGeo(), []);
-  const koiTailGeo = useMemo(() => buildKoiTailGeo(), []);
+  const koiGeo = useMemo(() => buildUnifiedKoiGeo(), []);
+
+  // 三种真实锦鲤贴图 + GPU S 型游动形变着色器材质
+  const koiTimeUniform = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const koiMaterials = useMemo(() => {
+    const variants: ('kohaku' | 'sanke' | 'gold')[] = ['kohaku', 'sanke', 'gold'];
+    return variants.map((v, idx) => {
+      const tex = buildKoiTexture(v);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.24,
+        metalness: 0.04,
+        side: THREE.DoubleSide,
+      });
+      mat.customProgramCacheKey = () => `koi-swim-v9-${idx}`;
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = koiTimeUniform;
+        sh.vertexShader =
+          `uniform float uTime;
+` +
+          sh.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             // 连续行波 S 型游动形变：鱼头微稳，身体向尾鳍自然弯曲摆动！
+             float _tailT = clamp((0.24 - position.x) / 0.63, 0.0, 1.0);
+             float _phase = uTime * 6.4 + float(${idx}) * 2.1;
+             float _wave = sin(_phase - _tailT * 4.4) * (0.012 + _tailT * _tailT * 0.088);
+             transformed.z += _wave;`
+          );
+      };
+      return { mat, tex };
+    });
+  }, [koiTimeUniform]);
+
+  useEffect(() => {
+    return () => {
+      koiMaterials.forEach(({ mat, tex }) => {
+        mat.dispose();
+        tex.dispose();
+      });
+    };
+  }, [koiMaterials]);
 
   const riverUniforms = useMemo(
     () => ({
@@ -133,13 +316,13 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
     []
   );
 
-  const foamUniforms = useMemo(() => ({ uTime: { value: 0 }, uNight: { value: 0 } }), []);
+  const causticsUniforms = useMemo(() => ({ uTime: { value: 0 }, uNight: { value: 0 } }), []);
 
-  // 自然湿润河床砾石（深板岩灰、苔绿、暖褐与暗玄武岩，彻底告别惨白药片）
+  // 自然河床湿润砾石
   const pebbleRef = useRef<THREE.InstancedMesh>(null);
   const pebbles = useMemo(() => {
     const rng = makeRng(559);
-    const palette = ['#5b6a70', '#6d7874', '#7a7064', '#4e5c63', '#8c887d', '#5f7062'].map((c) => new THREE.Color(c));
+    const palette = ['#56666c', '#687470', '#786e62', '#4a5860', '#878378', '#5b6c5e'].map((c) => new THREE.Color(c));
     return Array.from({ length: 300 }, (_, i) => {
       const px = (rng() - 0.5) * 74;
       const pz = streamZ(px) + (rng() - 0.5) * 3.3;
@@ -153,7 +336,7 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
     });
   }, []);
 
-  // 稳重半埋护岸溪石（沿河岸水平舒展排布，严禁垂直叠罗汉）
+  // 稳重半埋护岸溪石
   const boulderRef = useRef<THREE.InstancedMesh>(null);
   const boulders = useMemo(() => {
     const rng = makeRng(783);
@@ -169,7 +352,6 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
         rot: [rng() * 0.2, rng() * Math.PI * 2, rng() * 0.2],
         scale: [mainS * 1.35, mainS * 0.62, mainS * 1.1],
       });
-      // 1 颗水平相邻小伴石（不重叠不堆叠）
       const ox = cx + (rng() > 0.5 ? 1 : -1) * (mainS * 1.25 + 0.18);
       const oz = streamZ(ox) + side * (1.82 + rng() * 0.35);
       const subS = mainS * (0.48 + rng() * 0.24);
@@ -182,7 +364,6 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
     return list;
   }, []);
 
-  // 岸边高挑蒲草/水草簇
   const reedRef = useRef<THREE.InstancedMesh>(null);
   const reeds = useMemo(() => {
     const rng = makeRng(888);
@@ -203,19 +384,18 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
     return list;
   }, []);
 
-  // 10 条错峰分道游动的精致锦鲤（间距均匀，绝不互相穿模紧贴）
+  // 10 条自然悠游的真 3D S 摆锦鲤（附带河底柔和鱼影，一眼看出清澈水深！）
   const koiGroupRef = useRef<THREE.Group>(null);
   const koiMeta = useMemo(
     () =>
       Array.from({ length: 10 }, (_, i) => ({
         x: -12 + i * 2.65,
         dir: i % 2 ? 1 : -1,
-        lane: (i % 3 - 1) * 0.68,
-        speed: 0.46 + (i % 4) * 0.11,
+        lane: (i % 3 - 1) * 0.65,
+        speed: 0.42 + (i % 4) * 0.1,
         phase: i * 1.45,
-        bodyColor: i % 3 === 0 ? '#fff6ee' : i % 3 === 1 ? '#f7b236' : '#e85234',
-        spotColor: i % 3 === 0 ? '#d93824' : i % 3 === 1 ? '#fff4d2' : '#fff6ee',
-        finColor: i % 3 === 0 ? '#ffe8dc' : i % 3 === 1 ? '#ffe39c' : '#ff9b7d',
+        matIdx: i % 3,
+        scale: 0.95 + (i % 3) * 0.14,
       })),
     []
   );
@@ -227,13 +407,15 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
     riverUniforms.uTime.value = t;
-    foamUniforms.uTime.value = t;
+    causticsUniforms.uTime.value = t;
+    koiTimeUniform.value = t;
+
     const nightTarget = tod === 'night' ? 1 : tod === 'dusk' ? 0.3 : 0;
     riverUniforms.uNight.value += (nightTarget - riverUniforms.uNight.value) * Math.min(1, dt * 3.5);
-    foamUniforms.uNight.value = riverUniforms.uNight.value;
+    causticsUniforms.uNight.value = riverUniforms.uNight.value;
 
-    textures.waterNormalTex.offset.x = (t * 0.04) % 1;
-    textures.waterNormalTex.offset.y = Math.sin(t * 0.32) * 0.035;
+    textures.waterNormalTex.offset.x = (t * 0.036) % 1;
+    textures.waterNormalTex.offset.y = Math.sin(t * 0.28) * 0.03;
 
     if (!initializedInstances.current && pebbleRef.current && boulderRef.current && reedRef.current) {
       initializedInstances.current = true;
@@ -273,21 +455,10 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
         k.x += k.dir * k.speed * dt;
         if (k.x > 13.5) k.dir = -1;
         else if (k.x < -13.5) k.dir = 1;
-        const z = streamZ(k.x) + k.lane + Math.sin(t * 1.45 + k.phase) * 0.16;
+        const z = streamZ(k.x) + k.lane + Math.sin(t * 1.1 + k.phase) * 0.16;
         const dzdx = Math.cos(k.x * 0.14) * 1.5 * 0.14;
-        koi.position.set(k.x, -0.19, z);
-        // S 型身体微摆动
-        const swimYaw = Math.sin(t * 7.5 + k.phase) * 0.08;
-        koi.rotation.y = Math.atan2(-dzdx * k.dir, k.dir) + swimYaw;
-        const tail = koi.getObjectByName('tail');
-        if (tail) tail.rotation.y = Math.sin(t * 9.5 + k.phase) * 0.42;
-        const finL = koi.getObjectByName('finL');
-        const finR = koi.getObjectByName('finR');
-        if (finL && finR) {
-          const fl = Math.sin(t * 6.5 + k.phase) * 0.22;
-          finL.rotation.y = 0.55 + fl;
-          finR.rotation.y = -0.55 - fl;
-        }
+        koi.position.set(k.x, -0.2, z);
+        koi.rotation.y = Math.atan2(-dzdx * k.dir, k.dir);
       });
     }
   });
@@ -298,7 +469,7 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
     onGroundClick(e.point.clone());
   };
 
-  const waterBaseColor = tod === 'night' ? '#1c305e' : tod === 'dusk' ? '#6c92b8' : '#6ecce0';
+  const waterBaseColor = tod === 'night' ? '#1c305e' : tod === 'dusk' ? '#6c92b8' : '#65c4d9';
 
   return (
     <group>
@@ -340,78 +511,55 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
         <meshStandardMaterial color="#68a152" roughness={0.85} />
       </instancedMesh>
 
-      {/* 精致流线型游动锦鲤（带胸鳍、背鳍、叉形尾鳍与鱼眼） */}
+      {/* 真实手绘鳞纹 + GPU S 型流线游动锦鲤（附河底柔和投影） */}
       <group ref={koiGroupRef}>
         {koiMeta.map((k, idx) => (
-          <group key={idx} scale={1.12}>
-            <mesh geometry={koiBodyGeo}>
-              <meshStandardMaterial color={k.bodyColor} roughness={0.28} />
-            </mesh>
-            {/* 背部花纹斑块 */}
-            <mesh position={[0.04, 0.048, 0]} scale={[0.11, 0.025, 0.052]}>
-              <sphereGeometry args={[1, 10, 8]} />
-              <meshStandardMaterial color={k.spotColor} roughness={0.28} />
-            </mesh>
-            <mesh position={[-0.08, 0.036, 0.01]} scale={[0.07, 0.02, 0.036]}>
-              <sphereGeometry args={[1, 8, 6]} />
-              <meshStandardMaterial color={k.spotColor} roughness={0.28} />
-            </mesh>
+          <group key={idx} scale={k.scale}>
+            <mesh geometry={koiGeo} material={koiMaterials[k.matIdx].mat} />
             {/* 灵动鱼眼 */}
             {[-1, 1].map((s) => (
-              <mesh key={s} position={[0.185, 0.012, s * 0.042]}>
-                <sphereGeometry args={[0.011, 6, 6]} />
+              <mesh key={s} position={[0.2, 0.015, s * 0.036]}>
+                <sphereGeometry args={[0.009, 6, 6]} />
                 <meshBasicMaterial color="#181210" />
               </mesh>
             ))}
-            {/* 半透明流线胸鳍 */}
-            <mesh name="finL" position={[0.07, -0.015, 0.068]} rotation={[0.15, 0.55, 0]}>
-              <circleGeometry args={[0.052, 6]} />
-              <meshStandardMaterial color={k.finColor} transparent opacity={0.72} side={THREE.DoubleSide} roughness={0.3} />
-            </mesh>
-            <mesh name="finR" position={[0.07, -0.015, -0.068]} rotation={[-0.15, -0.55, 0]}>
-              <circleGeometry args={[0.052, 6]} />
-              <meshStandardMaterial color={k.finColor} transparent opacity={0.72} side={THREE.DoubleSide} roughness={0.3} />
-            </mesh>
-            {/* 背鳍 */}
-            <mesh position={[-0.01, 0.068, 0]} rotation={[0, 0, -0.25]} scale={[0.11, 0.045, 0.012]}>
-              <sphereGeometry args={[1, 8, 6]} />
-              <meshStandardMaterial color={k.finColor} transparent opacity={0.76} roughness={0.3} />
-            </mesh>
-            {/* 飘逸叉形尾鳍 */}
-            <mesh name="tail" geometry={koiTailGeo} position={[-0.22, 0, 0]}>
-              <meshStandardMaterial color={k.finColor} transparent opacity={0.82} side={THREE.DoubleSide} roughness={0.3} />
+            {/* 河床柔和鱼影（极大增强清澈溪水立体纵深感） */}
+            <mesh position={[-0.03, -0.22, 0.04]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.32, 0.085, 1]}>
+              <circleGeometry args={[1, 14]} />
+              <meshBasicMaterial color="#152b33" transparent opacity={0.28} depthWrite={false} />
             </mesh>
           </group>
         ))}
       </group>
 
-      {/* 1024px 高清丝滑水面倒影（彻底消除近景像素马赛克锯齿） */}
+      {/* 1024px 高清镜面倒影溪水 + 有机流动水波焦散（彻底删除假波点反光网格！） */}
       {quality === 'cinema' ? (
         <>
-          <mesh geometry={riverXYGeo} position={[0, -0.07, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <mesh geometry={riverXYGeo} position={[0, -0.075, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
             <MeshReflectorMaterial
-              blur={[180, 70]}
+              blur={[140, 50]}
               resolution={1024}
-              mixBlur={0.82}
-              mixStrength={2.15}
-              roughness={0.14}
-              depthScale={0.28}
+              mixBlur={0.78}
+              mixStrength={2.25}
+              roughness={0.12}
+              depthScale={0.25}
               minDepthThreshold={0.4}
               maxDepthThreshold={1.25}
               color={waterBaseColor}
-              metalness={0.1}
-              mirror={0.82}
+              metalness={0.12}
+              mirror={0.84}
               normalMap={textures.waterNormalTex}
-              normalScale={new THREE.Vector2(0.09, 0.09)}
+              normalScale={new THREE.Vector2(0.08, 0.08)}
               transparent
-              opacity={0.7}
+              opacity={0.64}
             />
           </mesh>
-          <mesh geometry={riverXYGeo} position={[0, -0.058, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}>
+          {/* 自然丝滑的水流纹路 + 水底阳光焦散网 + 柔边岸线过渡（零规则白点！） */}
+          <mesh geometry={riverXYGeo} position={[0, -0.062, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3}>
             <shaderMaterial
               transparent
               depthWrite={false}
-              uniforms={foamUniforms}
+              uniforms={causticsUniforms}
               vertexShader={`
                 varying vec2 vUv;
                 varying vec3 vW;
@@ -426,16 +574,56 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
                 uniform float uTime, uNight;
                 varying vec2 vUv;
                 varying vec3 vW;
+
+                float hash21(vec2 p) {
+                  p = fract(p * vec2(123.34, 456.21));
+                  p += dot(p, p + 45.32);
+                  return fract(p.x * p.y);
+                }
+
+                float vnoise(vec2 p) {
+                  vec2 i = floor(p);
+                  vec2 f = fract(p);
+                  f = f * f * (3.0 - 2.0 * f);
+                  float a = hash21(i);
+                  float b = hash21(i + vec2(1.0, 0.0));
+                  float c = hash21(i + vec2(0.0, 1.0));
+                  float d = hash21(i + vec2(1.0, 1.0));
+                  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+                }
+
+                // 有机域扭曲流动波纹（彻底告别规则白点！）
+                float causticWeb(vec2 uv, float t) {
+                  vec2 p = uv * vec2(0.75, 1.45);
+                  vec2 warp = vec2(
+                    vnoise(p * 1.6 + vec2(-t * 0.45, t * 0.18)),
+                    vnoise(p * 1.6 + vec2(t * 0.25, -t * 0.35) + 5.2)
+                  );
+                  float n1 = vnoise((p + warp * 0.85) * 2.2 - vec2(t * 0.65, 0.0));
+                  float n2 = vnoise((p - warp * 0.65) * 3.1 - vec2(t * 0.9, t * 0.2));
+                  float ridge = 1.0 - abs(n1 - n2) * 2.4;
+                  return pow(clamp(ridge, 0.0, 1.0), 4.2);
+                }
+
                 void main() {
                   float edge = abs(vUv.y * 2.0 - 1.0);
-                  float organic = sin(vW.x * 1.9 - uTime * 1.8) * 0.45
-                                + cos(vW.x * 4.3 + vW.z * 2.7 - uTime * 2.5) * 0.35
-                                + sin(vW.x * 8.1 - uTime * 3.1) * 0.2;
-                  float foam = smoothstep(0.75, 0.96, edge + organic * 0.12) * smoothstep(0.05, 0.65, organic + 0.35);
-                  float sparkle = smoothstep(0.91, 0.995, sin(vW.x * 6.2 - uTime * 2.8) * cos(vW.z * 7.5 + uTime * 1.7));
-                  vec3 col = mix(vec3(0.98, 0.99, 1.0), vec3(0.75, 0.85, 1.0), uNight);
-                  float alpha = foam * 0.32 + sparkle * 0.3 * (1.0 - uNight * 0.5);
-                  if (alpha < 0.01) discard;
+                  // 柔和羽化水岸边缘，彻底消除生硬的几何河道切边
+                  float edgeFeather = smoothstep(0.99, 0.72, edge);
+                  float web = causticWeb(vW.xz, uTime);
+                  float flowStreak = vnoise(vec2(vW.x * 0.6 - uTime * 0.85, vW.z * 3.2)) * 0.5
+                                   + vnoise(vec2(vW.x * 1.3 - uTime * 1.25, vW.z * 5.8)) * 0.5;
+                  float softShoreFoam = smoothstep(0.76, 0.94, edge + (flowStreak - 0.5) * 0.16) * edgeFeather;
+
+                  vec3 causticCol = mix(vec3(0.86, 0.98, 1.0), vec3(0.55, 0.72, 0.95), uNight);
+                  vec3 foamCol = mix(vec3(0.96, 0.99, 1.0), vec3(0.68, 0.78, 0.96), uNight);
+
+                  float causticAlpha = web * 0.24 * edgeFeather * (1.0 - uNight * 0.6);
+                  float streakAlpha = smoothstep(0.68, 0.92, flowStreak) * 0.1 * edgeFeather * (1.0 - uNight * 0.5);
+                  float foamAlpha = softShoreFoam * 0.28;
+
+                  float alpha = clamp(causticAlpha + streakAlpha + foamAlpha, 0.0, 0.55);
+                  if (alpha < 0.008) discard;
+                  vec3 col = mix(causticCol, foamCol, clamp(foamAlpha / max(alpha, 0.001), 0.0, 1.0));
                   gl_FragColor = vec4(col, alpha);
                 }
               `}
@@ -455,7 +643,7 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
               void main() {
                 vUv = uv;
                 vec4 wp = modelMatrix * vec4(position, 1.0);
-                wp.y += sin(wp.x * 1.1 - uTime * 2.4 + wp.z * 0.9) * 0.02;
+                wp.y += sin(wp.x * 1.1 - uTime * 2.4 + wp.z * 0.9) * 0.018;
                 vW = wp.xyz;
                 gl_Position = projectionMatrix * viewMatrix * wp;
               }
@@ -468,15 +656,14 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
               void main() {
                 vec2 p = vW.xz;
                 float edge = abs(vUv.y * 2.0 - 1.0);
-                float flow = sin(p.x * 2.4 - uTime * 3.0 + sin(p.y * 2.4) * 1.2) * cos(p.y * 3.2 + uTime * 1.5);
-                vec3 base = mix(vec3(0.28, 0.74, 0.88), vec3(0.56, 0.90, 0.98), smoothstep(-0.3, 0.85, flow));
-                float bankMask = smoothstep(0.18, 0.92, edge) * (0.58 + 0.42 * sin(p.x * 0.55 + uTime * 0.6));
-                base = mix(base, uBankTint, bankMask * 0.48 * (1.0 - uNight * 0.5));
-                base += vec3(0.24, 0.30, 0.32) * smoothstep(0.68, 0.96, flow) * (1.0 - uNight * 0.65);
+                float flow = sin(p.x * 2.2 - uTime * 2.6 + sin(p.y * 2.4) * 1.2) * 0.5 + 0.5;
+                vec3 base = mix(vec3(0.24, 0.68, 0.84), vec3(0.50, 0.86, 0.96), flow);
+                float bankMask = smoothstep(0.22, 0.92, edge) * (0.58 + 0.42 * sin(p.x * 0.55 + uTime * 0.5));
+                base = mix(base, uBankTint, bankMask * 0.44 * (1.0 - uNight * 0.5));
                 base = mix(base, base * vec3(0.28, 0.34, 0.62), uNight);
-                float foam = smoothstep(0.76, 0.96, edge) * (0.5 + 0.5 * sin(p.x * 3.0 - uTime * 2.5));
-                vec3 col = mix(base, vec3(0.98, 0.99, 1.0), foam * 0.5);
-                float alpha = mix(0.42, 0.68, 1.0 - edge * 0.42) * smoothstep(1.0, 0.84, edge);
+                float foam = smoothstep(0.76, 0.95, edge) * (0.5 + 0.5 * sin(p.x * 2.8 - uTime * 2.2));
+                vec3 col = mix(base, vec3(0.96, 0.99, 1.0), foam * 0.45);
+                float alpha = mix(0.42, 0.66, 1.0 - edge * 0.4) * smoothstep(0.99, 0.78, edge);
                 gl_FragColor = vec4(col, alpha);
               }
             `}

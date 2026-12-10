@@ -19,7 +19,7 @@ interface TreeSkeleton {
   crownCenter: THREE.Vector3;
 }
 
-/** 构造苍劲弯曲的 16 边形光滑樱花老树骨架，并精准记录所有枝梢花簇生长点 */
+/** 构造枝繁叶茂的多层樱花老树骨架（7 根高低错落主枝 + 14 根二级枝杈 + 顶部主冠 = 24 个花簇锚点） */
 function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
   const P: number[] = [];
   const N: number[] = [];
@@ -66,10 +66,10 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
     [
       new THREE.Vector3(0, -0.18, 0),
       new THREE.Vector3(0.28 * leanDir, 1.3, -0.12),
-      new THREE.Vector3(-0.14 * leanDir, 2.7, 0.16),
-      new THREE.Vector3(0.14 * leanDir, 3.88, -0.06),
+      new THREE.Vector3(-0.14 * leanDir, 2.75, 0.16),
+      new THREE.Vector3(0.14 * leanDir, 4.0, -0.06),
     ],
-    0.31,
+    0.32,
     0.095,
     14,
     16
@@ -80,8 +80,8 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
     addTube(
       [
         trunk.getPoint(0.08),
-        new THREE.Vector3(Math.cos(a) * 0.42, 0.1, Math.sin(a) * 0.42),
-        new THREE.Vector3(Math.cos(a) * 0.82, -0.14, Math.sin(a) * 0.82),
+        new THREE.Vector3(Math.cos(a) * 0.44, 0.1, Math.sin(a) * 0.44),
+        new THREE.Vector3(Math.cos(a) * 0.86, -0.14, Math.sin(a) * 0.86),
       ],
       0.14,
       0.035,
@@ -90,53 +90,63 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
     );
   }
 
+  // 树冠顶部丰满主穹顶锚点
   const topTip = trunk.getPoint(1.0);
   nodes.push({
     pos: topTip.clone().add(new THREE.Vector3(0, 0.52, 0)),
     lobeCenter: topTip.clone().add(new THREE.Vector3(0, 0.42, 0)),
-    radius: 1.28,
+    radius: 1.42,
+  });
+  nodes.push({
+    pos: trunk.getPoint(0.82).add(new THREE.Vector3(0, 0.28, 0)),
+    lobeCenter: topTip.clone(),
+    radius: 1.22,
   });
 
-  // 5 根自然弯曲主枝 + 10 根细二级枝杈
-  for (let b = 0; b < 5; b++) {
-    const p0 = trunk.getPoint(0.48 + (b / 5) * 0.45);
-    const ang = (b / 5) * Math.PI * 2 + 0.3 * leanDir;
+  // 7 根高低错落主枝（下层舒展华盖 + 中上层丰满枝冠）+ 14 根细二级枝杈
+  for (let b = 0; b < 7; b++) {
+    const tier = b / 6;
+    const p0 = trunk.getPoint(0.42 + tier * 0.54);
+    const ang = (b / 7) * Math.PI * 2 + 0.35 * leanDir + (b % 2) * 0.18;
     const dx = Math.cos(ang);
     const dz = Math.sin(ang);
     const perpX = -dz;
     const perpZ = dx;
-    const twist = (b % 2 === 0 ? 1 : -1) * 0.24;
+    const twist = (b % 2 === 0 ? 1 : -1) * 0.26;
+    const reach = 2.45 - tier * 0.55;
+    const rise = 1.05 + tier * 0.42;
 
     const limb = addTube(
       [
         p0,
-        new THREE.Vector3(p0.x + dx * 1.05 + perpX * twist, p0.y + 0.68, p0.z + dz * 1.05 + perpZ * twist),
-        new THREE.Vector3(p0.x + dx * 2.15, p0.y + 1.15, p0.z + dz * 2.15),
+        new THREE.Vector3(p0.x + dx * reach * 0.5 + perpX * twist, p0.y + rise * 0.62, p0.z + dz * reach * 0.5 + perpZ * twist),
+        new THREE.Vector3(p0.x + dx * reach, p0.y + rise, p0.z + dz * reach),
       ],
-      0.105,
-      0.016,
+      0.105 - tier * 0.02,
+      0.015,
       8,
       10
     );
 
-    const lobeCenter = limb.getPoint(0.92);
-    nodes.push({ pos: limb.getPoint(0.72), lobeCenter, radius: 0.96 });
-    nodes.push({ pos: limb.getPoint(1.0), lobeCenter, radius: 1.12 });
+    const lobeCenter = limb.getPoint(0.9);
+    nodes.push({ pos: limb.getPoint(0.68), lobeCenter, radius: 1.08 });
+    nodes.push({ pos: limb.getPoint(1.0), lobeCenter, radius: 1.24 });
 
     for (const side of [-1, 1]) {
-      const sp0 = limb.getPoint(0.42 + (side > 0 ? 0.32 : 0.14));
-      const sang = ang + side * 0.65;
+      const sp0 = limb.getPoint(0.38 + (side > 0 ? 0.34 : 0.14));
+      const sang = ang + side * 0.66;
+      const subLen = 0.88 - tier * 0.16;
       const sub = addTube(
         [
           sp0,
-          new THREE.Vector3(sp0.x + Math.cos(sang) * 0.82, sp0.y + 0.38, sp0.z + Math.sin(sang) * 0.82),
+          new THREE.Vector3(sp0.x + Math.cos(sang) * subLen, sp0.y + 0.38, sp0.z + Math.sin(sang) * subLen),
         ],
         0.036,
         0.008,
         5,
         8
       );
-      nodes.push({ pos: sub.getPoint(0.94), lobeCenter, radius: 0.88 });
+      nodes.push({ pos: sub.getPoint(0.92), lobeCenter, radius: 0.98 });
     }
   }
 
@@ -145,15 +155,14 @@ function buildBranchTreeSkeleton(leanDir: number): TreeSkeleton {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   geo.setIndex(I);
-  return { geo, nodes, crownCenter: new THREE.Vector3(0.08 * leanDir, 4.25, 0) };
+  return { geo, nodes, crownCenter: new THREE.Vector3(0.08 * leanDir, 4.35, 0) };
 }
 
 /**
- * 核心升级：100% 真 3D 精雕樱花花束几何体（每束含 10 朵 3D 碗状缺刻五瓣樱花 + 3 片 3D V 形折痕嫩叶 + 3 颗尖水滴花苞）
- * 彻底告别多面体粉石块与模糊贴纸，任何角度、任意放大拉近均片片分明、精细锐利！
+ * 100% 真 3D 精雕繁茂花束（每束含 14 朵立体碗状缺刻 5 瓣樱花 + 5 片 V 形折痕 3D 嫩叶 + 4 颗尖水滴花苞）
  */
 function build3DSculptedBouquetGeo() {
-  const rng = makeRng(8848);
+  const rng = makeRng(8849);
   const P: number[] = [];
   const N: number[] = [];
   const C: number[] = [];
@@ -177,7 +186,6 @@ function build3DSculptedBouquetGeo() {
     e1.subVectors(p1, p0);
     e2.subVectors(p2, p0);
     fN.crossVectors(e1, e2).normalize();
-    // 58% 真实花瓣面法线 + 42% 花束柔顺外向法线：兼顾片片分明的立体边缘与柔和整体光影
     fN.lerp(softOutwardDir, 0.42).normalize();
 
     P.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
@@ -185,7 +193,6 @@ function build3DSculptedBouquetGeo() {
     C.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b);
   };
 
-  // 颜色体系：深玫粉花心 -> 柔粉中瓣 -> 奶油白缺刻瓣尖
   const cHeart = new THREE.Color('#e06490');
   const cMidPal = ['#ffb8d2', '#ffc6db', '#ffaec9', '#ffd2e3'].map((c) => new THREE.Color(c));
   const cTip = new THREE.Color('#fff9fb');
@@ -197,14 +204,15 @@ function build3DSculptedBouquetGeo() {
   const cBudBase = new THREE.Color('#c44d78');
   const cBudTip = new THREE.Color('#ffbfd6');
 
-  // 1. 构造 10 朵朝向各异的真 3D 碗状 5 瓣樱花
-  for (let f = 0; f < 10; f++) {
-    const phi = Math.acos(1 - 2 * ((f + 0.5) / 10));
+  // 1. 14 朵饱满真 3D 碗状 5 瓣樱花
+  const numFlowers = 14;
+  for (let f = 0; f < numFlowers; f++) {
+    const phi = Math.acos(1 - 2 * ((f + 0.5) / numFlowers));
     const theta = Math.PI * (1 + Math.sqrt(5)) * f + rng() * 0.4;
-    const rad = f === 0 ? 0.04 : 0.14 + rng() * 0.15;
+    const rad = f < 2 ? 0.06 + rng() * 0.05 : 0.16 + rng() * 0.18;
 
     const fx = Math.sin(phi) * Math.cos(theta) * rad;
-    const fy = Math.cos(phi) * rad * 0.8;
+    const fy = Math.cos(phi) * rad * 0.82;
     const fz = Math.sin(phi) * Math.sin(theta) * rad;
 
     const center = new THREE.Vector3(fx, fy, fz);
@@ -214,7 +222,7 @@ function build3DSculptedBouquetGeo() {
     const spin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * Math.PI * 2);
     q.multiply(spin);
 
-    const flowerR = 0.072 + rng() * 0.032;
+    const flowerR = 0.082 + rng() * 0.036;
     const cMid = cMidPal[f % cMidPal.length];
 
     const toWorld = (lx: number, ly: number, lz: number) =>
@@ -228,14 +236,13 @@ function build3DSculptedBouquetGeo() {
       const pz = ca;
 
       const r = flowerR * (0.92 + rng() * 0.16);
-      const cup = r * 0.28; // 立体碗状上翘弧度
+      const cup = r * 0.28;
 
-      // 6 顶点精雕单瓣：花心根部 -> 左右宽肩 -> 左右瓣尖 -> 樱花标志性 V 形缺刻
       const pBase = toWorld(ca * r * 0.08, 0, sa * r * 0.08);
-      const pMidL = toWorld(ca * r * 0.52 + px * r * 0.34, cup * 0.42, sa * r * 0.52 + pz * r * 0.34);
-      const pMidR = toWorld(ca * r * 0.52 - px * r * 0.34, cup * 0.42, sa * r * 0.52 - pz * r * 0.34);
-      const pTipL = toWorld(ca * r * 0.98 + px * r * 0.18, cup, sa * r * 0.98 + pz * r * 0.18);
-      const pTipR = toWorld(ca * r * 0.98 - px * r * 0.18, cup, sa * r * 0.98 - pz * r * 0.18);
+      const pMidL = toWorld(ca * r * 0.52 + px * r * 0.35, cup * 0.42, sa * r * 0.52 + pz * r * 0.35);
+      const pMidR = toWorld(ca * r * 0.52 - px * r * 0.35, cup * 0.42, sa * r * 0.52 - pz * r * 0.35);
+      const pTipL = toWorld(ca * r * 0.98 + px * r * 0.19, cup, sa * r * 0.98 + pz * r * 0.19);
+      const pTipR = toWorld(ca * r * 0.98 - px * r * 0.19, cup, sa * r * 0.98 - pz * r * 0.19);
       const pNotch = toWorld(ca * r * 0.81, cup * 0.86, sa * r * 0.81);
 
       pushTri(pBase, pMidL, pNotch, cHeart, cMid, cMid, outDir);
@@ -245,17 +252,17 @@ function build3DSculptedBouquetGeo() {
     }
   }
 
-  // 2. 构造 3 片精致 V 形折痕 3D 初春嫩叶（点缀于花簇外缘，增加清爽生机）
-  for (let l = 0; l < 3; l++) {
-    const ang = (l / 3) * Math.PI * 2 + rng() * 0.8;
-    const base = new THREE.Vector3(Math.cos(ang) * 0.18, -0.05 + rng() * 0.08, Math.sin(ang) * 0.18);
-    const outDir = new THREE.Vector3(Math.cos(ang), 0.32, Math.sin(ang)).normalize();
+  // 2. 5 片精致 V 形折痕 3D 初春嫩叶
+  for (let l = 0; l < 5; l++) {
+    const ang = (l / 5) * Math.PI * 2 + rng() * 0.65;
+    const base = new THREE.Vector3(Math.cos(ang) * 0.2, -0.06 + rng() * 0.12, Math.sin(ang) * 0.2);
+    const outDir = new THREE.Vector3(Math.cos(ang), 0.3, Math.sin(ang)).normalize();
     const side = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang));
     const up = new THREE.Vector3().crossVectors(side, outDir).normalize();
 
-    const len = 0.14 + rng() * 0.05;
-    const w = len * 0.34;
-    const fold = len * 0.09; // 叶片沿主脉自然 V 形微折，受光极有立体感
+    const len = 0.15 + rng() * 0.055;
+    const w = len * 0.35;
+    const fold = len * 0.09;
 
     const p0 = base.clone();
     const pMidC = base.clone().addScaledVector(outDir, len * 0.52).addScaledVector(up, -fold * 0.4);
@@ -269,14 +276,14 @@ function build3DSculptedBouquetGeo() {
     pushTri(pMidC, pTip, pMidR, cLeafMid, cLeafTip, cLeafMid, outDir);
   }
 
-  // 3. 构造 3 颗精致 3D 深粉尖水滴花苞
-  for (let b = 0; b < 3; b++) {
-    const ang = (b / 3) * Math.PI * 2 + 1.05 + rng() * 0.5;
-    const base = new THREE.Vector3(Math.cos(ang) * 0.2, 0.04 + rng() * 0.08, Math.sin(ang) * 0.2);
-    const outDir = new THREE.Vector3(Math.cos(ang), 0.55, Math.sin(ang)).normalize();
+  // 3. 4 颗深粉尖水滴花苞
+  for (let b = 0; b < 4; b++) {
+    const ang = (b / 4) * Math.PI * 2 + 0.75 + rng() * 0.45;
+    const base = new THREE.Vector3(Math.cos(ang) * 0.22, 0.04 + rng() * 0.1, Math.sin(ang) * 0.22);
+    const outDir = new THREE.Vector3(Math.cos(ang), 0.52, Math.sin(ang)).normalize();
     const side = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang));
-    const len = 0.068;
-    const w = 0.022;
+    const len = 0.072;
+    const w = 0.023;
 
     const p0 = base.clone();
     const pL = base.clone().addScaledVector(outDir, len * 0.45).addScaledVector(side, w);
@@ -326,9 +333,9 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
   const petalGeo = useMemo(() => buildPetalGeo(), []);
   const windUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
 
-  // 全场 100% 真 3D 精雕花束实例化（每棵近景主树 ~144 束 = 1,440 朵真 3D 樱花 + 432 片真 3D 嫩叶）
+  // 繁茂华盖实例化：每棵近景主树 ~300 束 = 4,200 朵真 3D 樱花 + 1,500 片真 3D 嫩叶，枝繁叶茂不秃顶！
   const { trunkMatsA, trunkMatsB, bouquetGeo, bouquetMats, bouquetCols } = useMemo(() => {
-    const rng = makeRng(733);
+    const rng = makeRng(739);
     const core: [number, number, number][] = [
       [-5.8, -5.6, 6.4],
       [5.8, -4.4, 6.6],
@@ -341,7 +348,7 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
       [-9.2, 2.6, 6.0],
       [9.5, 4.6, 6.1],
     ];
-    const outerCount = quality === 'cinema' ? 40 : 26;
+    const outerCount = quality === 'cinema' ? 38 : 24;
     const all: [number, number, number][] = [...core];
     for (let i = 0; i < outerCount; i++) {
       const a = (i / outerCount) * Math.PI * 2 + (rng() - 0.5) * 0.24;
@@ -382,14 +389,14 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
       rotYQuat.setFromAxisAngle(yAxis, treeRotY);
       tmpCenter.copy(skel.crownCenter).applyQuaternion(rotYQuat).multiplyScalar(sc).add(new THREE.Vector3(tx, ty, tz));
 
-      // 核心树 9 束/枝梢（共 189 束 = 1,890 朵真 3D 樱花/树）；远景树 2 束/枝梢（加大比例）
-      const perNode = isCore ? (quality === 'cinema' ? 9 : 5) : 2;
+      // 核心树 10 束/枝梢 × 30 锚点 = 300 束（4,200 朵 3D 樱花 + 1,500 片 3D 嫩叶），远景树 2 束/枝梢放大尺寸
+      const perNode = isCore ? (quality === 'cinema' ? 10 : 5) : 2;
 
       for (const node of skel.nodes) {
         for (let k = 0; k < perNode; k++) {
           const theta = rng() * Math.PI * 2;
           const phi = Math.acos(2 * rng() - 1);
-          const dist = Math.pow(rng(), 0.56) * node.radius * 1.05 * sc;
+          const dist = Math.pow(rng(), 0.54) * node.radius * 1.08 * sc;
 
           const ox = Math.sin(phi) * Math.cos(theta) * dist;
           const oy = Math.cos(phi) * dist * 0.72;
@@ -401,16 +408,15 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
             .multiplyScalar(sc)
             .add(new THREE.Vector3(tx + ox, ty + oy, tz + oz));
 
-          const bScale = (isCore ? 0.92 + rng() * 0.45 : 1.55 + rng() * 0.55) * sc;
+          const bScale = (isCore ? 1.08 + rng() * 0.48 : 1.75 + rng() * 0.6) * sc;
           dm.position.copy(tmpPos);
           dm.rotation.set((rng() - 0.5) * 1.4, rng() * Math.PI * 2, (rng() - 0.5) * 1.4);
           dm.scale.setScalar(bScale);
           dm.updateMatrix();
           bMats.push(dm.matrix.clone());
 
-          // 冠内径向 AO：贴近树干内膛的花束自然微暗偏柔玫紫，外缘迎光花梢明快通透
-          const dCenter = tmpPos.distanceTo(tmpCenter) / (3.1 * sc);
-          const hNorm = THREE.MathUtils.clamp((tmpPos.y - (ty + ht * 0.36)) / (ht * 0.6), 0, 1);
+          const dCenter = tmpPos.distanceTo(tmpCenter) / (3.3 * sc);
+          const hNorm = THREE.MathUtils.clamp((tmpPos.y - (ty + ht * 0.35)) / (ht * 0.62), 0, 1);
           const ao = THREE.MathUtils.clamp(0.58 + dCenter * 0.24 + hNorm * 0.26, 0.56, 1.0);
           crownAOs.push(ao);
           bCols.push(pal[(idx + k) % pal.length]);
@@ -425,7 +431,6 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
 
   useEffect(() => () => bouquetGeo.dispose(), [bouquetGeo]);
 
-  // 精雕 3D 樱花瓣次表面透光（SSS）+ 微风轻颤材质
   const bouquetMat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -433,7 +438,7 @@ export function SakuraTrees({ quality, textures, burstEvent, onTreeClick }: Saku
       metalness: 0,
       side: THREE.DoubleSide,
     });
-    m.customProgramCacheKey = () => 'sakura-3d-sculpted-petals-v8';
+    m.customProgramCacheKey = () => 'sakura-3d-sculpted-petals-v9';
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = windUniforms.uTime;
       sh.vertexShader =
@@ -470,8 +475,7 @@ varying vec3 vPetalWPos;
 ` +
         sh.fragmentShader.replace(
           '#include <dithering_fragment>',
-          `// 冠内柔和玫紫体积暗部 + 阳光穿透真 3D 花瓣的奶油粉背光 SSS
-           vec3 _aoTint = mix(vec3(0.84, 0.66, 0.78), vec3(1.05, 1.03, 1.02), vCrownAO);
+          `vec3 _aoTint = mix(vec3(0.84, 0.66, 0.78), vec3(1.05, 1.03, 1.02), vCrownAO);
            gl_FragColor.rgb *= _aoTint;
            vec3 _vDir = normalize(cameraPosition - vPetalWPos);
            float _rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), _vDir)), 0.0, 1.0), 2.0);
@@ -673,7 +677,7 @@ varying vec3 vPetalWPos;
         <meshStandardMaterial {...barkMatProps} />
       </instancedMesh>
 
-      {/* 100% 真 3D 精雕樱花与嫩叶花束（零多面体石块、零模糊贴纸，片片分明！） */}
+      {/* 枝繁叶茂 · 100% 真 3D 精雕樱花与嫩叶花束 */}
       <instancedMesh
         ref={crownRef}
         args={[bouquetGeo, bouquetMat, bouquetMats.length]}
