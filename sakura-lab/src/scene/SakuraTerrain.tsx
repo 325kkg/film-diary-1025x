@@ -267,7 +267,7 @@ export function SakuraTerrain({ tod, quality, textures, onGroundClick }: SakuraT
   const koiGeo = useMemo(() => buildUnifiedKoiGeo(), []);
 
   // 三种真实锦鲤贴图 + GPU S 型游动形变着色器材质
-  const koiTimeUniform = useMemo(() => ({ uTime: { value: 0 } }), []);
+  const koiTimeUniform = useMemo(() => ({ value: 0 }), []);
   const koiMaterials = useMemo(() => {
     const variants: ('kohaku' | 'sanke' | 'gold')[] = ['kohaku', 'sanke', 'gold'];
     return variants.map((v, idx) => {
