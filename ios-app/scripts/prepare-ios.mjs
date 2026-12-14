@@ -3,13 +3,14 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 
 const root = process.cwd();
-const appName = (process.env.APP_NAME || '胶片日记').trim() || '胶片日记';
+const displayName = (process.env.APP_NAME || '胶片日记').trim() || '胶片日记';
+const asciiName = /^[A-Za-z0-9 ]+$/.test(displayName) ? displayName : 'FilmDiary';
 const bundleId = (process.env.BUNDLE_ID || 'com.kkg.filmdiary').trim() || 'com.kkg.filmdiary';
 
-// 1. Update capacitor.config.json
+// 1. Update capacitor.config.json (ASCII appName so SideStore/Apple appIdName always succeeds)
 const capCfgPath = path.join(root, 'capacitor.config.json');
 const capCfg = JSON.parse(fs.readFileSync(capCfgPath, 'utf8'));
-capCfg.appName = appName;
+capCfg.appName = asciiName;
 capCfg.appId = bundleId;
 fs.writeFileSync(capCfgPath, JSON.stringify(capCfg, null, 2) + '\n', 'utf8');
 
@@ -80,7 +81,7 @@ if (fs.existsSync(splashSrc) && fs.existsSync(splashDir)) {
   }
 }
 
-// 7. Patch Info.plist (display name, permissions, URL scheme, map schemes, status bar)
+// 7. Patch Info.plist (ASCII CFBundleDisplayName/CFBundleName for SideStore + zh-Hans localization)
 const plistPath = path.join(appDir, 'Info.plist');
 let plist = fs.readFileSync(plistPath, 'utf8');
 const escapeXml = (s) =>
@@ -88,42 +89,51 @@ const escapeXml = (s) =>
 
 plist = plist.replace(
   /(<key>CFBundleDisplayName<\/key>\s*<string>)([\s\S]*?)(<\/string>)/,
-  `$1${escapeXml(appName)}$3`
+  `$1${escapeXml(asciiName)}$3`
+);
+plist = plist.replace(
+  /(<key>CFBundleName<\/key>\s*<string>)([\s\S]*?)(<\/string>)/,
+  `$1${escapeXml(asciiName)}$3`
 );
 
 const extraPlistEntries = `
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>用于在高德地图中定位当前位置，记录美食与足迹</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>用于从相册选择照片上传到胶片日记</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>用于将胶片照片保存到系统相册</string>
-	<key>NSCameraUsageDescription</key>
-	<string>用于拍摄照片添加到胶片日记</string>
-	<key>UIStatusBarStyle</key>
-	<string>UIStatusBarStyleDarkContent</string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>iosamap</string>
-		<string>baidumap</string>
-	</array>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>${escapeXml(bundleId)}</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>filmdiary</string>
-			</array>
-		</dict>
-	</array>
+\t<key>CFBundleLocalizations</key>
+\t<array>
+\t\t<string>zh-Hans</string>
+\t\t<string>zh-Hant</string>
+\t\t<string>en</string>
+\t</array>
+\t<key>NSLocationWhenInUseUsageDescription</key>
+\t<string>用于在高德地图中定位当前位置，记录美食与足迹</string>
+\t<key>NSPhotoLibraryUsageDescription</key>
+\t<string>用于从相册选择照片上传到胶片日记</string>
+\t<key>NSPhotoLibraryAddUsageDescription</key>
+\t<string>用于将胶片照片保存到系统相册</string>
+\t<key>NSCameraUsageDescription</key>
+\t<string>用于拍摄照片添加到胶片日记</string>
+\t<key>UIStatusBarStyle</key>
+\t<string>UIStatusBarStyleDarkContent</string>
+\t<key>LSApplicationQueriesSchemes</key>
+\t<array>
+\t\t<string>iosamap</string>
+\t\t<string>baidumap</string>
+\t</array>
+\t<key>CFBundleURLTypes</key>
+\t<array>
+\t\t<dict>
+\t\t\t<key>CFBundleURLName</key>
+\t\t\t<string>${escapeXml(bundleId)}</string>
+\t\t\t<key>CFBundleURLSchemes</key>
+\t\t\t<array>
+\t\t\t\t<string>filmdiary</string>
+\t\t\t</array>
+\t\t</dict>
+\t</array>
 `;
 
 if (!plist.includes('NSLocationWhenInUseUsageDescription')) {
-  plist = plist.replace(/<\/dict>\s*<\/plist>/, `${extraPlistEntries}</dict>
-</plist>`);
+  plist = plist.replace(/<\/dict>\s*<\/plist>/, `${extraPlistEntries}</dict>\n</plist>`);
 }
 fs.writeFileSync(plistPath, plist, 'utf8');
 
-console.log(`Prepared iOS project: appName="${appName}", bundleId="${bundleId}"`);
+console.log(`Prepared iOS project: asciiName="${asciiName}", localizedDisplayName="${displayName}", bundleId="${bundleId}"`);

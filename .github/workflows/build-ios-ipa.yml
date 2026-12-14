@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       app_name:
-        description: "App 桌面显示名称（默认：胶片日记）"
+        description: "App 桌面显示名称（支持中文，默认：胶片日记）"
         required: false
         default: "胶片日记"
       bundle_id:
@@ -71,12 +71,22 @@ jobs:
             ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS=YES \
             build
 
-      - name: Package FilmDiary.ipa
+      - name: Package FilmDiary.ipa (with zh-Hans localized Home Screen name)
         working-directory: ./ios-app/ios/App
+        env:
+          APP_NAME: ${{ inputs.app_name || '胶片日记' }}
         run: |
           rm -rf Payload ../../FilmDiary.ipa
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          for lang in zh-Hans zh-Hant; do
+            mkdir -p "Payload/App.app/${lang}.lproj"
+            cat > "Payload/App.app/${lang}.lproj/InfoPlist.strings" << STRINGS_EOF
+          "CFBundleDisplayName" = "${APP_NAME}";
+          "CFBundleName" = "${APP_NAME}";
+          STRINGS_EOF
+            plutil -lint "Payload/App.app/${lang}.lproj/InfoPlist.strings"
+          done
           zip -r -y ../../FilmDiary.ipa Payload
           ls -lh ../../FilmDiary.ipa
 
@@ -97,4 +107,4 @@ jobs:
           git push origin :refs/tags/ios-latest 2>/dev/null || true
           gh release create ios-latest ios-app/FilmDiary.ipa \
             --title "iPhone App 最新版（${APP_NAME}）" \
-            --notes "内置完整《胶片日记》+ 电影级 3D 四场景 v13 + 4 套手机内可切图标。Bundle ID: ${BUNDLE_ID}。请用 iPhone Safari 点击下方 FilmDiary.ipa 下载并导入 SideStore 安装。"
+            --notes "内置完整《胶片日记》+ 电影级 3D 四场景 v13 + 4 套手机内可切图标（已适配 SideStore 纯英文 App ID 校验 + 中文桌面显示名）。Bundle ID: ${BUNDLE_ID}。请用 iPhone Safari 点击下方 FilmDiary.ipa 下载并导入 SideStore 安装。"
