@@ -1,11 +1,16 @@
 import { type MutableRefObject, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { SceneId } from '../types';
 import type { SceneTextureBundle } from './textures';
 import { HotSwapSlot } from './GlbSlot';
 import { getWalkH, isWalkable, makeRng } from './terrain';
 
 interface PetKangKangProps {
+  sceneId: SceneId;
+  spawnPos?: [number, number, number];
+  getWalkHeight?: (x: number, z: number) => number;
+  checkWalkable?: (x: number, z: number) => boolean;
   textures: SceneTextureBundle;
   walkTarget: THREE.Vector3 | null;
   petPosRef: MutableRefObject<THREE.Vector3>;
@@ -726,7 +731,16 @@ function buildTailWoolInstances(): TuftEntry[] {
   return list;
 }
 
-export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: PetKangKangProps) {
+export function PetKangKang({
+  sceneId,
+  spawnPos = [0.2, 0.2, 3.0],
+  getWalkHeight = getWalkH,
+  checkWalkable = isWalkable,
+  textures,
+  walkTarget,
+  petPosRef,
+  onPetClick,
+}: PetKangKangProps) {
   const rootRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
@@ -833,8 +847,18 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
     };
   }, [assets]);
 
+  useEffect(() => {
+    targetRef.current = null;
+    if (rootRef.current) {
+      const sy = getWalkHeight(spawnPos[0], spawnPos[2]);
+      rootRef.current.position.set(spawnPos[0], sy, spawnPos[2]);
+      rootRef.current.rotation.y = 0;
+      petPosRef.current.set(spawnPos[0], sy, spawnPos[2]);
+    }
+  }, [sceneId, spawnPos, getWalkHeight, petPosRef]);
+
   if (walkTarget && (!targetRef.current || !targetRef.current.equals(walkTarget))) {
-    if (isWalkable(walkTarget.x, walkTarget.z)) {
+    if (checkWalkable(walkTarget.x, walkTarget.z)) {
       targetRef.current = walkTarget.clone();
     }
   }
@@ -858,8 +882,8 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
         const step = Math.min(dist, 2.5 * dt);
         const nx = root.position.x + (dx / dist) * step;
         const nz = root.position.z + (dz / dist) * step;
-        if (isWalkable(nx, nz)) {
-          root.position.set(nx, getWalkH(nx, nz), nz);
+        if (checkWalkable(nx, nz)) {
+          root.position.set(nx, getWalkHeight(nx, nz), nz);
         } else {
           targetRef.current = null;
         }
@@ -958,7 +982,7 @@ export function PetKangKang({ textures, walkTarget, petPosRef, onPetClick }: Pet
     <group
       ref={rootRef}
       name="Pet"
-      position={[0.2, getWalkH(0.2, 3.0), 3.0]}
+      position={[spawnPos[0], getWalkHeight(spawnPos[0], spawnPos[2]), spawnPos[2]]}
       onClick={(e) => {
         if (e.delta > 6) return;
         e.stopPropagation();

@@ -2,10 +2,11 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
-import type { QualityTier, TimeOfDay, WeatherMode } from '../types';
+import type { QualityTier, SceneId, TimeOfDay, WeatherMode } from '../types';
 import { makeRng } from './terrain';
 
 interface AtmosphereProps {
+  sceneId: SceneId;
   tod: TimeOfDay;
   weather: WeatherMode;
   quality: QualityTier;
@@ -88,7 +89,7 @@ const PALETTES: Record<
   },
 };
 
-export function Atmosphere({ tod, weather, quality }: AtmosphereProps) {
+export function Atmosphere({ sceneId, tod, weather, quality }: AtmosphereProps) {
   const dirRef = useRef<THREE.DirectionalLight>(null);
   const hemiRef = useRef<THREE.HemisphereLight>(null);
   const fogRef = useRef<THREE.FogExp2>(null);
@@ -333,10 +334,10 @@ export function Atmosphere({ tod, weather, quality }: AtmosphereProps) {
 
     godRayUniforms.uTime.value = t;
     godRayUniforms.uColor.value.lerp(targets.rayColor.set(p.rayColor), k);
-    const wantRay = weather === 'rain' ? 0 : p.rayOpacity;
+    const wantRay = weather === 'rain' || sceneId === 'room' ? 0 : p.rayOpacity;
     godRayUniforms.uOpacity.value += (wantRay - godRayUniforms.uOpacity.value) * k;
 
-    dappleUniforms.uOpacity.value += ((weather === 'rain' || tod === 'night' ? 0 : 0.14) - dappleUniforms.uOpacity.value) * k;
+    dappleUniforms.uOpacity.value += ((weather === 'rain' || tod === 'night' || sceneId === 'room' || sceneId === 'beach' ? 0 : 0.14) - dappleUniforms.uOpacity.value) * k;
 
     if (dirRef.current) {
       dirRef.current.color.lerp(targets.sunCol, k);
@@ -351,7 +352,8 @@ export function Atmosphere({ tod, weather, quality }: AtmosphereProps) {
     if (fogRef.current) {
       const wMul = weather === 'mist' ? 1.55 : weather === 'rain' ? 1.25 : 1.0;
       fogRef.current.color.lerp(targets.fog.set(p.fog), k);
-      fogRef.current.density += (p.fogDensity * wMul - fogRef.current.density) * k;
+      const sceneFogMul = sceneId === 'room' ? 0.18 : sceneId === 'beach' ? 0.65 : 1.0;
+      fogRef.current.density += (p.fogDensity * wMul * sceneFogMul - fogRef.current.density) * k;
     }
 
     cloudMat.uniforms.uTop.value.lerp(targets.cloudTop.set(p.cloudTop), k);
@@ -465,10 +467,12 @@ export function Atmosphere({ tod, weather, quality }: AtmosphereProps) {
         />
       </mesh>
 
-      {/* 远山连绵淡紫樱色山脊 */}
-      <mesh geometry={hillsGeo}>
-        <meshStandardMaterial vertexColors roughness={0.95} metalness={0} side={THREE.DoubleSide} />
-      </mesh>
+      {/* 远山连绵淡紫樱色山脊（海滩与小屋室内自动隐藏） */}
+      {sceneId !== 'beach' && sceneId !== 'room' && (
+        <mesh geometry={hillsGeo}>
+          <meshStandardMaterial vertexColors roughness={0.95} metalness={0} side={THREE.DoubleSide} />
+        </mesh>
+      )}
 
       {/* 动漫蓬松积云 */}
       <group ref={cloudsRef}>

@@ -387,7 +387,7 @@ function home(){
  ${moodChart()}
  <div class="card static"><h3>📊 我们的数据</h3>日记 ${rec('diary').length} 篇 · 照片 ${rec('photo').length} 张 · 情话 ${rec('letter').length} 封 · 足迹 ${ps.length} 处 · 复盘 ${rec('fight').length} 次</div>
  <p class="mut" style="text-align:center">当前账号：${esc((ME&&ME.name)||'')} · ${esc((ME&&ME.email)||'')}</p>
- <p style="text-align:center"><button class="btn o" onclick="exportData()">导出备份</button> <button class="btn o" onclick="setup(1)">修改昵称/日期</button> <button class="btn o" onclick="pwForm()">修改我的密码</button> <button class="btn o" onclick="logout()">退出登录</button> <button class="btn o" onclick="iconPick()">设置图标</button></p>`;
+ <p style="text-align:center"><button class="btn o" onclick="exportData()">导出备份</button> <button class="btn o" onclick="setup(1)">修改昵称/日期</button> <button class="btn o" onclick="pwForm()">修改我的密码</button> <button class="btn o" onclick="logout()">退出登录</button> <button class="btn o" onclick="openSakuraLab()">🌸 3D 世界</button> <button class="btn o" onclick="iconPick()">设置图标</button></p>`;
 }
 function moodChart(){
  const a=dsort(rec('mood')).reverse().slice(-14);
@@ -1346,7 +1346,7 @@ function petFullHTML(p){
  const day=Math.max(1,Math.floor((Date.now()-(p.born||Date.now()))/864e5)+1);
  const mini=(ic,v,col)=>`<div class="pfm"><span>${ic}</span><div class="pbar"><i style="width:${v}%;background:${col}"></i></div><b>${Math.round(v)}</b></div>`;
  return `<div class="pstage pfs${td?' sydst':''}">${petScene(sc)}${td?sydUI(sc):''}<div class="pet3d" id="pet3d">${petSVG(p,{uid:'pm',mood,stage:L.st})}</div><div class="pbub" id="pbub">${esc(petSayOne(p))}</div></div>
-<div class="pf-top"><button class="pfb" onclick="go('home')" aria-label="返回">←</button><div class="pf-t"><b>${esc(p.name)}</b><span>Lv.${L.lv} ${PET_STAGE[L.st]} · 第 ${day} 天</span></div>${sc==='beach'?'<button class="pfb" onclick="openIsland()" aria-label="出海探险">🚢</button>':''}<button class="pfb" onclick="pfInfo()" aria-label="成长记录">ⓘ</button><button class="pfb" onclick="openPetSet()" aria-label="设置">⚙︎</button></div>
+<div class="pf-top"><button class="pfb" onclick="go('home')" aria-label="返回">←</button><div class="pf-t"><b>${esc(p.name)}</b><span>Lv.${L.lv} ${PET_STAGE[L.st]} · 第 ${day} 天</span></div>${sc==='beach'?'<button class="pfb" onclick="openIsland()" aria-label="出海探险">🚢</button>':''}<button class="pfb" onclick="openSakuraLab()" aria-label="电影级3D四场景">🌸</button><button class="pfb" onclick="pfInfo()" aria-label="成长记录">ⓘ</button><button class="pfb" onclick="openPetSet()" aria-label="设置">⚙︎</button></div>
 <div class="pf-info" id="pfinfo" style="display:${window._pfi?'block':'none'}"><div class="row"><b>${esc(p.name)} 的成长</b><button class="btn o" style="padding:2px 10px" onclick="pfInfo()">关闭</button></div>
 <div class="row mut" style="margin-top:8px"><span>经验 ${L.t}</span><span>再 ${L.need} 升到 Lv.${L.lv+1}</span></div><div class="pbar"><i style="width:${L.pr*100}%;background:var(--acc)"></i></div>
 <p class="mut" style="margin:10px 0 4px">你们一共记录了 ${L.rec.n} 条生活（日记、照片、大事记、信、美食、心情、记账…），换来 ${L.rec.xp} 点经验和 ${L.rec.snacks} 个零食。再加上喂食和陪玩的 ${p.xp||0} 点经验。</p>${log}</div>
@@ -1382,6 +1382,17 @@ function openIsland(){
 }
 function closeIsland(){const w=document.getElementById('islwrap');if(w)w.remove()}
 window.addEventListener('message',e=>{if(e.data&&e.data.island==='exit')closeIsland()});
+/* ===== 电影级 3D 四场景（sakura-lab v13，全屏离线嵌入 + 退出即释放显存） ===== */
+function openSakuraLab(){
+ if(document.getElementById('sakwrap'))return;
+ if(window.SYD_AUDIO&&SYD_AUDIO.pause)SYD_AUDIO.pause();
+ const w=document.createElement('div');w.id='sakwrap';
+ w.style.cssText='position:fixed;inset:0;z-index:320;background:#f5e6ef';
+ w.innerHTML='<iframe src="sakura-lab/index.html" style="border:0;width:100%;height:100%;display:block" allow="fullscreen"></iframe>'
+  +'<button onclick="closeSakuraLab()" style="position:fixed;left:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:330;border:1px solid rgba(255,180,205,.7);background:rgba(255,255,255,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#3b2f25;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;box-shadow:0 4px 14px rgba(59,47,37,.18);cursor:pointer">← 返回日记</button>';
+ document.body.appendChild(w);
+}
+function closeSakuraLab(){const w=document.getElementById('sakwrap');if(w)w.remove()}
 
 async function petScn(k){const p=items.pet;if(!p)return;SYD.failed=0;SYD.failKey='';await save('pet',{...p,scene:k})}
 let ps=null;
@@ -1712,11 +1723,66 @@ function pickLink(){
  amReady(()=>new AMap.Geocoder().getLocation(ad,(st,r)=>{if(st==='complete'&&r.geocodes&&r.geocodes[0]){const g=r.geocodes[0];openForm('food',null,{lng:g.location.lng,lat:g.location.lat,pre:{name:nm,addr:g.formattedAddress||ad,kind:'想吃'}})}else toast('这个地址没能定位，请手动搜索店名')}));
 }
 function toggleRaster(){RASTER=!RASTER;try{localStorage.setItem('raster',RASTER?'1':'0')}catch(e){}alert('已切换为：'+(RASTER?'极速底图':'矢量底图')+'，页面将刷新');location.reload()}
+const APP_ICON_LIST=[
+ {id:'default',label:'康康 3/4 设定',src:'app-icons/default.png'},
+ {id:'kangkang_front',label:'康康正面萌照',src:'app-icons/kangkang_front.png'},
+ {id:'kangkang_side',label:'康康侧面萌照',src:'app-icons/kangkang_side.png'},
+ {id:'vintage_film',label:'复古胶片爱心',src:'app-icons/vintage_film.png'}
+];
+function closeIconModal(){const m=document.getElementById('iconModal');if(m)m.remove()}
+async function selectNativeIcon(id){
+ try{
+  const p=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AppIcon;
+  if(!p){toast('当前环境不支持原生切换');return}
+  await p.setIcon({name:id});
+  try{localStorage.setItem('native_icon',id)}catch(e){}
+  closeIconModal();
+  toast('桌面图标已切换 ✨');
+ }catch(e){
+  alert('切换图标失败：'+(e&&e.message?e.message:e));
+ }
+}
+async function openNativeIconModal(){
+ closeIconModal();
+ let cur='default';
+ try{
+  const p=window.Capacitor.Plugins.AppIcon;
+  const r=await p.getIcon();
+  if(r&&r.name)cur=r.name;
+ }catch(e){}
+ const m=document.createElement('div');m.id='iconModal';
+ m.style.cssText='position:fixed;inset:0;z-index:400;background:rgba(30,22,16,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+ m.onclick=e=>{if(e.target===m)closeIconModal()};
+ const cards=APP_ICON_LIST.map(it=>`<button onclick="selectNativeIcon('${it.id}')" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border-radius:12px;border:2px solid ${cur===it.id?'var(--acc)':'var(--line)'};background:${cur===it.id?'#fff7ec':'var(--pol)'};cursor:pointer;color:var(--ink)"><img src="${it.src}" alt="${it.label}" style="width:72px;height:72px;border-radius:16px;object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.15)"><span style="font-size:12px;font-weight:${cur===it.id?'700':'500'}">${it.label}${cur===it.id?' ✓':''}</span></button>`).join('');
+ m.innerHTML=`<div style="width:100%;max-width:360px;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:14px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.32)">
+  <div class="row" style="margin-bottom:10px"><h3 style="margin:0">🎨 切换 iPhone 桌面图标</h3><button class="btn o" style="padding:3px 10px" onclick="closeIconModal()">关闭</button></div>
+  <p class="mut" style="margin:0 0 12px;font-size:12px">点击下方任意一套图标，直接更换本机桌面图标（各自手机独立生效）：</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">${cards}</div>
+  <details style="background:var(--pol);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.6">
+   <summary style="cursor:pointer;font-weight:600;color:var(--acc)">想换相册任意合照 + 自定义桌面名字？</summary>
+   <div style="margin-top:6px;color:var(--ink)">iOS 系统限制无法在 App 内改名或选相册新图，用系统自带「快捷指令」30 秒搞定：<br>1. 打开 iPhone「快捷指令」→ 点右上角 <b>＋</b> → 添加操作「打开 App」→ 选择本 App<br>2. 点顶部标题 → <b>添加到主屏幕</b><br>3. 点击图标从相册选任意照片，并改成任意名字，点「添加」即可（原图标可长按「移至 App 资源库」隐藏）。</div>
+  </details>
+ </div>`;
+ document.body.appendChild(m);
+}
 function iconPick(){
+ if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.AppIcon){
+  openNativeIconModal();
+  return;
+ }
  const i=document.createElement('input');i.type='file';i.accept='image/*';
  i.onchange=()=>{const f=i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=180;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,180,180);const u=c.toDataURL('image/png');try{localStorage.setItem('icon',u)}catch(e){}applyIcon(u);save('appicon',{u});alert('图标已保存。请用 Safari 直接打开网址（不要从主屏幕图标进入），登录后再“添加到主屏幕”，新图标才会生效。')};im.src=URL.createObjectURL(f)};
  i.click();
 }
+/* Capacitor iOS 原生状态栏与启动页收尾 */
+(function(){
+ try{
+  if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))return;
+  const P=window.Capacitor.Plugins||{};
+  if(P.StatusBar&&P.StatusBar.setStyle)P.StatusBar.setStyle({style:'LIGHT'}).catch(()=>{});
+  if(P.SplashScreen&&P.SplashScreen.hide)setTimeout(()=>P.SplashScreen.hide().catch(()=>{}),350);
+ }catch(e){}
+})();
 try{const u=localStorage.getItem('icon');if(u)applyIcon(u)}catch(e){}
 function exif(buf){
  try{const v=new DataView(buf);if(v.getUint16(0)!==0xFFD8)return {};
