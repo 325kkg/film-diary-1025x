@@ -1,0 +1,100 @@
+name: Build iOS IPA (SideStore)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: "App 桌面显示名称（默认：胶片日记）"
+        required: false
+        default: "胶片日记"
+      bundle_id:
+        description: "Bundle ID（覆盖升级请保持不变）"
+        required: false
+        default: "com.kkg.filmdiary"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build sakura-lab 3D scenes (v13)
+        working-directory: ./sakura-lab
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Assemble offline web bundle into ios-app/www
+        run: |
+          rm -rf ios-app/www
+          mkdir -p ios-app/www/sakura-lab
+          rsync -av \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='sakura-lab' \
+            --exclude='ios-app' \
+            --exclude='_site' \
+            --exclude='*.md' \
+            ./ ios-app/www/
+          cp -r sakura-lab/dist/* ios-app/www/sakura-lab/
+
+      - name: Install Capacitor & Prepare iOS project
+        working-directory: ./ios-app
+        env:
+          APP_NAME: ${{ inputs.app_name || '胶片日记' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.kkg.filmdiary' }}
+        run: |
+          npm install --no-audit --no-fund
+          node scripts/prepare-ios.mjs
+
+      - name: Compile unsigned iOS Release app
+        working-directory: ./ios-app/ios/App
+        run: |
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS=YES \
+            build
+
+      - name: Package FilmDiary.ipa
+        working-directory: ./ios-app/ios/App
+        run: |
+          rm -rf Payload ../../FilmDiary.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          zip -r -y ../../FilmDiary.ipa Payload
+          ls -lh ../../FilmDiary.ipa
+
+      - name: Upload IPA to Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FilmDiary-iOS-IPA
+          path: ios-app/FilmDiary.ipa
+          retention-days: 30
+
+      - name: Publish direct-download IPA to GitHub Release (ios-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_NAME: ${{ inputs.app_name || '胶片日记' }}
+          BUNDLE_ID: ${{ inputs.bundle_id || 'com.kkg.filmdiary' }}
+        run: |
+          gh release delete ios-latest --yes 2>/dev/null || true
+          git push origin :refs/tags/ios-latest 2>/dev/null || true
+          gh release create ios-latest ios-app/FilmDiary.ipa \
+            --title "iPhone App 最新版（${APP_NAME}）" \
+            --notes "内置完整《胶片日记》+ 电影级 3D 四场景 v13 + 4 套手机内可切图标。Bundle ID: ${BUNDLE_ID}。请用 iPhone Safari 点击下方 FilmDiary.ipa 下载并导入 SideStore 安装。"
